@@ -1,0 +1,6 @@
+{
+  "name": "Rotary Dhanvantari",
+  "description": "HPCL Rotary Department Maintenance Work Practices (MWPs) video portal for centrifugal pumps, compressors, mechanical seals, and shaft alignment.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
