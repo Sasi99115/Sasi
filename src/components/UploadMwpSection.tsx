@@ -1,12 +1,13 @@
 import { ChangeEvent, FormEvent, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { CheckCircle2, Film, Upload } from 'lucide-react';
-import type {
-  ModelPreset,
-  ModuleKind,
-  MwpCategory,
-  MwpVideoChapter,
-  MwpVideoItem,
+import { Check, CheckCircle2, Copy, Film, Sparkles, Upload } from 'lucide-react';
+import {
+  AI_3D_VIDEO_PROMPTS,
+  type ModelPreset,
+  type ModuleKind,
+  type MwpCategory,
+  type MwpVideoChapter,
+  type MwpVideoItem,
 } from '../data/mwpContent';
 import { Card3D } from './Card3D';
 
@@ -56,6 +57,28 @@ export function UploadMwpSection({ onAddCustomMwp }: UploadMwpSectionProps) {
   const [errorMsg, setErrorMsg] = useState('');
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [copiedPromptCode, setCopiedPromptCode] = useState<string | null>(null);
+
+  const handleCopyPrompt = async (code: string, text: string) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopiedPromptCode(code);
+      setTimeout(() => {
+        setCopiedPromptCode((prev) => (prev === code ? null : prev));
+      }, 2200);
+    } catch {
+      // Ignore clipboard failures
+    }
+  };
 
   const handleFilePick = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
@@ -213,57 +236,60 @@ export function UploadMwpSection({ onAddCustomMwp }: UploadMwpSectionProps) {
   return (
     <section
       id="upload-video"
-      className="flex-1 bg-[#F4F8FC] border-b border-[#C7D8EB]"
+      className="flex-1 bg-[#E8EEF5] border-b border-[#CBD5E1]"
     >
-      <div className="mx-auto max-w-[1360px] px-5 sm:px-8 py-14 lg:py-18">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+      <div className="mx-auto max-w-[1360px] px-5 sm:px-8 py-10 lg:py-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left Guidance */}
-          <div className="lg:col-span-5 space-y-5">
-            <div>
-              <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#D51920] mb-2">
+          <div className="lg:col-span-5 portal-card">
+            <div className="card-hdr-blue px-5 py-3 text-white">
+              <p className="text-[11px] font-mono font-bold uppercase tracking-wider text-white/85">
                 Add MWP &amp; RCFA Videos
               </p>
               <h1
-                className="font-heading text-2xl sm:text-3xl font-bold text-[#002247] tracking-tight"
+                className="text-xl sm:text-2xl font-extrabold tracking-tight"
                 style={{ textWrap: 'balance' }}
               >
                 Publish New MWP &amp; RCFA Video Modules
               </h1>
-              <p className="mt-3 text-sm sm:text-base text-[#244369] leading-relaxed">
-                Add new <span className="font-semibold text-[#002247]">MWP</span>,{' '}
-                <span className="font-semibold text-[#002247]">RCFA</span>,{' '}
-                <span className="font-semibold text-[#002247]">SOP</span>, or{' '}
-                <span className="font-semibold text-[#002247]">Seal Plan 3D</span> videos anytime after publishing. Upload an{' '}
-                <span className="font-mono text-xs text-[#003B73] font-semibold">.mp4</span> /{' '}
-                <span className="font-mono text-xs text-[#003B73] font-semibold">.webm</span> file, paste an intranet link, or write step lines to auto-generate a voice-narrated 3D module.
-              </p>
             </div>
 
-            <div
-              id="desk"
-              className="pt-6 border-t border-[#C7D8EB] space-y-3 text-sm"
-            >
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#003B73]">
-                HPCL Rotary Department Desk
+            <div className="p-5 sm:p-6 space-y-5">
+              <p className="text-sm sm:text-base text-[#334155] leading-relaxed">
+                Add new <span className="font-bold text-[#0F172A]">MWP</span>,{' '}
+                <span className="font-bold text-[#0F172A]">RCFA</span>,{' '}
+                <span className="font-bold text-[#0F172A]">SOP</span>, or{' '}
+                <span className="font-bold text-[#0F172A]">Seal Plan 3D</span> videos anytime after publishing. Upload an{' '}
+                <span className="font-mono text-xs text-[#003B73] font-bold">.mp4</span> /{' '}
+                <span className="font-mono text-xs text-[#003B73] font-bold">.webm</span> file, paste an intranet link, or write step lines to auto-generate a voice-narrated 3D module.
               </p>
-              <p className="font-medium text-[#002247]">
-                Rotary Equipment Reliability &amp; Maintenance Planning Cell
-              </p>
-              <p className="text-xs text-[#385B85]">
-                Supports MP4 (H.264), WebM, MOV uploads, HTTPS intranet links, and multi-step Web Speech voice scripts stored locally in this browser.
-              </p>
+
+              <div
+                id="desk"
+                className="pt-4 border-t border-[#E2E8F0] space-y-2 text-sm"
+              >
+                <p className="text-xs font-bold uppercase tracking-wider text-[#003B73]">
+                  HPCL Rotary Department Desk
+                </p>
+                <p className="font-bold text-[#0F172A]">
+                  Rotary Equipment Reliability &amp; Maintenance Planning Cell
+                </p>
+                <p className="text-xs text-[#475569]">
+                  Supports MP4 (H.264), WebM, MOV uploads, HTTPS intranet links, and multi-step Web Speech voice scripts stored locally in this browser.
+                </p>
+              </div>
             </div>
           </div>
 
           {/* Right 3D Animated Add MWP / RCFA Form */}
           <Card3D intensity={4} className="lg:col-span-7">
-            <div className="bg-white border border-[#C7D8EB] rounded-lg p-6 sm:p-8 shadow-lg">
-              <form onSubmit={handleSubmit} noValidate className="space-y-5">
+            <div className="portal-card p-6 sm:p-7">
+              <form onSubmit={handleSubmit} noValidate className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                   <div>
                     <label
                       htmlFor="module-type-select"
-                      className="block text-xs font-semibold text-[#002247] mb-1.5"
+                      className="block text-xs font-bold text-[#0F172A] mb-1.5"
                     >
                       Module Type *
                     </label>
@@ -271,7 +297,7 @@ export function UploadMwpSection({ onAddCustomMwp }: UploadMwpSectionProps) {
                       id="module-type-select"
                       value={moduleType}
                       onChange={(e) => setModuleType(e.target.value as ModuleKind)}
-                      className="w-full px-3 py-2 text-sm font-semibold text-[#002247] bg-[#F4F8FC] border border-[#B3C9E2] rounded-md focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
+                      className="w-full px-3 py-2 text-sm font-semibold text-[#0F172A] bg-[#F8FAFC] border border-[#CBD5E1] rounded-md focus:bg-white focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
                     >
                       <option value="MWP">MWP Video</option>
                       <option value="RCFA">RCFA Video</option>
@@ -283,7 +309,7 @@ export function UploadMwpSection({ onAddCustomMwp }: UploadMwpSectionProps) {
                   <div>
                     <label
                       htmlFor="mwp-code-input"
-                      className="block text-xs font-semibold text-[#002247] mb-1.5"
+                      className="block text-xs font-bold text-[#0F172A] mb-1.5"
                     >
                       Module Code *
                     </label>
@@ -293,14 +319,14 @@ export function UploadMwpSection({ onAddCustomMwp }: UploadMwpSectionProps) {
                       value={mwpCode}
                       onChange={(e) => setMwpCode(e.target.value)}
                       placeholder={moduleType === 'RCFA' ? 'RCFA-ROT-04' : 'MWP-ROT-05'}
-                      className="w-full px-3 py-2 text-sm font-mono text-[#002247] bg-[#F4F8FC] border border-[#B3C9E2] rounded-md focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
+                      className="w-full px-3 py-2 text-sm font-mono text-[#0F172A] bg-[#F8FAFC] border border-[#CBD5E1] rounded-md focus:bg-white focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="mwp-cat-select"
-                      className="block text-xs font-semibold text-[#002247] mb-1.5"
+                      className="block text-xs font-bold text-[#0F172A] mb-1.5"
                     >
                       Equipment Group
                     </label>
@@ -310,7 +336,7 @@ export function UploadMwpSection({ onAddCustomMwp }: UploadMwpSectionProps) {
                       onChange={(e) =>
                         setCategory(e.target.value as Exclude<MwpCategory, 'all'>)
                       }
-                      className="w-full px-3 py-2 text-sm text-[#002247] bg-[#F4F8FC] border border-[#B3C9E2] rounded-md focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
+                      className="w-full px-3 py-2 text-sm text-[#0F172A] bg-[#F8FAFC] border border-[#CBD5E1] rounded-md focus:bg-white focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
                     >
                       <option value="pumps">Centrifugal Pumps</option>
                       <option value="compressors">Compressors &amp; Turbines</option>
@@ -323,7 +349,7 @@ export function UploadMwpSection({ onAddCustomMwp }: UploadMwpSectionProps) {
                   <div>
                     <label
                       htmlFor="mwp-rev-input"
-                      className="block text-xs font-semibold text-[#002247] mb-1.5"
+                      className="block text-xs font-bold text-[#0F172A] mb-1.5"
                     >
                       Revision
                     </label>
@@ -333,7 +359,7 @@ export function UploadMwpSection({ onAddCustomMwp }: UploadMwpSectionProps) {
                       value={revision}
                       onChange={(e) => setRevision(e.target.value)}
                       placeholder="Rev 01"
-                      className="w-full px-3 py-2 text-sm font-mono text-[#002247] bg-[#F4F8FC] border border-[#B3C9E2] rounded-md focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
+                      className="w-full px-3 py-2 text-sm font-mono text-[#0F172A] bg-[#F8FAFC] border border-[#CBD5E1] rounded-md focus:bg-white focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
                     />
                   </div>
                 </div>
@@ -342,7 +368,7 @@ export function UploadMwpSection({ onAddCustomMwp }: UploadMwpSectionProps) {
                   <div>
                     <label
                       htmlFor="mwp-title-input"
-                      className="block text-xs font-semibold text-[#002247] mb-1.5"
+                      className="block text-xs font-bold text-[#0F172A] mb-1.5"
                     >
                       Video Title *
                     </label>
@@ -356,14 +382,14 @@ export function UploadMwpSection({ onAddCustomMwp }: UploadMwpSectionProps) {
                           ? 'RCFA: Fin-Fan Bearing Failure & Belt Tension Fix'
                           : 'Fin-Fan Cooler Bearing & Shaft Alignment MWP'
                       }
-                      className="w-full px-3.5 py-2 text-sm text-[#002247] bg-[#F4F8FC] border border-[#B3C9E2] rounded-md focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
+                      className="w-full px-3.5 py-2 text-sm text-[#0F172A] bg-[#F8FAFC] border border-[#CBD5E1] rounded-md focus:bg-white focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="mwp-scope-input"
-                      className="block text-xs font-semibold text-[#002247] mb-1.5"
+                      className="block text-xs font-bold text-[#0F172A] mb-1.5"
                     >
                       Equipment Tag / Unit Scope
                     </label>
@@ -373,7 +399,7 @@ export function UploadMwpSection({ onAddCustomMwp }: UploadMwpSectionProps) {
                       value={equipmentScope}
                       onChange={(e) => setEquipmentScope(e.target.value)}
                       placeholder="CDU / VDU / DHDT Rotary Assets"
-                      className="w-full px-3.5 py-2 text-sm text-[#002247] bg-[#F4F8FC] border border-[#B3C9E2] rounded-md focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
+                      className="w-full px-3.5 py-2 text-sm text-[#0F172A] bg-[#F8FAFC] border border-[#CBD5E1] rounded-md focus:bg-white focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
                     />
                   </div>
                 </div>
@@ -381,7 +407,7 @@ export function UploadMwpSection({ onAddCustomMwp }: UploadMwpSectionProps) {
                 <div>
                   <label
                     htmlFor="mwp-summary-input"
-                    className="block text-xs font-semibold text-[#002247] mb-1.5"
+                    className="block text-xs font-bold text-[#0F172A] mb-1.5"
                   >
                     Procedure / RCFA Summary
                   </label>
@@ -391,14 +417,14 @@ export function UploadMwpSection({ onAddCustomMwp }: UploadMwpSectionProps) {
                     value={summary}
                     onChange={(e) => setSummary(e.target.value)}
                     placeholder="Short engineering summary of work steps, failure evidence, or tolerances..."
-                    className="w-full px-3.5 py-2 text-sm text-[#002247] bg-[#F4F8FC] border border-[#B3C9E2] rounded-md focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
+                    className="w-full px-3.5 py-2 text-sm text-[#0F172A] bg-[#F8FAFC] border border-[#CBD5E1] rounded-md focus:bg-white focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="mwp-voice-input"
-                    className="block text-xs font-semibold text-[#002247] mb-1.5"
+                    className="block text-xs font-bold text-[#0F172A] mb-1.5"
                   >
                     Voice Narration Steps (1 step per line — spoken automatically during playback)
                   </label>
@@ -410,18 +436,18 @@ export function UploadMwpSection({ onAddCustomMwp }: UploadMwpSectionProps) {
                     placeholder={
                       'Confirm PTW, hydrocarbon gas check, and LOTO breaker lock.\nInspect seal faces and verify shaft TIR within 0.05 millimeters.\nTorque coupling bolts and record baseline vibration velocity.'
                     }
-                    className="w-full px-3.5 py-2 text-sm text-[#002247] bg-[#F4F8FC] border border-[#B3C9E2] rounded-md focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
+                    className="w-full px-3.5 py-2 text-sm text-[#0F172A] bg-[#F8FAFC] border border-[#CBD5E1] rounded-md focus:bg-white focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                   <div>
-                    <span className="block text-xs font-semibold text-[#002247] mb-1.5">
+                    <span className="block text-xs font-bold text-[#0F172A] mb-1.5">
                       Upload Video File (MP4 / WebM)
                     </span>
-                    <label className="flex items-center gap-2.5 px-3.5 py-2 text-sm text-[#003B73] bg-[#F4F8FC] hover:bg-[#EBF2FA] border border-dashed border-[#003B73] rounded-md cursor-pointer transition-colors">
-                      <Upload className="w-4 h-4 text-[#D51920] shrink-0" aria-hidden="true" />
-                      <span className="truncate">
+                    <label className="flex items-center gap-2.5 px-3.5 py-2 text-sm text-[#003B73] bg-[#F8FAFC] hover:bg-[#EFF6FF] border border-dashed border-[#003B73] rounded-md cursor-pointer transition-colors">
+                      <Upload className="w-4 h-4 text-[#D9232E] shrink-0" aria-hidden="true" />
+                      <span className="truncate font-medium">
                         {selectedFile ? selectedFile.name : 'Choose .mp4 / .webm file'}
                       </span>
                       <input
@@ -436,7 +462,7 @@ export function UploadMwpSection({ onAddCustomMwp }: UploadMwpSectionProps) {
                   <div>
                     <label
                       htmlFor="mwp-url-input"
-                      className="block text-xs font-semibold text-[#002247] mb-1.5"
+                      className="block text-xs font-bold text-[#0F172A] mb-1.5"
                     >
                       Or Paste Video URL
                     </label>
@@ -449,20 +475,20 @@ export function UploadMwpSection({ onAddCustomMwp }: UploadMwpSectionProps) {
                         if (e.target.value) setSelectedFile(null);
                       }}
                       placeholder="https://intranet.hpcl/mwp/rcfa-04.mp4"
-                      className="w-full px-3.5 py-2 text-sm text-[#002247] bg-[#F4F8FC] border border-[#B3C9E2] rounded-md focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
+                      className="w-full px-3.5 py-2 text-sm text-[#0F172A] bg-[#F8FAFC] border border-[#CBD5E1] rounded-md focus:bg-white focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
                     />
                   </div>
                 </div>
 
                 {errorMsg && (
-                  <p role="alert" className="text-xs font-semibold text-[#D51920]">
+                  <p role="alert" className="text-xs font-bold text-[#D9232E] bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 rounded">
                     {errorMsg}
                   </p>
                 )}
 
                 {savedMessage && (
-                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#003B73]">
-                    <CheckCircle2 className="w-4 h-4 text-[#D51920]" aria-hidden="true" />
+                  <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#166653] bg-[#ECFDF5] border border-[#A7F3D0] px-3 py-2 rounded">
+                    <CheckCircle2 className="w-4 h-4 text-[#166653]" aria-hidden="true" />
                     <span>{savedMessage}</span>
                   </p>
                 )}
@@ -473,7 +499,7 @@ export function UploadMwpSection({ onAddCustomMwp }: UploadMwpSectionProps) {
                     disabled={isSaving}
                     whileHover={prefersReducedMotion ? undefined : { y: -1, scale: 1.02 }}
                     whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#D51920] hover:bg-[#AD1117] disabled:opacity-60 rounded-md shadow-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold text-white bg-[#D9232E] hover:bg-[#B8141E] disabled:opacity-60 rounded-md shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Film className="w-4 h-4" aria-hidden="true" />
                     <span>
@@ -484,6 +510,75 @@ export function UploadMwpSection({ onAddCustomMwp }: UploadMwpSectionProps) {
               </form>
             </div>
           </Card3D>
+        </div>
+      </div>
+
+      {/* AI 3D Video Super-Prompts Vault */}
+      <div
+        id="prompts-vault"
+        className="mx-auto max-w-[1360px] px-5 sm:px-8 pt-8 pb-10 space-y-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#CBD5E1] pb-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-xs font-mono font-bold uppercase tracking-wider text-[#D9232E]">
+              <Sparkles className="w-4 h-4" aria-hidden="true" />
+              <span>AI 3D Video Studio Prompts</span>
+            </div>
+            <h3 className="text-xl sm:text-2xl font-extrabold text-[#003B73]">
+              3D Engineering Animation Super-Prompts
+            </h3>
+            <p className="text-xs sm:text-sm text-[#475569]">
+              Copy any precision engineering prompt below for 3D video
+              generation (Runway, Kling, Vidu AI, or Blender AI) and upload the
+              rendered MP4 directly above.
+            </p>
+          </div>
+          <span className="text-xs font-mono font-bold px-3 py-1 rounded bg-[#003B73] text-white tabular-nums">
+            {AI_3D_VIDEO_PROMPTS.length} Prompts Ready
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {AI_3D_VIDEO_PROMPTS.map((item) => (
+            <div
+              key={item.code}
+              className="portal-card p-4 flex flex-col justify-between gap-3"
+            >
+              <div className="space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-xs font-bold text-[#003B73]">
+                    {item.code}
+                  </span>
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#EFF6FF] border border-[#BFDBFE] text-[#003B73] shrink-0">
+                    {item.mwpRef}
+                  </span>
+                </div>
+                <p className="text-xs text-[#475569] leading-relaxed">
+                  {item.prompt}
+                </p>
+              </div>
+
+              <div className="flex justify-end pt-2 border-t border-[#E2E8F0]">
+                <button
+                  type="button"
+                  onClick={() => handleCopyPrompt(item.code, item.prompt)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-bold bg-[#F8FAFC] border border-[#CBD5E1] hover:bg-[#003B73] hover:text-white hover:border-[#003B73] text-[#003B73] transition-colors cursor-pointer"
+                >
+                  {copiedPromptCode === item.code ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-[#166653]" aria-hidden="true" />
+                      <span>Copied to Clipboard</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Copy Prompt</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </section>

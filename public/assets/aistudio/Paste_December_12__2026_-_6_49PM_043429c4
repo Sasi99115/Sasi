@@ -1,0 +1,2036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rotary Dhanvantari — HPCL Visakh Refinery Rotary Reliability Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --base-scale: 1;
+      --hpcl-navy: #003B73;
+      --hpcl-navy-dark: #002855;
+      --hpcl-red: #D9232E;
+      --hpcl-crimson: #C82333;
+      --hpcl-blue-hdr: #2B6CB0;
+      --hpcl-orange-hdr: #E07A22;
+      --hpcl-teal-hdr: #1F8A70;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #E8EEF5;
+      color: #1E293B;
+      margin: 0;
+      padding: 0;
+      font-size: calc(14px * var(--base-scale));
+      overflow-x: hidden;
+    }
+
+    /* Corporate Header Gradient matching MyHPCL */
+    .myhpcl-top-bar {
+      background: linear-gradient(90deg, #003366 0%, #004B8D 65%, #003B73 100%);
+      border-bottom: 1px solid #002244;
+    }
+
+    .myhpcl-right-badge {
+      background: linear-gradient(135deg, #D9232E 0%, #B8141E 100%);
+      clip-path: polygon(10% 0%, 100% 0%, 100% 100%, 0% 100%);
+    }
+
+    /* Secondary Nav Bar */
+    .myhpcl-subnav {
+      background: linear-gradient(180deg, #FFFFFF 0%, #E9EEF4 100%);
+      border-bottom: 1px solid #CBD5E1;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    }
+
+    .subnav-item {
+      color: #003B73;
+      font-weight: 600;
+      transition: all 0.15s ease;
+      border-right: 1px solid #CBD5E1;
+    }
+
+    .subnav-item:hover, .subnav-item.active {
+      background-color: #DCE7F5;
+      color: #002244;
+    }
+
+    /* Ticker Strip */
+    .ticker-strip {
+      background-color: #F8FAFC;
+      border-bottom: 1px solid #CBD5E1;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .ticker-content {
+      display: inline-block;
+      padding-left: 100%;
+      animation: marqueeScroll 36s linear infinite;
+    }
+
+    .ticker-strip:hover .ticker-content {
+      animation-play-state: paused;
+    }
+
+    @keyframes marqueeScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+
+    /* Portal Cards matching MyHPCL Dashboard */
+    .portal-card {
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      border-radius: 6px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-hdr-blue {
+      background: linear-gradient(90deg, #2563EB 0%, #3B82F6 60%, #60A5FA 100%);
+    }
+
+    .card-hdr-orange {
+      background: linear-gradient(90deg, #D96B16 0%, #EA832E 60%, #F59E0B 100%);
+    }
+
+    .card-hdr-teal {
+      background: linear-gradient(90deg, #177E65 0%, #229A7D 60%, #38B2AC 100%);
+    }
+
+    .card-hdr-crimson {
+      background: linear-gradient(90deg, #C82333 0%, #DC3545 65%, #E35D6A 100%);
+    }
+
+    /* Hero Banner Lavender/Blue Gradient */
+    .hero-banner-bg {
+      background: linear-gradient(125deg, #F3F6FC 0%, #E0E7FF 45%, #EDE9FE 80%, #FCE7F3 100%);
+      position: relative;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F1F5F9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94A3B8;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748B;
+    }
+
+    /* Right Floating Utility Bar mimicking MyHPCL */
+    .floating-dock {
+      position: fixed;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+
+    /* 3D Canvas Container */
+    #threeContainer {
+      width: 100%;
+      height: 360px;
+      background: radial-gradient(circle at center, #1E293B 0%, #0F172A 100%);
+      border-radius: 6px;
+      position: relative;
+      overflow: hidden;
+      cursor: grab;
+    }
+    #threeContainer:active {
+      cursor: grabbing;
+    }
+
+    .tab-pill {
+      transition: all 0.15s ease;
+    }
+    .tab-pill.active {
+      background-color: #1F8A70;
+      color: #FFFFFF;
+      border-color: #176955;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+    }
+
+    @media (max-width: 768px) {
+      .myhpcl-right-badge {
+        clip-path: none;
+      }
+      .floating-dock {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== 1. TOP HPCL CORPORATE HEADER BAR ==================== -->
+  <header class="myhpcl-top-bar text-white sticky top-0 z-50 shadow-md">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between">
+      
+      <!-- Left: Official HPCL Square Emblem SVG + Bilingual Corporate Title -->
+      <div class="flex items-center gap-3 px-3 py-2">
+        <!-- Crisp Vector HPCL Emblem -->
+        <div class="bg-white p-1 rounded shadow-sm flex-shrink-0 border border-slate-300" style="width: 48px; height: 54px;">
+          <svg viewBox="0 0 100 114" class="w-full h-full" xmlns="http://www.w3.org/2000/svg" aria-label="HPCL Logo">
+            <rect x="2" y="2" width="96" height="110" fill="#FFFFFF" stroke="#003B73" stroke-width="3"/>
+            <rect x="7" y="7" width="86" height="22" fill="#D9232E"/>
+            <text x="50" y="22" font-family="Arial, sans-serif" font-size="11.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">हिन्दुस्तान पेट्रोलियम</text>
+            <circle cx="50" cy="68" r="34" fill="#FFFFFF" stroke="#003B73" stroke-width="3.5"/>
+            <text x="50" y="64" font-family="Arial Black, Impact, sans-serif" font-size="25" font-weight="900" fill="#D9232E" text-anchor="middle" letter-spacing="1">HP</text>
+            <!-- Stylized Blue Flame / Wave Wings -->
+            <path d="M 20 72 Q 38 72 48 99 Q 31 92 20 72 Z" fill="#003B73"/>
+            <path d="M 80 72 Q 62 72 52 99 Q 69 92 80 72 Z" fill="#003B73"/>
+            <path d="M 26 83 Q 40 81 48 100 Q 35 96 26 83 Z" fill="#0055A5"/>
+            <path d="M 74 83 Q 60 81 52 100 Q 65 96 74 83 Z" fill="#0055A5"/>
+          </svg>
+        </div>
+
+        <div>
+          <div class="text-sm sm:text-base font-bold tracking-wide leading-tight text-white">
+            हिन्दुस्तान पेट्रोलियम कॉर्पोरेशन लिमिटेड
+          </div>
+          <div class="text-xs sm:text-sm font-semibold text-blue-100 leading-tight">
+            Hindustan Petroleum Corporation Limited
+          </div>
+          <div class="text-[11px] text-amber-300 font-medium mt-0.5">
+            Visakh Refinery • Mechanical Maintenance (Rotary)
+          </div>
+        </div>
+      </div>
+
+      <!-- Center: Global Portal Search & Font Accessibility Controls -->
+      <div class="flex items-center gap-2 sm:gap-3 px-3 py-2 flex-grow max-w-xl">
+        <div class="flex w-full bg-white rounded overflow-hidden shadow-inner border border-blue-900">
+          <input
+            id="globalSearchInput"
+            type="text"
+            placeholder="SEARCH ANY LINK, TAG, MWP, SOP OR SEAL PLAN IN ROTARY DHANVANTARI..."
+            class="w-full px-3 py-1.5 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none"
+          />
+          <button
+            onclick="handleGlobalSearch()"
+            class="bg-[#002855] hover:bg-[#001D3D] text-white px-3.5 py-1.5 flex items-center justify-center transition"
+            title="Search Portal"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Font Size Controls (A-, A, A+) matching MyHPCL -->
+        <div class="hidden md:flex items-center gap-1.5 text-xs font-bold select-none bg-[#002B54] px-2.5 py-1.5 rounded border border-blue-700">
+          <button onclick="setFontScale(0.92)" class="hover:text-amber-300 px-1" title="Decrease Text Size">A-</button>
+          <button onclick="setFontScale(1.0)" class="hover:text-amber-300 px-1 border-x border-blue-600" title="Default Text Size">A</button>
+          <button onclick="setFontScale(1.08)" class="hover:text-amber-300 px-1" title="Increase Text Size">A+</button>
+        </div>
+
+        <!-- Settings & Hierarchy Icons -->
+        <div class="hidden lg:flex items-center gap-2 text-blue-100">
+          <button onclick="openToast('Visakh Refinery Rotary Hub v3.0 — All 33 MWPs & 3D Modules Synced')" class="p-1.5 hover:bg-blue-800 rounded" title="Portal Status">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"/></svg>
+          </button>
+          <button onclick="switchMainTab('spares')" class="p-1.5 hover:bg-blue-800 rounded" title="Unit Hierarchy">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M7 3a1 1 0 000 2h6a1 1 0 100-2H7zM4 7a1 1 0 011-1h10a1 1 0 110 2H5a1 1 0 01-1-1zM2 11a2 2 0 012-2h12a2 2 0 012 2v4a2 2 0 01-2 2H4a2 2 0 01-2-2v-4z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Bright Red Accent Block ("Rotary Dhanvantari" with Digital Monitor Icon) -->
+      <div class="myhpcl-right-badge flex items-center gap-2.5 pl-6 pr-4 py-3 text-white self-stretch">
+        <div>
+          <div class="text-base sm:text-lg font-extrabold tracking-tight leading-none">Rotary Dhanvantari</div>
+          <div class="text-[10px] uppercase tracking-wider text-red-100 font-semibold mt-1">Reliability &amp; 3D Hub</div>
+        </div>
+        <div class="bg-white/15 p-1.5 rounded border border-white/30">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+            <line x1="8" y1="21" x2="16" y2="21"></line>
+            <line x1="12" y1="17" x2="12" y2="21"></line>
+            <circle cx="12" cy="10" r="3"></circle>
+          </svg>
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- ==================== 2. SECONDARY NAVIGATION BAR ==================== -->
+  <nav class="myhpcl-subnav sticky top-[68px] z-40">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between px-2">
+      <div class="flex flex-wrap items-center text-xs sm:text-sm">
+        <button onclick="switchMainTab('spares')" class="subnav-item px-3.5 py-2.5 flex items-center gap-1">
+          Unit Equipment &amp; Spares <span class="text-[10px]">▾</span>
+        </button>
+        <button onclick="openMwpModal('MWP-ROT-06')" class="subnav-item px-3.5 py-2.5 flex items-center gap-1">
+          MWP Videos <span class="text-[10px]">▾</span>
+        </button>
+        <button onclick="openMwpModal('RCFA-171-P-101A')" class="subnav-item px-3.5 py-2.5 flex items-center gap-1">
+          SOPs &amp; RCFAs <span class="text-[10px]">▾</span>
+        </button>
+        <button onclick="switchMainTab('sealplans')" class="subnav-item px-3.5 py-2.5 flex items-center gap-1">
+          3D Seal Plans (API 682) <span class="text-[10px]">▾</span>
+        </button>
+        <button onclick="switchMainTab('simulator')" class="subnav-item active px-3.5 py-2.5 flex items-center gap-1">
+          Interactive 3D Cutaways <span class="text-[10px]">▾</span>
+        </button>
+        <button onclick="switchMainTab('prompts')" class="subnav-item px-3.5 py-2.5 border-r-0 flex items-center gap-1">
+          3D Animation Prompts
+        </button>
+      </div>
+
+      <!-- Right Status Badges matching MyHPCL User/Status Bar -->
+      <div class="flex items-center gap-2 py-1.5 px-2">
+        <span class="inline-flex items-center gap-1.5 bg-[#2E8B57] text-white text-xs font-semibold px-3 py-1 rounded shadow-sm">
+          <span class="w-2 h-2 rounded-full bg-lime-300 animate-pulse"></span>
+          Visakh Refinery | Rotary Maint.
+        </span>
+        <span class="bg-white border border-slate-300 text-[#003B73] text-xs font-bold px-2.5 py-1 rounded shadow-xs">
+          Emp: 32003526
+        </span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ==================== 3. SCROLLING MARQUEE / TICKER STRIP ==================== -->
+  <div class="ticker-strip py-1.5 text-xs font-medium text-[#003B73]">
+    <div class="ticker-content">
+      <span class="inline-flex items-center gap-2">
+        <span class="bg-[#D9232E] text-white text-[10px] font-bold px-1.5 py-0.5 rounded">LIVE HUB</span>
+        Rotary Dhanvantari Portal: Centralized Digital Hub for Unit-Wise Rotary Equipment, Spares, MWP/SOP/RCFA Video Walkthroughs &amp; Interactive 3D Mechanical Seal Plans — Zero LTA &amp; 100% PM Compliance. &nbsp;&nbsp;|&nbsp;&nbsp;
+        <span class="text-emerald-700 font-bold">NEW:</span> Interactive 3D Cutaway Simulator &amp; AI Video Super-Prompts added for all Top 10 Critical Rotary MWPs (ROT-06, 08, 13, 20, 21, 22, 26, 28, 36, 38).
+      </span>
+    </div>
+  </div>
+
+  <!-- ==================== 4. MAIN INTRANET DASHBOARD GRID ==================== -->
+  <main class="max-w-[1440px] mx-auto px-3 sm:px-4 py-3.5 space-y-4">
+
+    <!-- TOP ROW: 3-COLUMN GRID MATCHING MYHPCL SCREENSHOT -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+
+      <!-- TOP-LEFT CARD (5 cols): HERO CAROUSEL BANNER -->
+      <div class="lg:col-span-5 portal-card hero-banner-bg justify-between min-h-[275px]">
+        <!-- Slide Counter Badge -->
+        <div class="flex items-center justify-between px-4 pt-3">
+          <div class="flex items-center gap-2 bg-white/90 px-2.5 py-1 rounded border border-slate-200 shadow-xs">
+            <span class="text-[11px] font-extrabold text-[#D9232E]">HP</span>
+            <span class="text-xs font-bold text-[#003B73]">Rotary Dhanvantari 3.0</span>
+          </div>
+          <span id="heroSlideIndicator" class="text-[11px] font-bold bg-slate-800/75 text-white px-2 py-0.5 rounded">1 / 3</span>
+        </div>
+
+        <!-- Carousel Content Area -->
+        <div class="relative px-8 py-3 flex-grow flex items-center">
+          <!-- Left Arrow -->
+          <button onclick="prevHeroSlide()" class="absolute left-1.5 top-1/2 -translate-y-1/2 w-7 h-10 bg-white/80 hover:bg-white text-slate-700 rounded flex items-center justify-center shadow border border-slate-200" aria-label="Previous Slide">
+            ‹
+          </button>
+
+          <div id="heroSlideContent" class="w-full">
+            <!-- Populated by JS -->
+          </div>
+
+          <!-- Right Arrow -->
+          <button onclick="nextHeroSlide()" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-10 bg-white/80 hover:bg-white text-slate-700 rounded flex items-center justify-center shadow border border-slate-200" aria-label="Next Slide">
+            ›
+          </button>
+        </div>
+
+        <!-- Bottom Icon Shortcuts matching MyHPCL Hero Footer -->
+        <div class="grid grid-cols-3 border-t border-indigo-200/80 bg-white/75 backdrop-blur-xs text-center py-2 px-2">
+          <button onclick="switchMainTab('spares')" class="flex flex-col items-center justify-center gap-0.5 hover:bg-indigo-50 rounded py-1 transition">
+            <span class="w-6 h-6 rounded-full bg-indigo-100 text-[#003B73] flex items-center justify-center text-xs font-bold">🏭</span>
+            <span class="text-[11px] font-bold text-[#003B73]">Unit Directory</span>
+          </button>
+          <button onclick="switchMainTab('spares')" class="flex flex-col items-center justify-center gap-0.5 hover:bg-indigo-50 rounded py-1 transition border-x border-indigo-100">
+            <span class="w-6 h-6 rounded-full bg-indigo-100 text-[#003B73] flex items-center justify-center text-xs font-bold">⚙️</span>
+            <span class="text-[11px] font-bold text-[#003B73]">Spares Lookup</span>
+          </button>
+          <button onclick="switchMainTab('simulator')" class="flex flex-col items-center justify-center gap-0.5 hover:bg-indigo-50 rounded py-1 transition">
+            <span class="w-6 h-6 rounded-full bg-indigo-100 text-[#003B73] flex items-center justify-center text-xs font-bold">🧊</span>
+            <span class="text-[11px] font-bold text-[#003B73]">3D Cutaways</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- TOP-CENTER CARD (3 cols): QUICK MODULE ACCESS -->
+      <div class="lg:col-span-3 portal-card">
+        <div class="card-hdr-blue px-3.5 py-2 flex items-center justify-between text-white">
+          <h2 class="text-xs sm:text-sm font-bold tracking-wide uppercase">Quick Module Access</h2>
+          <span class="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-xs">⚡</span>
+        </div>
+
+        <div class="p-3.5 flex-grow flex flex-col justify-between">
+          <!-- 4 Colorful Square Tiles matching MyHPCL Search Card -->
+          <div class="grid grid-cols-4 gap-2 text-center">
+            <button onclick="switchMainTab('spares')" class="group flex flex-col items-center">
+              <div class="w-12 h-12 rounded-md bg-[#2B6CB0] group-hover:bg-[#1E4E8C] text-white flex items-center justify-center shadow-sm transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+              </div>
+              <span class="text-[11px] font-semibold text-slate-700 mt-1.5 leading-tight">Unit Assets</span>
+            </button>
+
+            <button onclick="switchMainTab('sealplans')" class="group flex flex-col items-center">
+              <div class="w-12 h-12 rounded-md bg-[#DD6B20] group-hover:bg-[#C05621] text-white flex items-center justify-center shadow-sm transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2"/></svg>
+              </div>
+              <span class="text-[11px] font-semibold text-slate-700 mt-1.5 leading-tight">3D Seal Plans</span>
+            </button>
+
+            <button onclick="openMwpModal('MWP-ROT-06')" class="group flex flex-col items-center">
+              <div class="w-12 h-12 rounded-md bg-[#2F855A] group-hover:bg-[#22543D] text-white flex items-center justify-center shadow-sm transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              </div>
+              <span class="text-[11px] font-semibold text-slate-700 mt-1.5 leading-tight">MWP Videos</span>
+            </button>
+
+            <button onclick="openMwpModal('RCFA-171-P-101A')" class="group flex flex-col items-center">
+              <div class="w-12 h-12 rounded-md bg-[#3182CE] group-hover:bg-[#2B6CB0] text-white flex items-center justify-center shadow-sm transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              </div>
+              <span class="text-[11px] font-semibold text-slate-700 mt-1.5 leading-tight">RCFA Vault</span>
+            </button>
+          </div>
+
+          <!-- Engineering Reliability Quote matching MyHPCL Quote Box -->
+          <div class="mt-3 pt-2.5 border-t border-slate-200 bg-slate-50/80 rounded p-2.5">
+            <p class="text-xs italic text-slate-700 leading-relaxed">
+              <span class="text-amber-600 font-serif text-base font-bold mr-1">“</span>
+              Precision alignment, clean seal installation, and zero piping strain are the foundation of rotating equipment reliability.
+            </p>
+            <div class="text-right text-[11px] font-semibold text-slate-500 mt-1">
+              — Rotary Reliability Standard, Visakh Refinery
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOP-RIGHT CARD (4 cols): LATEST MWPs & RCFAs -->
+      <div class="lg:col-span-4 portal-card">
+        <div class="card-hdr-orange px-3.5 py-2 flex items-center justify-between text-white">
+          <h2 class="text-xs sm:text-sm font-bold tracking-wide uppercase">Latest MWPs &amp; RCFAs</h2>
+          <span class="text-[11px] bg-white/20 px-2 py-0.5 rounded font-semibold">Click to Launch</span>
+        </div>
+
+        <div class="divide-y divide-slate-200 overflow-y-auto max-h-[215px] text-xs">
+          <button onclick="openMwpModal('MWP-ROT-06')" class="w-full text-left px-3.5 py-2 hover:bg-orange-50 flex items-center justify-between gap-2 transition">
+            <span class="font-medium text-slate-800 truncate"><strong class="text-[#003B73]">MWP-ROT-06:</strong> Overhaul of Back Pull-Out Centrifugal Pumps</span>
+            <span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded flex-shrink-0">3D + Video</span>
+          </button>
+          <button onclick="openMwpModal('MWP-ROT-08')" class="w-full text-left px-3.5 py-2 hover:bg-orange-50 flex items-center justify-between gap-2 transition">
+            <span class="font-medium text-slate-800 truncate"><strong class="text-[#003B73]">MWP-ROT-08:</strong> Drive-End Mechanical Seal on Radial Split Pumps</span>
+            <span class="text-[10px] font-bold bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded flex-shrink-0">API 682</span>
+          </button>
+          <button onclick="openMwpModal('MWP-ROT-13')" class="w-full text-left px-3.5 py-2 hover:bg-orange-50 flex items-center justify-between gap-2 transition">
+            <span class="font-medium text-slate-800 truncate"><strong class="text-[#003B73]">MWP-ROT-13:</strong> Overhaul of Radial Split Between-Bearings Pumps</span>
+            <span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded flex-shrink-0">3D + Video</span>
+          </button>
+          <button onclick="openMwpModal('MWP-ROT-20')" class="w-full text-left px-3.5 py-2 hover:bg-orange-50 flex items-center justify-between gap-2 transition">
+            <span class="font-medium text-slate-800 truncate"><strong class="text-[#003B73]">MWP-ROT-20:</strong> Overhauling of Steam Turbines (&lt; 200 kW)</span>
+            <span class="text-[10px] font-bold bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded flex-shrink-0">Turbine</span>
+          </button>
+          <button onclick="openMwpModal('MWP-ROT-21')" class="w-full text-left px-3.5 py-2 hover:bg-orange-50 flex items-center justify-between gap-2 transition">
+            <span class="font-medium text-slate-800 truncate"><strong class="text-[#003B73]">MWP-ROT-21:</strong> Shaft Alignment (Reverse Dial Indicator Method)</span>
+            <span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded flex-shrink-0">Precision</span>
+          </button>
+          <button onclick="openMwpModal('MWP-ROT-22')" class="w-full text-left px-3.5 py-2 hover:bg-orange-50 flex items-center justify-between gap-2 transition">
+            <span class="font-medium text-slate-800 truncate"><strong class="text-[#003B73]">MWP-ROT-22:</strong> Mechanical Seal Assembly for Back Pull-Out Pumps</span>
+            <span class="text-[10px] font-bold bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded flex-shrink-0">API 682</span>
+          </button>
+          <button onclick="openMwpModal('MWP-ROT-26')" class="w-full text-left px-3.5 py-2 hover:bg-orange-50 flex items-center justify-between gap-2 transition">
+            <span class="font-medium text-slate-800 truncate"><strong class="text-[#003B73]">MWP-ROT-26:</strong> Dynamic Balancing of Rotating Equipment Rotors</span>
+            <span class="text-[10px] font-bold bg-slate-200 text-slate-800 px-1.5 py-0.5 rounded flex-shrink-0">ISO G2.5</span>
+          </button>
+          <button onclick="openMwpModal('MWP-ROT-28')" class="w-full text-left px-3.5 py-2 hover:bg-orange-50 flex items-center justify-between gap-2 transition">
+            <span class="font-medium text-slate-800 truncate"><strong class="text-[#003B73]">MWP-ROT-28:</strong> Overhaul of GE Frame-III Gas Turbine Load Gear</span>
+            <span class="text-[10px] font-bold bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded flex-shrink-0">GTG</span>
+          </button>
+          <button onclick="openMwpModal('MWP-ROT-36')" class="w-full text-left px-3.5 py-2 hover:bg-orange-50 flex items-center justify-between gap-2 transition">
+            <span class="font-medium text-slate-800 truncate"><strong class="text-[#003B73]">MWP-ROT-36:</strong> Rectification of Piping Strain on Centrifugal Pumps</span>
+            <span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded flex-shrink-0">≤ 0.05 mm</span>
+          </button>
+          <button onclick="openMwpModal('MWP-ROT-38')" class="w-full text-left px-3.5 py-2 hover:bg-orange-50 flex items-center justify-between gap-2 transition">
+            <span class="font-medium text-slate-800 truncate"><strong class="text-[#003B73]">MWP-ROT-38:</strong> Reciprocating Compressors PM Checks in DHDS</span>
+            <span class="text-[10px] font-bold bg-red-100 text-red-800 px-1.5 py-0.5 rounded flex-shrink-0">H2 Service</span>
+          </button>
+          <button onclick="openMwpModal('RCFA-171-P-101A')" class="w-full text-left px-3.5 py-2 hover:bg-red-50 flex items-center justify-between gap-2 transition">
+            <span class="font-medium text-slate-800 truncate"><strong class="text-[#D9232E]">RCFA 171-P-101A:</strong> Repeated Seal &amp; Bearing Failure Root Cause</span>
+            <span class="text-[10px] font-bold bg-red-100 text-red-800 px-1.5 py-0.5 rounded flex-shrink-0">RCFA Case</span>
+          </button>
+          <button onclick="openMwpModal('RCFA-171-P-101F')" class="w-full text-left px-3.5 py-2 hover:bg-red-50 flex items-center justify-between gap-2 transition">
+            <span class="font-medium text-slate-800 truncate"><strong class="text-[#D9232E]">RCFA 171-P-101F:</strong> Cavitation &amp; Impeller Wear Ring Investigation</span>
+            <span class="text-[10px] font-bold bg-red-100 text-red-800 px-1.5 py-0.5 rounded flex-shrink-0">RCFA Case</span>
+          </button>
+          <button onclick="openMwpModal('RCFA-130PM20B')" class="w-full text-left px-3.5 py-2 hover:bg-red-50 flex items-center justify-between gap-2 transition">
+            <span class="font-medium text-slate-800 truncate"><strong class="text-[#D9232E]">RCFA 130PM20B:</strong> Gland Packing &amp; Sleeve Scoring Analysis</span>
+            <span class="text-[10px] font-bold bg-red-100 text-red-800 px-1.5 py-0.5 rounded flex-shrink-0">RCFA Case</span>
+          </button>
+        </div>
+
+        <div class="bg-slate-50 px-3.5 py-1.5 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-600">
+          <span>33 Total MWP Archives Indexed</span>
+          <button onclick="switchMainTab('prompts')" class="text-[#003B73] font-bold hover:underline">View 3D Video Prompts →</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- BOTTOM ROW: 2-COLUMN GRID MATCHING MYHPCL QUICK LINKS + CORPORATE COMMUNICATION -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+
+      <!-- BOTTOM-LEFT WIDE CARD (8 cols): ROTARY EQUIPMENT, SPARES & INTERACTIVE 3D STUDIO -->
+      <div class="lg:col-span-8 portal-card">
+        <div class="card-hdr-teal px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-white">
+          <h2 class="text-xs sm:text-sm font-bold tracking-wide uppercase">
+            Rotary Equipment, Spares &amp; Interactive 3D Studio
+          </h2>
+          <span class="text-[11px] bg-black/20 px-2.5 py-0.5 rounded font-medium">WebGL 3D Cutaway + Unit Master</span>
+        </div>
+
+        <!-- Studio Sub-Navigation Pills -->
+        <div class="bg-slate-100 px-3 py-2 border-b border-slate-200 flex flex-wrap items-center gap-1.5">
+          <button id="tab-btn-simulator" onclick="switchMainTab('simulator')" class="tab-pill active text-xs font-bold px-3 py-1.5 rounded border border-slate-300 bg-white text-slate-700">
+            🧊 Interactive 3D Cutaway Simulator
+          </button>
+          <button id="tab-btn-spares" onclick="switchMainTab('spares')" class="tab-pill text-xs font-bold px-3 py-1.5 rounded border border-slate-300 bg-white text-slate-700">
+            📋 Unit-Wise Equipment &amp; Spares
+          </button>
+          <button id="tab-btn-sealplans" onclick="switchMainTab('sealplans')" class="tab-pill text-xs font-bold px-3 py-1.5 rounded border border-slate-300 bg-white text-slate-700">
+            🔄 3D API Seal Plans (682)
+          </button>
+          <button id="tab-btn-prompts" onclick="switchMainTab('prompts')" class="tab-pill text-xs font-bold px-3 py-1.5 rounded border border-slate-300 bg-white text-slate-700">
+            🎬 3D AI Video Super-Prompts
+          </button>
+        </div>
+
+        <!-- TAB 1: INTERACTIVE 3D CUTAWAY SIMULATOR -->
+        <div id="tab-panel-simulator" class="p-3.5 space-y-3">
+          <!-- Equipment Selector & 3D Toggles -->
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2.5 rounded border border-slate-200">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <label class="text-xs font-bold text-[#003B73]">3D Model:</label>
+              <select id="model3dSelect" onchange="load3DModel(this.value)" class="text-xs font-semibold bg-white border border-slate-300 rounded px-2.5 py-1.5 text-slate-800 focus:outline-none focus:border-[#1F8A70]">
+                <option value="bpo_pump">1. Centrifugal Back Pull-Out Pump (MWP-ROT-06)</option>
+                <option value="mech_seal">2. Mechanical Seal &amp; API Plan 11/52/53 (MWP-ROT-08/22)</option>
+                <option value="steam_turbine">3. Steam Turbine Rotor &lt; 200 kW (MWP-ROT-20)</option>
+                <option value="alignment">4. Reverse Dial Alignment Setup (MWP-ROT-21)</option>
+                <option value="compressor">5. Reciprocating Compressor Cylinder (MWP-ROT-38)</option>
+              </select>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="btnExplode" onclick="toggleExploded()" class="text-xs font-semibold px-2.5 py-1 rounded bg-white hover:bg-amber-50 text-slate-800 border border-slate-300 transition">
+                💥 Exploded View: OFF
+              </button>
+              <button id="btnCutaway" onclick="toggleCutaway()" class="text-xs font-semibold px-2.5 py-1 rounded bg-emerald-600 text-white border border-emerald-700 transition">
+                ✂️ Cutaway Section: ON
+              </button>
+              <button id="btnSpin" onclick="toggleSpin()" class="text-xs font-semibold px-2.5 py-1 rounded bg-blue-600 text-white border border-blue-700 transition">
+                🔄 RPM Rotation: ON
+              </button>
+              <button id="btnFlow" onclick="toggleFlow()" class="text-xs font-semibold px-2.5 py-1 rounded bg-cyan-600 text-white border border-cyan-700 transition">
+                💧 Flush Flow: ON
+              </button>
+            </div>
+          </div>
+
+          <!-- Three.js WebGL Viewport -->
+          <div id="threeContainer">
+            <!-- Overlay Telemetry HUD -->
+            <div class="absolute top-2.5 left-2.5 bg-slate-900/80 backdrop-blur-xs text-white px-3 py-1.5 rounded border border-slate-700 pointer-events-none">
+              <div id="hudModelTitle" class="text-xs font-bold text-amber-400">Centrifugal Back Pull-Out Pump (API 610 OH1)</div>
+              <div id="hudModelSub" class="text-[11px] text-slate-300">Drag to orbit • Scroll to zoom • Toggle Exploded / Cutaway / Flush Particles</div>
+            </div>
+
+            <!-- Color Legend HUD -->
+            <div class="absolute bottom-2.5 left-2.5 flex flex-wrap gap-2 bg-slate-900/80 text-[10px] text-slate-200 px-2.5 py-1 rounded border border-slate-700 pointer-events-none">
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span> Casing / Housing</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> Rotor / Impeller</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> Mechanical Seal / Bearings</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-cyan-300 inline-block"></span> Process / Seal Flush Flow</span>
+            </div>
+
+            <button onclick="reset3DCamera()" class="absolute top-2.5 right-2.5 bg-white/90 hover:bg-white text-slate-900 text-[11px] font-bold px-2.5 py-1 rounded shadow">
+              Reset View
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 2: UNIT-WISE EQUIPMENT & SPARES TABLE -->
+        <div id="tab-panel-spares" class="p-3.5 hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs font-bold text-[#003B73]">Filter Unit:</span>
+              <button onclick="filterUnit('ALL')" class="unit-filter-btn bg-[#003B73] text-white text-xs font-semibold px-2.5 py-1 rounded">All Units</button>
+              <button onclick="filterUnit('PP-I')" class="unit-filter-btn bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-2.5 py-1 rounded">PP-I</button>
+              <button onclick="filterUnit('PP-II')" class="unit-filter-btn bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-2.5 py-1 rounded">PP-II</button>
+              <button onclick="filterUnit('DM-2/3/4')" class="unit-filter-btn bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-2.5 py-1 rounded">DM-2/3/4</button>
+              <button onclick="filterUnit('NCO/OCO/WHRS')" class="unit-filter-btn bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-2.5 py-1 rounded">NCO/OCO/WHRS</button>
+              <button onclick="filterUnit('NBCW/IBCW/VRCFP BCW')" class="unit-filter-btn bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-2.5 py-1 rounded">BCW Towers</button>
+              <button onclick="filterUnit('DHDS')" class="unit-filter-btn bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-2.5 py-1 rounded">DHDS</button>
+              <button onclick="filterUnit('CDU-III')" class="unit-filter-btn bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-2.5 py-1 rounded">CDU-III</button>
+            </div>
+            <input id="sparesSearchInput" onkeyup="renderSparesTable()" type="text" placeholder="Filter tag, bearing, seal..." class="text-xs border border-slate-300 rounded px-2.5 py-1 w-48 focus:outline-none focus:border-[#003B73]" />
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded max-h-[320px]">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-[#003B73] text-white sticky top-0">
+                <tr>
+                  <th class="py-2 px-2.5">Unit</th>
+                  <th class="py-2 px-2.5">Tag No.</th>
+                  <th class="py-2 px-2.5">Equipment Type</th>
+                  <th class="py-2 px-2.5">Bearing Spec (DE / NDE)</th>
+                  <th class="py-2 px-2.5">Seal Plan / Packing</th>
+                  <th class="py-2 px-2.5">Linked MWP</th>
+                </tr>
+              </thead>
+              <tbody id="sparesTableBody" class="divide-y divide-slate-200">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 3: 3D API SEAL PLANS (API 682) -->
+        <div id="tab-panel-sealplans" class="p-3.5 hidden">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="border border-slate-200 rounded p-3 bg-slate-50 hover:border-[#1F8A70] transition">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-[#003B73]">API Plan 11 — Discharge Recirculation</span>
+                <span class="text-[10px] font-bold bg-cyan-100 text-cyan-800 px-2 py-0.5 rounded">Single Seal</span>
+              </div>
+              <p class="text-xs text-slate-600 mt-1.5">Routes high-pressure fluid from pump discharge through an orifice plate directly to the seal chamber for cooling and venting.</p>
+              <div class="mt-2.5 flex items-center justify-between">
+                <span class="text-[11px] font-semibold text-slate-500">Orifice Min: 3 mm | Clean Service</span>
+                <button onclick="launchSeal3D('Plan 11')" class="text-xs font-bold text-white bg-[#1F8A70] hover:bg-[#166653] px-2.5 py-1 rounded">View in 3D →</button>
+              </div>
+            </div>
+
+            <div class="border border-slate-200 rounded p-3 bg-slate-50 hover:border-[#1F8A70] transition">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-[#003B73]">API Plan 21 — Cooled Flush Recirculation</span>
+                <span class="text-[10px] font-bold bg-blue-100 text-blue-800 px-2 py-0.5 rounded">Hot Service</span>
+              </div>
+              <p class="text-xs text-slate-600 mt-1.5">Discharge fluid passes through an orifice and water-cooled heat exchanger before entering the seal box to prevent vaporization.</p>
+              <div class="mt-2.5 flex items-center justify-between">
+                <span class="text-[11px] font-semibold text-slate-500">Hot Hydrocarbons / Boiler Feed</span>
+                <button onclick="launchSeal3D('Plan 21')" class="text-xs font-bold text-white bg-[#1F8A70] hover:bg-[#166653] px-2.5 py-1 rounded">View in 3D →</button>
+              </div>
+            </div>
+
+            <div class="border border-slate-200 rounded p-3 bg-slate-50 hover:border-[#1F8A70] transition">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-[#003B73]">API Plan 52 — Unpressurized Buffer Reservoir</span>
+                <span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded">Dual Seal</span>
+              </div>
+              <p class="text-xs text-slate-600 mt-1.5">External thermosiphon reservoir supplies unpressurized buffer fluid to the outboard seal with vapor vent to flare/recovery.</p>
+              <div class="mt-2.5 flex items-center justify-between">
+                <span class="text-[11px] font-semibold text-slate-500">Light Hydrocarbons / VOC Control</span>
+                <button onclick="launchSeal3D('Plan 52')" class="text-xs font-bold text-white bg-[#1F8A70] hover:bg-[#166653] px-2.5 py-1 rounded">View in 3D →</button>
+              </div>
+            </div>
+
+            <div class="border border-slate-200 rounded p-3 bg-slate-50 hover:border-[#1F8A70] transition">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-[#003B73]">API Plan 53B — Pressurized Bladder Barrier</span>
+                <span class="text-[10px] font-bold bg-red-100 text-red-800 px-2 py-0.5 rounded">Zero Emission</span>
+              </div>
+              <p class="text-xs text-slate-600 mt-1.5">Nitrogen-charged bladder accumulator maintains barrier fluid ~1.5–2.0 bar above seal chamber pressure for zero process leakage.</p>
+              <div class="mt-2.5 flex items-center justify-between">
+                <span class="text-[11px] font-semibold text-slate-500">Toxic / Sour / High-Hazard Service</span>
+                <button onclick="launchSeal3D('Plan 53B')" class="text-xs font-bold text-white bg-[#1F8A70] hover:bg-[#166653] px-2.5 py-1 rounded">View in 3D →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: 3D AI VIDEO SUPER-PROMPTS -->
+        <div id="tab-panel-prompts" class="p-3.5 hidden space-y-2.5 max-h-[370px] overflow-y-auto">
+          <div class="text-xs text-slate-600 bg-amber-50 border border-amber-200 rounded p-2">
+            <strong>AI 3D Video Studio Prompts:</strong> Copy these precision industrial 3D animation prompts into Runway, Vidu AI, Kling, or Blender AI to generate photorealistic 3D training clips for Rotary Dhanvantari.
+          </div>
+          <div id="promptsListContainer" class="space-y-2.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTTOM-RIGHT CARD (4 cols): SOPs, RCFAs & MWP VIDEO WALKTHROUGHS -->
+      <div class="lg:col-span-4 portal-card">
+        <div class="card-hdr-crimson px-3.5 py-2 flex items-center justify-between text-white">
+          <h2 class="text-xs sm:text-sm font-bold tracking-wide uppercase">SOPs, RCFAs &amp; MWP Video Walkthroughs</h2>
+          <span class="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-xs">▶</span>
+        </div>
+
+        <div class="p-3 divide-y divide-slate-200 text-xs flex-grow flex flex-col justify-between">
+          <div class="space-y-2">
+            <button onclick="openMwpModal('MWP-ROT-06')" class="w-full text-left p-2 rounded hover:bg-red-50 flex items-start gap-2.5 transition group">
+              <span class="text-[#C82333] font-bold mt-0.5">→</span>
+              <div>
+                <div class="font-bold text-slate-800 group-hover:text-[#C82333]">Animated MWP-ROT-06: Back Pull-Out Pump Overhaul</div>
+                <div class="text-[11px] text-slate-500">4-Stage interactive schematic + induction bearing heating &amp; voice script</div>
+              </div>
+            </button>
+
+            <button onclick="openMwpModal('MWP-ROT-21')" class="w-full text-left p-2 rounded hover:bg-red-50 flex items-start gap-2.5 transition group">
+              <span class="text-[#C82333] font-bold mt-0.5">→</span>
+              <div>
+                <div class="font-bold text-slate-800 group-hover:text-[#C82333]">Animated MWP-ROT-21: Reverse Dial Alignment Method</div>
+                <div class="text-[11px] text-slate-500">0°–90°–180°–270° sweep simulation, sag check &amp; shim formula</div>
+              </div>
+            </button>
+
+            <button onclick="openMwpModal('MWP-ROT-22')" class="w-full text-left p-2 rounded hover:bg-red-50 flex items-start gap-2.5 transition group">
+              <span class="text-[#C82333] font-bold mt-0.5">→</span>
+              <div>
+                <div class="font-bold text-slate-800 group-hover:text-[#C82333]">Animated MWP-ROT-22: Cartridge &amp; Pusher Seal Assembly</div>
+                <div class="text-[11px] text-slate-500">Working length setting, lapped face care &amp; setting clip removal</div>
+              </div>
+            </button>
+
+            <button onclick="openMwpModal('MWP-ROT-36')" class="w-full text-left p-2 rounded hover:bg-red-50 flex items-start gap-2.5 transition group">
+              <span class="text-[#C82333] font-bold mt-0.5">→</span>
+              <div>
+                <div class="font-bold text-slate-800 group-hover:text-[#C82333]">Animated MWP-ROT-36: Piping Strain Dial-Gauge Check</div>
+                <div class="text-[11px] text-slate-500">≤ 0.05 mm coupling deflection verification during flange bolting</div>
+              </div>
+            </button>
+
+            <button onclick="openMwpModal('MWP-ROT-38')" class="w-full text-left p-2 rounded hover:bg-red-50 flex items-start gap-2.5 transition group">
+              <span class="text-[#C82333] font-bold mt-0.5">→</span>
+              <div>
+                <div class="font-bold text-slate-800 group-hover:text-[#C82333]">Animated MWP-ROT-38: DHDS H2 Compressor PM Checks</div>
+                <div class="text-[11px] text-slate-500">N2 purging, valve leak test, rod runout &amp; bumping clearance</div>
+              </div>
+            </button>
+          </div>
+
+          <!-- Appraisal Justification Banner Box -->
+          <div class="mt-3 bg-[#003B73] text-white rounded p-3">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Why "Rotary Dhanvantari"?</span>
+              <button onclick="openPitchModal()" class="text-[11px] bg-white text-[#003B73] font-bold px-2 py-0.5 rounded hover:bg-amber-300 transition">Appraisal Pitch</button>
+            </div>
+            <p class="text-[11px] text-blue-100 mt-1 leading-snug">
+              Just as Dhanvantari restores health, this hub unites unit spares, 3D seal plans, and MWP/RCFA videos to restore rotary uptime rapidly.
+            </p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- ==================== 5. FLOATING RIGHT UTILITY DOCK (MYHPCL STYLE) ==================== -->
+  <div class="floating-dock p-1.5 flex flex-col gap-2">
+    <button onclick="switchMainTab('simulator')" class="w-8 h-8 rounded bg-blue-50 hover:bg-blue-100 text-[#003B73] flex items-center justify-center text-sm" title="3D Cutaway Studio">🧊</button>
+    <button onclick="switchMainTab('spares')" class="w-8 h-8 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 flex items-center justify-center text-sm" title="Unit Spares Master">⚙️</button>
+    <button onclick="switchMainTab('sealplans')" class="w-8 h-8 rounded bg-amber-50 hover:bg-amber-100 text-amber-700 flex items-center justify-center text-sm" title="API 682 Seal Plans">🔄</button>
+    <button onclick="switchMainTab('prompts')" class="w-8 h-8 rounded bg-purple-50 hover:bg-purple-100 text-purple-700 flex items-center justify-center text-sm" title="3D AI Prompts">🎬</button>
+    <button onclick="openPitchModal()" class="w-8 h-8 rounded bg-red-50 hover:bg-red-100 text-[#D9232E] flex items-center justify-center text-sm" title="Management Appraisal Summary">🏆</button>
+  </div>
+
+  <!-- ==================== 6. FOOTER ==================== -->
+  <footer class="bg-[#002855] text-blue-100 text-xs py-3 px-4 mt-6 border-t-4 border-[#D9232E]">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div>
+        © Hindustan Petroleum Corporation Limited | Visakh Refinery — Rotary Maintenance Department
+      </div>
+      <div class="font-semibold text-amber-300">
+        Rotary Dhanvantari Digital Reliability Hub • Conceptualized by Mekala Sasi Kumar (Emp. No. 32003526)
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== 7. INTERACTIVE MWP / RCFA ANIMATED WALKTHROUGH MODAL ==================== -->
+  <div id="mwpModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-xs z-50 hidden items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-lg shadow-2xl max-w-4xl w-full overflow-hidden border border-slate-300 flex flex-col max-h-[92vh]">
+      
+      <!-- Modal Top Header -->
+      <div class="myhpcl-top-bar px-4 py-3 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span id="modalDocBadge" class="bg-[#D9232E] text-white text-xs font-extrabold px-2.5 py-1 rounded">MWP-ROT-06</span>
+          <div>
+            <h3 id="modalDocTitle" class="text-sm sm:text-base font-bold leading-tight">Overhaul of Back Pull-Out Centrifugal Pumps</h3>
+            <p id="modalDocCat" class="text-[11px] text-amber-300">HPCL Visakh Refinery • Rotary Maintenance Animated Walkthrough</p>
+          </div>
+        </div>
+        <button onclick="closeMwpModal()" class="bg-white/15 hover:bg-white/30 text-white w-8 h-8 rounded-full font-bold text-lg flex items-center justify-center">×</button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-4 overflow-y-auto space-y-4">
+        
+        <!-- Simulated Animated Step Player Canvas + Step Controls -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+          <div class="md:col-span-7 bg-slate-900 rounded-lg p-3 flex flex-col justify-between border border-slate-700">
+            <div class="flex items-center justify-between text-[11px] text-slate-300 mb-1.5">
+              <span id="playerStageLabel" class="font-bold text-amber-400">STAGE 1 OF 4: LOTO &amp; ISOLATION</span>
+              <span id="playerTimerBadge" class="bg-slate-800 px-2 py-0.5 rounded font-mono">ANIMATION PLAYING</span>
+            </div>
+            <canvas id="mwpAnimCanvas" class="w-full h-52 rounded bg-slate-950 border border-slate-800"></canvas>
+            <div class="flex items-center justify-between gap-2 mt-2.5">
+              <button onclick="prevModalStep()" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-3 py-1.5 rounded">◀ Prev Step</button>
+              <div class="flex gap-1.5" id="stepDotsContainer"></div>
+              <button onclick="nextModalStep()" class="bg-[#1F8A70] hover:bg-[#176955] text-white text-xs font-bold px-3 py-1.5 rounded">Next Step ▶</button>
+            </div>
+          </div>
+
+          <!-- Step Details & QC Tolerances -->
+          <div class="md:col-span-5 flex flex-col justify-between bg-slate-50 rounded-lg p-3.5 border border-slate-200">
+            <div>
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-[#003B73]">Current Procedure Phase</div>
+              <h4 id="modalStepHeading" class="text-sm font-bold text-slate-900 mt-1">1. Scope, Work Permit &amp; LOTO Safety</h4>
+              <ul id="modalStepBullets" class="mt-2 space-y-1.5 text-xs text-slate-700 list-disc pl-4">
+                <!-- Populated dynamically -->
+              </ul>
+            </div>
+
+            <div class="mt-3 pt-2.5 border-t border-slate-200">
+              <div class="text-[11px] font-bold text-[#D9232E] uppercase">Critical QC &amp; Acceptance Criteria</div>
+              <p id="modalQcText" class="text-xs font-semibold text-slate-800 mt-1 bg-white p-2 rounded border border-slate-200"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Synchronized Voiceover Narration Script Box -->
+        <div class="bg-blue-50/90 border border-blue-200 rounded-lg p-3">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-extrabold text-[#003B73] flex items-center gap-1.5">🎙️ Synchronized MP4 Narration Script</span>
+            <button onclick="copyModalScript()" class="text-[11px] font-bold bg-[#003B73] hover:bg-[#002855] text-white px-2.5 py-1 rounded">Copy Voice Script</button>
+          </div>
+          <p id="modalVoiceScript" class="text-xs text-slate-800 leading-relaxed italic"></p>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 8. MANAGEMENT APPRAISAL PITCH MODAL ==================== -->
+  <div id="pitchModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-lg shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-300">
+      <div class="myhpcl-top-bar px-4 py-3 text-white flex items-center justify-between">
+        <h3 class="text-sm sm:text-base font-bold">Executive Appraisal Summary — Why "Rotary Dhanvantari"?</h3>
+        <button onclick="closePitchModal()" class="bg-white/15 hover:bg-white/30 text-white w-7 h-7 rounded-full font-bold flex items-center justify-center">×</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs sm:text-sm text-slate-700">
+        <div class="p-3 bg-blue-50 border-l-4 border-[#003B73] rounded">
+          <strong class="text-[#003B73]">1. Why "Rotary":</strong> Defines the exact refinery asset domain—centrifugal pumps, steam turbines, gearboxes, blowers, and reciprocating compressors across Visakh Refinery units.
+        </div>
+        <div class="p-3 bg-amber-50 border-l-4 border-[#E07A22] rounded">
+          <strong class="text-[#B45309]">2. Why "Dhanvantari":</strong> Traditionally symbolizing healing and restoration, applying it to rotating machinery frames the platform as a rapid diagnostic and recovery hub—bringing troubled assets back to healthy, reliable service.
+        </div>
+        <div class="p-3 bg-emerald-50 border-l-4 border-[#1F8A70] rounded">
+          <strong class="text-[#1F8A70]">3. Measurable Appraisal Impact:</strong> Cuts reference &amp; spares lookup from ~35 minutes to under 2 minutes, standardizes API 682 seal plan &amp; MWP execution via 3D visuals, and eliminates repeated RCFA failure modes with zero licensing cost.
+        </div>
+        <div class="text-right pt-2">
+          <button onclick="closePitchModal()" class="bg-[#003B73] text-white text-xs font-bold px-4 py-2 rounded">Close Summary</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastBanner" class="fixed bottom-4 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg border border-slate-700 z-50 hidden"></div>
+
+  <!-- ==================== 9. JAVASCRIPT APPLICATION LOGIC & THREE.JS 3D ENGINE ==================== -->
+  <script>
+    /* -------------------- DATA REPOSITORY -------------------- */
+    const heroSlides = [
+      {
+        badge: "CENTRALIZED RELIABILITY HUB",
+        title: "Your Rotary Assets. Closer Than Ever.",
+        desc: "Instant access to unit-wise equipment records, bearings & mechanical seal spares, 3D seal plan cutaways, and narrated MWP/RCFA video guides.",
+        cta1: { text: "Launch 3D Equipment Studio", action: "switchMainTab('simulator')" },
+        cta2: { text: "Browse Unit Spares", action: "switchMainTab('spares')" }
+      },
+      {
+        badge: "API 682 SEAL PLANS IN 3D",
+        title: "Visualize Flush, Buffer & Barrier Flows.",
+        desc: "Interactive 3D cutaway models for API Plans 11, 21, 52, and 53B—eliminating wrong hookups and premature seal face failures.",
+        cta1: { text: "Explore 3D Seal Plans", action: "switchMainTab('sealplans')" },
+        cta2: { text: "Open MWP-ROT-22", action: "openMwpModal('MWP-ROT-22')" }
+      },
+      {
+        badge: "AI 3D VIDEO GENERATION READY",
+        title: "Top 10 Critical MWPs & RCFA Case Vault.",
+        desc: "Step-by-step animated maintenance procedures with voiceover scripts and AI 3D video super-prompts tailored for Visakh Refinery.",
+        cta1: { text: "View 3D AI Super-Prompts", action: "switchMainTab('prompts')" },
+        cta2: { text: "Launch MWP-ROT-06", action: "openMwpModal('MWP-ROT-06')" }
+      }
+    ];
+
+    const sparesDatabase = [
+      { unit: "PP-I", tag: "171-P-101A", type: "Centrifugal BPO Process Pump", bearing: "6311-2Z / 7311 BECBM", seal: "API Plan 11 (Cartridge SiC/Carbon)", mwp: "MWP-ROT-06" },
+      { unit: "PP-I", tag: "171-P-101F", type: "Hydrocarbon Booster Pump", bearing: "6312 C3 / 7312 BG", seal: "API Plan 52 (Dual Unpressurized)", mwp: "MWP-ROT-22" },
+      { unit: "PP-II", tag: "172-P-204B", type: "Radial Split Between-Bearing Pump", bearing: "NU 314 / 7314 BECBM (Back-to-Back)", seal: "API Plan 21 (Cooled Flush)", mwp: "MWP-ROT-13" },
+      { unit: "DM-2/3/4", tag: "130PM20B", type: "DM Water Transfer Pump", bearing: "6309-2Z / 6309-2Z", seal: "PTFE Braided Gland Packing (MWP-ROT-02)", mwp: "MWP-ROT-06" },
+      { unit: "NCO/OCO/WHRS", tag: "145-KT-301", type: "Back-Pressure Steam Turbine (<200 kW)", bearing: "White-Metal Journal + Thrust Pad", seal: "Segmented Carbon Ring Seals", mwp: "MWP-ROT-20" },
+      { unit: "NBCW/IBCW/VRCFP BCW", tag: "160-P-402A", type: "Cooling Water Circulation Pump", bearing: "NU 2218 / 29418 Thrust", seal: "API Plan 11 + Cyclone Separator", mwp: "MWP-ROT-21" },
+      { unit: "DHDS", tag: "210-K-101A", type: "Reciprocating H2 Make-Up Compressor", bearing: "Tri-Metal Main & Crankpin Bearings", seal: "PTFE Pressure & Wiper Rod Packing", mwp: "MWP-ROT-38" },
+      { unit: "CDU-III", tag: "110-P-118A", type: "Hot Crude Bottoms Pump (BB2)", bearing: "6315 C3 / 7315 BECBM", seal: "API Plan 53B (Pressurized Barrier)", mwp: "MWP-ROT-08" }
+    ];
+
+    const mwpModalData = {
+      "MWP-ROT-06": {
+        badge: "MWP-ROT-06",
+        title: "Overhaul of Back Pull-Out Centrifugal Pumps",
+        category: "Core Centrifugal Pump Maintenance • API 610 OH1",
+        qc: "Shaft TIR Runout ≤ 0.02 mm | Bearing Induction Heating: 110°C | Vibration < 2.8 mm/s RMS | Zero Seal Leakage",
+        script: "Welcome to Rotary Dhanvantari for MWP-ROT-06: Overhaul of Back Pull-Out Centrifugal Pumps. First, secure the work permit, complete electrical LOTO isolation, verify zero energy at the local push-button, and depressurize the casing. Next, remove the coupling guard and spacer, unbolt the bearing bracket, and pull out the rotating assembly. Inspect shaft runout, wear rings, and impeller vanes; heat new bearings to 110 degrees Celsius via induction heater and assemble with fresh gaskets. Finally, reinstall using star-pattern torque, complete reverse or laser alignment, and verify smooth vibration and zero leakage.",
+        steps: [
+          {
+            heading: "1. Work Permit, Electrical LOTO & Isolation",
+            bullets: [
+              "Obtain valid Cold/Hot Work Permit & Electrical LOTO certificate from Operations.",
+              "Press local start push-button to verify zero energy state.",
+              "Close suction/discharge valves, fix blinds, and drain pump casing completely."
+            ]
+          },
+          {
+            heading: "2. Back Pull-Out Dismantling & Inspection",
+            bullets: [
+              "Match-mark and remove spacer coupling, guard, and auxiliary flush/cooling lines.",
+              "Jack out bearing bracket & impeller assembly without disturbing main piping.",
+              "Check shaft TIR runout (≤ 0.02 mm), impeller wear ring clearance, and casing bore."
+            ]
+          },
+          {
+            heading: "3. Induction Bearing Mounting & Seal Assembly",
+            bullets: [
+              "Heat new DE/NDE bearings uniformly to 110°C using an induction heater.",
+              "Install lip seals, mechanical seal at OEM working length, and spiral-wound casing gasket.",
+              "Torque casing bolts evenly in a criss-cross star sequence."
+            ]
+          },
+          {
+            heading: "4. Precision Alignment & Trial Commissioning",
+            bullets: [
+              "Top up bearing housing with specified turbine/lube oil to sight-glass center.",
+              "Execute Reverse Dial / Laser shaft alignment and install coupling guard.",
+              "Commission pump and log bearing temperature (< 75°C) and vibration (< 2.8 mm/s)."
+            ]
+          }
+        ]
+      },
+      "MWP-ROT-08": {
+        badge: "MWP-ROT-08",
+        title: "Drive-End Mechanical Seal Replacement on Radial Split Pumps",
+        category: "Between-Bearings Pump Sealing • In-Situ Maintenance",
+        qc: "Seal Chamber & Sleeve TIR ≤ 0.025 mm | Cartridge Setting Clips Removed After Locking | API Flush Flow Verified",
+        script: "Welcome to MWP-ROT-08: Replacement of Drive-End Mechanical Seal on Radial Split Pumps. Obtain work permits, isolate suction and discharge lines, apply motor LOTO, and confirm gas-free depressurization. Remove the coupling guard, spacer, and DE coupling hub; drain the DE bearing housing, remove the bearing and seal gland, and inspect the shaft sleeve. Install the new seal cleanly, reinstall the bearing housing, tighten the gland evenly, remove cartridge setting clips only after shaft locking, and reconnect API flush lines.",
+        steps: [
+          {
+            heading: "1. Process Isolation, Blinding & Gas Clearance",
+            bullets: [
+              "Isolate suction/discharge valves, depressurize casing via vent/drain, and verify LEL = 0%.",
+              "Apply motor LOTO and verify with local push-button test."
+            ]
+          },
+          {
+            heading: "2. DE Hub & Bearing Housing Extraction",
+            bullets: [
+              "Remove coupling spacer and pull DE coupling hub using hydraulic puller.",
+              "Drain DE bearing oil, unbolt bearing cap, and extract DE bearing safely."
+            ]
+          },
+          {
+            heading: "3. Seal Chamber Cleaning & New Seal Installation",
+            bullets: [
+              "Inspect shaft sleeve and seal chamber face for scoring (TIR ≤ 0.025 mm).",
+              "Lubricate O-rings with compatible lubricant and slide new seal squarely onto shaft."
+            ]
+          },
+          {
+            heading: "4. Bearing Reassembly, Clip Removal & Flush Check",
+            bullets: [
+              "Reinstall DE bearing housing, check axial float, and tighten gland nuts evenly.",
+              "Remove cartridge setting clips ONLY after shaft collar & gland are locked."
+            ]
+          }
+        ]
+      },
+      "MWP-ROT-13": {
+        badge: "MWP-ROT-13",
+        title: "Complete Overhaul of Radial Split Between-Bearings Pumps",
+        category: "Heavy-Duty Process Pump Overhaul • API BB2/BB3",
+        qc: "Rotor TIR ≤ 0.02 mm | Central Impeller Alignment Verified | 3-Stage Cross-Wise Casing Stud Torque",
+        script: "Welcome to MWP-ROT-13: Complete Overhaul of Radial Split Between-Bearings Pumps. After LOTO, draining, and steaming with zero LEL clearance, disconnect auxiliary piping and dismantle both DE and NDE bearing housings and seals. Lift the rotor assembly, perform NDT and dynamic balancing, measure wear ring clearances, and rebuild symmetrically with central impeller alignment before torquing casing studs in three stages.",
+        steps: [
+          {
+            heading: "1. Isolation, Flushing & Rigging Check",
+            bullets: [
+              "Verify complete hydrocarbon draining, flushing, and LEL = 0% gas test.",
+              "Inspect lifting slings and shackles for rotor and casing cover weight."
+            ]
+          },
+          {
+            heading: "2. Dual Bearing & Rotor Dismantling",
+            bullets: [
+              "Dismantle NDE and DE bearing housings and both mechanical seal assemblies.",
+              "Match-mark casing cover and lift rotor assembly onto V-blocks."
+            ]
+          },
+          {
+            heading: "3. NDT, Wear Rings & Dynamic Balancing",
+            bullets: [
+              "Perform DP/MPI on shaft and impeller keyways; balance rotor to ISO G2.5.",
+              "Verify central impeller alignment inside volute and fit new bearings & seals."
+            ]
+          },
+          {
+            heading: "4. Casing Box-Up, Axial Bump Check & Startup",
+            bullets: [
+              "Torque casing studs cross-wise in 3 stages and verify rotor axial float.",
+              "Complete precision shaft alignment and purge API seal flush lines."
+            ]
+          }
+        ]
+      },
+      "MWP-ROT-20": {
+        badge: "MWP-ROT-20",
+        title: "Overhauling of Steam Turbines (Below 200 kW)",
+        category: "Critical Prime Mover Maintenance",
+        qc: "Carbon Ring Butt Gap per OEM Chart | Overspeed Trip Test: 3 Repeatable Trips within ±1% Target RPM",
+        script: "Welcome to MWP-ROT-20: Overhauling of Steam Turbines Below 200 kW. Isolate inlet and exhaust steam lines with positive blinds, open casing drains to confirm a cold zero-pressure state, and uncouple the driven equipment. Lift the upper split casing on guide studs, inspect wheel blades, nozzles, bearings, and carbon packing rings, reassemble with verified clearances, and perform a solo overspeed trip test at approximately 110 percent rated RPM.",
+        steps: [
+          {
+            heading: "1. Positive Steam Blinding & Uncoupling",
+            bullets: [
+              "Install positive blinds on inlet & exhaust steam lines; open casing drains.",
+              "Uncouple driven pump/fan immediately after permit issuance."
+            ]
+          },
+          {
+            heading: "2. Upper Casing Lift & Rotor Inspection",
+            bullets: [
+              "Disconnect governor linkages & TTV; lift upper casing using guide studs.",
+              "Perform DPT on turbine wheel blades and inspect steam nozzles."
+            ]
+          },
+          {
+            heading: "3. Carbon Rings & Journal/Thrust Bearings",
+            bullets: [
+              "Measure journal bearing clearance via plastigauge and check thrust float.",
+              "Fit new carbon packing segments with proper butt expansion gaps."
+            ]
+          },
+          {
+            heading: "4. Box-Up & Solo Overspeed Trip Verification",
+            bullets: [
+              "Apply high-temp jointing compound, torque split joint, and flush lube oil.",
+              "Execute 3 consecutive overspeed trip tests (~110% RPM) before recoupling."
+            ]
+          }
+        ]
+      },
+      "MWP-ROT-21": {
+        badge: "MWP-ROT-21",
+        title: "Shaft Alignment — Reverse Dial Indicator Method",
+        category: "Precision Reliability Standard",
+        qc: "Soft Foot ≤ 0.05 mm | Indicator Validity: (Top+Bottom) − (Left+Right) ≤ 0.02 mm | Offset ≤ 0.05 mm",
+        script: "Welcome to MWP-ROT-21: Shaft Alignment Using the Reverse Dial Indicator Method. Apply positive LOTO and eliminate soft foot below 0.05 mm using full-contact stainless steel shims. Mount dual dial brackets across both coupling hubs, compensate for bracket sag, and record readings at 0, 90, 180, and 270 degrees. Verify the mathematical validity rule, calculate front and rear shim corrections, and perform a final confirmation sweep including thermal growth allowance.",
+        steps: [
+          {
+            heading: "1. LOTO & Soft Foot Elimination",
+            bullets: [
+              "Apply motor LOTO and clean baseplate/feet free of rust or paint.",
+              "Measure and correct soft foot to ≤ 0.05 mm using SS shims."
+            ]
+          },
+          {
+            heading: "2. Reverse Bracket Mounting & Sag Check",
+            bullets: [
+              "Mount rigid dial brackets on Driver and Driven hubs; record bar sag.",
+              "Measure spans D1 (indicator to near foot), D2 (between feet), and S."
+            ]
+          },
+          {
+            heading: "3. 0°–90°–180°–270° Sweep & Validity Rule",
+            bullets: [
+              "Rotate both shafts together and record Driver & Driven rim readings.",
+              "Verify (Top + Bottom) equals (Left + Right) within ±0.02 mm."
+            ]
+          },
+          {
+            heading: "4. Shim Correction & Thermal Growth Offset",
+            bullets: [
+              "Adjust shims (max 4 per foot) and horizontal jack bolts smoothly.",
+              "Torque hold-down bolts and verify final sweep with thermal growth offset."
+            ]
+          }
+        ]
+      },
+      "MWP-ROT-22": {
+        badge: "MWP-ROT-22",
+        title: "Mechanical Seal Assembly for Back Pull-Out Pumps",
+        category: "Seal Reliability & Installation • API 682",
+        qc: "Seal Working Length within ±0.2 mm | Isopropyl Alcohol-Cleaned Lapped Faces | Setting Clips Removed",
+        script: "Welcome to MWP-ROT-22: Mechanical Seal Assembly for Back Pull-Out Pumps. Work on a clean, lint-free surface and never touch lapped carbon or silicon carbide faces with bare fingers. Check shaft sleeve concentricity and chamber bore, press the stationary seat squarely into the gland, set the rotary unit to the exact drawing working length, clean faces with isopropyl alcohol, and disengage cartridge setting clips only after bolting the gland evenly.",
+        steps: [
+          {
+            heading: "1. Clean Bench & Elastomer Verification",
+            bullets: [
+              "Prepare clean, lint-free assembly area; verify Viton/Kalrez/EPDM chemical compatibility.",
+              "Protect brittle Silicon Carbide / Tungsten Carbide lapped faces from impact."
+            ]
+          },
+          {
+            heading: "2. Sleeve & Seal Chamber Dimensional Check",
+            bullets: [
+              "Inspect shaft sleeve OD and chamfered lead-in edges; polish lightly if needed.",
+              "Confirm seal drawing working length and API flush port orientation."
+            ]
+          },
+          {
+            heading: "3. Stationary Seat & Rotary Unit Assembly",
+            bullets: [
+              "Press stationary seat with lubricated O-ring squarely into gland plate.",
+              "Lock rotary unit at exact working length (±0.2 mm) and clean faces with IPA."
+            ]
+          },
+          {
+            heading: "4. Gland Bolting & Setting Clip Removal",
+            bullets: [
+              "Tighten gland nuts evenly in cross pattern to prevent face cocking.",
+              "Lock shaft collar, disengage setting tabs, and hydro-check seal cavity."
+            ]
+          }
+        ]
+      },
+      "MWP-ROT-26": {
+        badge: "MWP-ROT-26",
+        title: "Dynamic Balancing of Rotating Equipment Rotors",
+        category: "Workshop Precision & Vibration Control • ISO 1940-1",
+        qc: "Balance Quality Grade: ISO 1940-1 G2.5 (Pumps/Fans) / G1.0 (Turbines) | Half-Key Convention Enforced",
+        script: "Welcome to MWP-ROT-26: Dynamic Balancing of Rotating Equipment Rotors. Verify rotor weight limits and journal straightness within 0.02 mm, install standard half-keys in all keyways per ISO 1940-1, and input correction plane radii and operating RPM. Run baseline spins to capture left and right plane phase angles and magnitudes, perform controlled weight correction, and log the signed dynamic balancing certificate.",
+        steps: [
+          {
+            heading: "1. Machine Guarding & Journal Inspection",
+            bullets: [
+              "Verify rotor weight is within pedestal capacity and engage safety guard.",
+              "Check journal roundness and straightness (TIR ≤ 0.02 mm)."
+            ]
+          },
+          {
+            heading: "2. Half-Key Fitment & Plane Geometry Setup",
+            bullets: [
+              "Install standard half-keys in keyways per ISO 1940-1 convention.",
+              "Enter correction plane distances, radii, RPM, and ISO grade into console."
+            ]
+          },
+          {
+            heading: "3. Two-Plane Baseline Run & Mass Correction",
+            bullets: [
+              "Record initial unbalance magnitude (g·mm) and phase angle on Left/Right planes.",
+              "Remove metal carefully on balance ring/shroud or add calibrated weights."
+            ]
+          },
+          {
+            heading: "4. Residual Verification & Certification",
+            bullets: [
+              "Verify residual unbalance is below ISO G2.5 / G1.0 tolerance.",
+              "Demagnetize journals and attach signed Balancing Report to job card."
+            ]
+          }
+        ]
+      },
+      "MWP-ROT-28": {
+        badge: "MWP-ROT-28",
+        title: "Overhaul of Load Gear Units — GE Frame-III Gas Turbines",
+        category: "Turbomachinery & Power Generation",
+        qc: "Gear Tooth Contact Pattern ≥ 80% Uniform | OEM Journal & Thrust Clearances | 100% FME Tool Tally",
+        script: "Welcome to MWP-ROT-28: Overhaul of Load Gear Units for GE Frame-III Gas Turbines. Obtain turnaround permits, apply GTG LOTO, and enforce strict Foreign Material Exclusion with a dedicated tool tally log. Record baseline backlash and thrust float, lift the upper casing on guide studs, inspect double-helical gear teeth via NDT and white-metal bearings, verify over 80 percent Prussian blue tooth contact, and flush the lube oil header before box-up.",
+        steps: [
+          {
+            heading: "1. Turnaround LOTO & Strict FME Boundary",
+            bullets: [
+              "Enforce GTG LOTO, lube oil isolation, and 100% tool/hardware tally log.",
+              "Disconnect RTDs, vibration probes, and high/low-speed load couplings."
+            ]
+          },
+          {
+            heading: "2. Split Casing Lift & Baseline Readings",
+            bullets: [
+              "Record pre-dismantling gear backlash, thrust float, and bearing clearances.",
+              "Lift upper gearbox casing vertically using guide pins."
+            ]
+          },
+          {
+            heading: "3. Helical Gear NDT & White-Metal Bearing Check",
+            bullets: [
+              "Perform MPT/DPT on pinion and bull-gear double-helical teeth.",
+              "Inspect journal/thrust bearings for wiping and clean oil spray nozzles."
+            ]
+          },
+          {
+            heading: "4. Blue Contact Check, Flushing & Box-Up",
+            bullets: [
+              "Verify ≥ 80% uniform Prussian blue contact across both gear helices.",
+              "Torque split-line bolts, flush lube oil system, and verify hot alignment."
+            ]
+          }
+        ]
+      },
+      "MWP-ROT-36": {
+        badge: "MWP-ROT-36",
+        title: "Rectification of Piping Strain on Centrifugal Pumps",
+        category: "Root-Cause Reliability & Alignment",
+        qc: "Max Coupling Deflection During Flange Bolting ≤ 0.05 mm | Zero Bolt Levering",
+        script: "Welcome to MWP-ROT-36: Rectification of Piping Strain on Centrifugal Pumps. Isolate and depressurize suction and discharge lines and support heavy spools before unbolting flanges. Zero X, Y, and Z dial indicators on the pump coupling hub, loosen flange bolts, and observe deflection. If movement exceeds 0.05 mm, adjust spring hangers or re-fit the pipe spool so flanges mate naturally without bolt pulling, then re-verify shaft alignment.",
+        steps: [
+          {
+            heading: "1. Line Depressurization & Spool Support",
+            bullets: [
+              "Isolate and drain suction/discharge lines completely.",
+              "Support pipe spools with chain blocks/supports before loosening bolts."
+            ]
+          },
+          {
+            heading: "2. Coupling Hub Dial Indicator Baseline",
+            bullets: [
+              "Mount vertical and horizontal dial indicators on pump coupling hub at zero.",
+              "Inspect spring hangers and pipe shoes for binding or bottoming-out."
+            ]
+          },
+          {
+            heading: "3. Flange Unbolting & Spool Stress Relief",
+            bullets: [
+              "Unbolt suction and discharge flanges; measure indicator jump (> 0.05 mm = strain).",
+              "Adjust hangers or cut, re-fit, and weld pipe spool for natural parallel mating."
+            ]
+          },
+          {
+            heading: "4. Torque Monitoring & Final Alignment",
+            bullets: [
+              "Torque flange bolts while keeping coupling hub deflection ≤ 0.05 mm.",
+              "Re-verify pump-driver shaft alignment and vibration baseline."
+            ]
+          }
+        ]
+      },
+      "MWP-ROT-38": {
+        badge: "MWP-ROT-38",
+        title: "Preventive Maintenance Checks on Reciprocating Compressors (DHDS)",
+        category: "High-Pressure Hydrogen Service",
+        qc: "Piston Rod Runout ≤ 0.03–0.05 mm | Head/Crank Bumping Clearances Verified | Zero N2 Pressure Drop",
+        script: "Welcome to MWP-ROT-38: Preventive Maintenance Checks on Reciprocating Compressors in DHDS. Follow strict hydrogen and H2S safety protocols with positive blinding, nitrogen purging, zero LEL and H2S clearance, electrical LOTO, and flywheel barring lock. Overhaul suction and discharge valves with leak testing, measure piston rod runout, packing wear, crosshead clearances, and bumping clearances, bar two full revolutions, and perform a nitrogen pressure hold test.",
+        steps: [
+          {
+            heading: "1. H2/H2S Blinding, N2 Purging & Gas Test",
+            bullets: [
+              "Confirm positive blinding, N2 purging, LEL = 0%, and H2S = 0 ppm.",
+              "Engage electrical LOTO and flywheel mechanical barring lock."
+            ]
+          },
+          {
+            heading: "2. Suction & Discharge Valve Overhaul",
+            bullets: [
+              "Extract valve cages, clean carbon deposits, inspect plates & springs.",
+              "Reassemble valves with new gaskets and execute kerosene/air leak test."
+            ]
+          },
+          {
+            heading: "3. Rod Runout, Crosshead & Bumping Clearances",
+            bullets: [
+              "Measure horizontal/vertical piston rod runout and pressure packing wear.",
+              "Check crosshead shoe clearance, liner condition, and head/crank bumping clearances."
+            ]
+          },
+          {
+            heading: "4. Manual Barring, N2 Leak Test & Lube Priming",
+            bullets: [
+              "Bar compressor manually for 2 full revolutions to confirm zero interference.",
+              "Purge with N2, pressure-hold leak test, and prime crankcase & cylinder lubricators."
+            ]
+          }
+        ]
+      },
+      "RCFA-171-P-101A": {
+        badge: "RCFA 171-P-101A",
+        title: "RCFA Case Study: Repeated Seal & Bearing Failure (171-P-101A)",
+        category: "Root Cause Failure Analysis • PP-I Unit",
+        qc: "Corrective Actions: Piping Strain Rectified (MWP-ROT-36) + API Plan 11 Orifice Cleared + Laser Alignment",
+        script: "RCFA Case Study for pump 171-P-101A. Investigation revealed combined discharge piping strain of 0.18 mm and a partially choked Plan 11 flush orifice causing seal face overheating and DE angular contact bearing fatigue. Corrective actions implemented MWP-ROT-36 piping stress relief, orifice cleaning, and precision alignment.",
+        steps: [
+          { heading: "1. Failure Symptom & Timeline", bullets: ["High DE bearing temperature (88°C) and mechanical seal weeping within 45 days of overhaul."] },
+          { heading: "2. Physical Evidence & Teardown", bullets: ["Heat-checked carbon seal face and spalled inner race on 7311 DE thrust bearing."] },
+          { heading: "3. Root Cause Determination", bullets: ["0.18 mm discharge nozzle strain + choked 3 mm Plan 11 flush orifice."] },
+          { heading: "4. CAPA & Preventive Implementation", bullets: ["Applied MWP-ROT-36 spool rectification and added flush line differential temp check."] }
+        ]
+      },
+      "RCFA-171-P-101F": {
+        badge: "RCFA 171-P-101F",
+        title: "RCFA Case Study: Cavitation & Wear Ring Erosion (171-P-101F)",
+        category: "Root Cause Failure Analysis • PP-I Unit",
+        qc: "Corrective Actions: Suction Strainer DP Limit + Wear Ring Clearance Restored to 0.35 mm",
+        script: "RCFA Case Study for pump 171-P-101F. Low suction NPSHa caused by a partially blinded suction strainer led to impeller eye cavitation pitting and accelerated wear ring clearance opening. Restored wear rings per MWP-ROT-06 and instituted weekly suction strainer DP logging.",
+        steps: [
+          { heading: "1. Failure Symptom", bullets: ["High broadband vibration (6.4 mm/s) and discharge pressure drop."] },
+          { heading: "2. Teardown Findings", bullets: ["Pitting on impeller vane inlet tips and wear ring clearance opened to 0.85 mm."] },
+          { heading: "3. Root Cause", bullets: ["Suction strainer differential pressure build-up reducing available NPSH."] },
+          { heading: "4. Preventive Action", bullets: ["Restored wear ring fit per MWP-ROT-06 and linked suction DP alarm."] }
+        ]
+      },
+      "RCFA-130PM20B": {
+        badge: "RCFA 130PM20B",
+        title: "RCFA Case Study: Gland Packing & Sleeve Scoring (130PM20B)",
+        category: "Root Cause Failure Analysis • DM-2/3/4 Unit",
+        qc: "Corrective Actions: Staggered 45° Scarf-Cut Packing Rings (MWP-ROT-02) + Hardened SS Sleeve",
+        script: "RCFA Case Study for DM transfer pump 130PM20B. Over-tightened gland follower bolts starved the PTFE packing of cooling drip lubrication, scoring the shaft sleeve. Resolved by upgrading sleeve hardness and enforcing staggered 90-degree joint installation per MWP-ROT-02.",
+        steps: [
+          { heading: "1. Failure Symptom", bullets: ["Excessive stuffing box leakage and smoke from over-tightened gland follower."] },
+          { heading: "2. Teardown Findings", bullets: ["Deep circumferential grooves on shaft sleeve and glazed PTFE packing rings."] },
+          { heading: "3. Root Cause", bullets: ["Aligned packing ring joints and zero drip-rate cooling adjustment."] },
+          { heading: "4. Preventive Action", bullets: ["Enforced MWP-ROT-02 90° staggered joints and 40–60 drops/min cooling drip."] }
+        ]
+      }
+    };
+
+    const aiVideoPrompts = [
+      {
+        code: "PROMPT-01 • MWP-ROT-06 (Centrifugal BPO Pump)",
+        prompt: "Photorealistic 3D industrial engineering cutaway animation of an API 610 back pull-out centrifugal pump in a refinery, translucent steel volute casing showing glowing cyan fluid flow through impeller vanes, exploded view sequence pulling out bearing bracket, induction-heated blue steel bearings sliding onto shaft, and cartridge mechanical seal installation, crisp studio lighting, 4K technical training render."
+      },
+      {
+        code: "PROMPT-02 • MWP-ROT-08 / 22 (API 682 Mechanical Seal)",
+        prompt: "Macro 3D cutaway animation of a dual cartridge mechanical seal inside a stainless steel stuffing box, showing optically flat Silicon Carbide and Carbon faces in contact, red Viton O-rings, spiral springs, and animated blue/cyan API Plan 53B barrier fluid circulating around the seal chamber, exploded assembly with dimension callouts, clean white-and-navy industrial studio background."
+      },
+      {
+        code: "PROMPT-03 • MWP-ROT-21 (Reverse Dial Indicator Alignment)",
+        prompt: "Precision 3D mechanical engineering animation of a motor-to-pump coupling assembly with dual magnetic dial indicator brackets mounted across hubs, animated 360-degree shaft rotation stopping at 0, 90, 180, and 270 degrees with glowing laser alignment axis lines and stainless steel shims sliding under motor pedestals, technical blueprint HUD overlay."
+      },
+      {
+        code: "PROMPT-04 • MWP-ROT-20 (Steam Turbine < 200 kW)",
+        prompt: "3D cutaway animation of a single-stage mechanical drive steam turbine, upper split casing lifting smoothly on guide studs to reveal stainless steel rotor disc, impulse blades, nozzle ring, segmented carbon packing rings, and white-metal journal bearings, superheated steam particles flowing through nozzles driving rotor rotation, high-detail CAD visualization."
+      },
+      {
+        code: "PROMPT-05 • MWP-ROT-26 (Dynamic Balancing of Rotors)",
+        prompt: "3D workshop animation of a multi-stage pump rotor mounted on dynamic balancing pedestals with half-keys installed, high-speed spin with polar unbalance vector rings glowing in amber and green on Left and Right correction planes, precision weight removal balancing the rotor to smooth zero-vibration rotation, industrial training animation."
+      },
+      {
+        code: "PROMPT-06 • MWP-ROT-38 (DHDS Reciprocating Compressor)",
+        prompt: "3D cutaway animation of a heavy-duty refinery reciprocating hydrogen compressor cylinder, crosshead, piston rod packing cups, suction and discharge plate valves opening and closing synchronously with piston stroke, blue cooling water jacket flow, and red high-pressure gas compression cycle, hyper-detailed CAD render."
+      }
+    ];
+
+    /* -------------------- HERO CAROUSEL LOGIC -------------------- */
+    let currentHeroIdx = 0;
+    function renderHeroSlide() {
+      const s = heroSlides[currentHeroIdx];
+      document.getElementById('heroSlideIndicator').textContent = `${currentHeroIdx + 1} / ${heroSlides.length}`;
+      document.getElementById('heroSlideContent').innerHTML = `
+        <div class="space-y-2">
+          <span class="inline-block text-[10px] font-extrabold tracking-wider uppercase bg-[#003B73] text-white px-2 py-0.5 rounded">${s.badge}</span>
+          <h1 class="text-lg sm:text-xl font-extrabold text-[#002855] leading-snug">${s.title}</h1>
+          <p class="text-xs text-slate-700 leading-relaxed max-w-md">${s.desc}</p>
+          <div class="pt-1.5 flex flex-wrap gap-2">
+            <button onclick="${s.cta1.action}" class="bg-gradient-to-r from-[#8B1E3F] to-[#D9232E] hover:opacity-95 text-white text-xs font-bold px-3.5 py-1.5 rounded-full shadow-sm flex items-center gap-1.5 transition">
+              ${s.cta1.text} <span>→</span>
+            </button>
+            <button onclick="${s.cta2.action}" class="bg-white hover:bg-slate-50 text-[#003B73] border border-[#003B73]/30 text-xs font-bold px-3 py-1.5 rounded-full shadow-xs transition">
+              ${s.cta2.text}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+    function nextHeroSlide() {
+      currentHeroIdx = (currentHeroIdx + 1) % heroSlides.length;
+      renderHeroSlide();
+    }
+    function prevHeroSlide() {
+      currentHeroIdx = (currentHeroIdx - 1 + heroSlides.length) % heroSlides.length;
+      renderHeroSlide();
+    }
+
+    /* -------------------- TAB & SEARCH LOGIC -------------------- */
+    function switchMainTab(tabName) {
+      ['simulator', 'spares', 'sealplans', 'prompts'].forEach(t => {
+        document.getElementById(`tab-panel-${t}`).classList.add('hidden');
+        document.getElementById(`tab-btn-${t}`).classList.remove('active');
+      });
+      document.getElementById(`tab-panel-${tabName}`).classList.remove('hidden');
+      document.getElementById(`tab-btn-${tabName}`).classList.add('active');
+    }
+
+    let selectedUnitFilter = 'ALL';
+    function filterUnit(unit) {
+      selectedUnitFilter = unit;
+      document.querySelectorAll('.unit-filter-btn').forEach(btn => {
+        if (btn.textContent.trim() === unit || (unit === 'ALL' && btn.textContent.trim() === 'All Units') || (unit === 'NBCW/IBCW/VRCFP BCW' && btn.textContent.trim() === 'BCW Towers')) {
+          btn.className = 'unit-filter-btn bg-[#003B73] text-white text-xs font-semibold px-2.5 py-1 rounded';
+        } else {
+          btn.className = 'unit-filter-btn bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-2.5 py-1 rounded';
+        }
+      });
+      renderSparesTable();
+    }
+
+    function renderSparesTable() {
+      const q = (document.getElementById('sparesSearchInput')?.value || '').toLowerCase();
+      const tbody = document.getElementById('sparesTableBody');
+      const filtered = sparesDatabase.filter(row => {
+        const unitMatch = selectedUnitFilter === 'ALL' || row.unit === selectedUnitFilter;
+        const textMatch = !q || Object.values(row).some(v => v.toLowerCase().includes(q));
+        return unitMatch && textMatch;
+      });
+
+      tbody.innerHTML = filtered.map(r => `
+        <tr class="hover:bg-blue-50/60 transition">
+          <td class="py-2 px-2.5 font-bold text-[#003B73]">${r.unit}</td>
+          <td class="py-2 px-2.5 font-mono font-bold text-slate-900">${r.tag}</td>
+          <td class="py-2 px-2.5 text-slate-700">${r.type}</td>
+          <td class="py-2 px-2.5 text-slate-700">${r.bearing}</td>
+          <td class="py-2 px-2.5 text-slate-700">${r.seal}</td>
+          <td class="py-2 px-2.5">
+            <button onclick="openMwpModal('${r.mwp}')" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold px-2 py-0.5 rounded text-[11px]">
+              ${r.mwp} ▶
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderPromptsList() {
+      const container = document.getElementById('promptsListContainer');
+      container.innerHTML = aiVideoPrompts.map((p, idx) => `
+        <div class="border border-slate-200 rounded p-2.5 bg-slate-50">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-extrabold text-[#003B73]">${p.code}</span>
+            <button onclick="copyTextPrompt(${idx})" class="text-[11px] font-bold bg-[#1F8A70] hover:bg-[#166653] text-white px-2.5 py-0.5 rounded">Copy Prompt</button>
+          </div>
+          <p class="text-xs text-slate-700 leading-relaxed">${p.prompt}</p>
+        </div>
+      `).join('');
+    }
+
+    function copyTextPrompt(idx) {
+      copyToClipboard(aiVideoPrompts[idx].prompt);
+      openToast(`Copied 3D AI Prompt for ${aiVideoPrompts[idx].code}`);
+    }
+
+    function handleGlobalSearch() {
+      const query = document.getElementById('globalSearchInput').value.trim().toUpperCase();
+      if (!query) {
+        openToast('Enter an MWP number (e.g., ROT-06), Tag (171-P-101A), or Seal Plan');
+        return;
+      }
+      const matchedMwp = Object.keys(mwpModalData).find(k => k.includes(query) || mwpModalData[k].title.toUpperCase().includes(query));
+      if (matchedMwp) {
+        openMwpModal(matchedMwp);
+        return;
+      }
+      switchMainTab('spares');
+      document.getElementById('sparesSearchInput').value = query;
+      renderSparesTable();
+      openToast(`Filtered Unit Equipment & Spares for "${query}"`);
+    }
+
+    function setFontScale(scale) {
+      document.documentElement.style.setProperty('--base-scale', scale);
+      openToast(`Portal Text Scale set to ${Math.round(scale * 100)}%`);
+    }
+
+    function openToast(msg) {
+      const el = document.getElementById('toastBanner');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function copyToClipboard(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+
+    function launchSeal3D(planName) {
+      switchMainTab('simulator');
+      document.getElementById('model3dSelect').value = 'mech_seal';
+      load3DModel('mech_seal');
+      document.getElementById('hudModelTitle').textContent = `Mechanical Seal Cutaway — API 682 ${planName}`;
+      openToast(`Loaded 3D Cutaway for API ${planName}`);
+    }
+
+    /* -------------------- INTERACTIVE MODAL & ANIMATED CANVAS PLAYER -------------------- */
+    let activeMwpKey = 'MWP-ROT-06';
+    let activeStepIdx = 0;
+    let modalAnimFrame = null;
+    let modalTick = 0;
+
+    function openMwpModal(key) {
+      if (!mwpModalData[key]) key = 'MWP-ROT-06';
+      activeMwpKey = key;
+      activeStepIdx = 0;
+      const doc = mwpModalData[key];
+      document.getElementById('modalDocBadge').textContent = doc.badge;
+      document.getElementById('modalDocTitle').textContent = doc.title;
+      document.getElementById('modalDocCat').textContent = doc.category;
+      document.getElementById('modalQcText').textContent = doc.qc;
+      document.getElementById('modalVoiceScript').textContent = `"${doc.script}"`;
+
+      const modal = document.getElementById('mwpModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      updateModalStepUI();
+      startModalCanvasLoop();
+    }
+
+    function closeMwpModal() {
+      const modal = document.getElementById('mwpModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      cancelAnimationFrame(modalAnimFrame);
+    }
+
+    function nextModalStep() {
+      const total = mwpModalData[activeMwpKey].steps.length;
+      activeStepIdx = (activeStepIdx + 1) % total;
+      updateModalStepUI();
+    }
+
+    function prevModalStep() {
+      const total = mwpModalData[activeMwpKey].steps.length;
+      activeStepIdx = (activeStepIdx - 1 + total) % total;
+      updateModalStepUI();
+    }
+
+    function updateModalStepUI() {
+      const doc = mwpModalData[activeMwpKey];
+      const step = doc.steps[activeStepIdx];
+      document.getElementById('playerStageLabel').textContent = `STAGE ${activeStepIdx + 1} OF ${doc.steps.length}`;
+      document.getElementById('modalStepHeading').textContent = step.heading;
+      document.getElementById('modalStepBullets').innerHTML = step.bullets.map(b => `<li>${b}</li>`).join('');
+
+      document.getElementById('stepDotsContainer').innerHTML = doc.steps.map((_, i) => `
+        <button onclick="activeStepIdx=${i};updateModalStepUI()" class="w-2.5 h-2.5 rounded-full ${i === activeStepIdx ? 'bg-amber-400 scale-125' : 'bg-slate-600'} transition"></button>
+      `).join('');
+    }
+
+    function copyModalScript() {
+      copyToClipboard(mwpModalData[activeMwpKey].script);
+      openToast(`Copied MP4 Voiceover Script for ${activeMwpKey}`);
+    }
+
+    function startModalCanvasLoop() {
+      cancelAnimationFrame(modalAnimFrame);
+      const canvas = document.getElementById('mwpAnimCanvas');
+      const ctx = canvas.getContext('2d');
+
+      function draw() {
+        modalTick += 0.04;
+        const w = canvas.width = canvas.clientWidth;
+        const h = canvas.height = canvas.clientHeight;
+        ctx.clearRect(0, 0, w, h);
+
+        // Background engineering grid
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < w; x += 24) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = 0; y < h; y += 24) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+
+        const cx = w * 0.5;
+        const cy = h * 0.52;
+        const explodeOffset = activeStepIdx === 1 ? 26 + Math.sin(modalTick * 2) * 8 : (activeStepIdx === 2 ? 12 : 0);
+
+        // Draw Shaft centerline
+        ctx.strokeStyle = '#94A3B8';
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.moveTo(30, cy); ctx.lineTo(w - 30, cy); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Rotating Shaft
+        ctx.fillStyle = '#CBD5E1';
+        ctx.fillRect(cx - 110, cy - 10, 220, 20);
+
+        // Volute Casing (Left)
+        ctx.strokeStyle = '#38BDF8';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(cx - 105 - explodeOffset, cy - 55, 65, 110);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.15)';
+        ctx.fillRect(cx - 105 - explodeOffset, cy - 55, 65, 110);
+
+        // Rotating Impeller / Rotor Disc
+        const vaneAngle = modalTick * 2.5;
+        ctx.save();
+        ctx.translate(cx - 72 - explodeOffset * 0.5, cy);
+        ctx.fillStyle = '#F59E0B';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 14, 42, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Rotating indicator blade
+        ctx.strokeStyle = '#FEF3C7';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -38 * Math.cos(vaneAngle));
+        ctx.lineTo(0, 38 * Math.cos(vaneAngle));
+        ctx.stroke();
+        ctx.restore();
+
+        // Mechanical Seal Assembly (Center)
+        ctx.fillStyle = activeStepIdx === 2 ? '#F43F5E' : '#FB7185';
+        ctx.fillRect(cx - 18 + explodeOffset * 0.3, cy - 24, 32, 48);
+
+        // Bearing Housing (Right)
+        ctx.strokeStyle = '#60A5FA';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(cx + 35 + explodeOffset, cy - 36, 65, 72);
+
+        // Animated Fluid / Flush Particles
+        for (let i = 0; i < 6; i++) {
+          const px = cx - 95 + ((modalTick * 40 + i * 25) % 110);
+          const py = cy - 34 + Math.sin(modalTick * 3 + i) * 6;
+          ctx.fillStyle = '#22D3EE';
+          ctx.beginPath();
+          ctx.arc(px, py, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Stage Status Banner inside Canvas
+        ctx.fillStyle = '#F8FAFC';
+        ctx.font = 'bold 11px Inter, sans-serif';
+        const labels = [
+          'STEP 1: LOTO LOCKED • ZERO PRESSURE VERIFIED',
+          'STEP 2: BACK PULL-OUT EXPLODED • RUNOUT ≤ 0.02 MM',
+          'STEP 3: SEAL & INDUCTION BEARING ASSEMBLY',
+          'STEP 4: LASER ALIGNED • ZERO LEAKAGE RUNNING'
+        ];
+        ctx.fillText(labels[activeStepIdx] || labels[0], 14, 20);
+
+        modalAnimFrame = requestAnimationFrame(draw);
+      }
+      draw();
+    }
+
+    function openPitchModal() {
+      const m = document.getElementById('pitchModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closePitchModal() {
+      const m = document.getElementById('pitchModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    /* -------------------- THREE.JS INTERACTIVE 3D CUTAWAY ENGINE -------------------- */
+    let scene, camera, renderer, assemblyGroup, rotorGroup, flowParticles;
+    let explodableParts = [];
+    let cutawayMeshes = [];
+    let isExploded = false;
+    let isCutaway = true;
+    let isSpinning = true;
+    let isFlowOn = true;
+    let isDragging = false;
+    let prevMouse = { x: 0, y: 0 };
+    let targetRot = { x: 0.28, y: -0.45 };
+
+    function initThreeJS() {
+      const container = document.getElementById('threeContainer');
+      if (!container || typeof THREE === 'undefined') return;
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+      camera.position.set(0, 1.4, 7.2);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      // Lighting
+      const ambient = new THREE.AmbientLight(0xffffff, 0.65);
+      scene.add(ambient);
+
+      const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.9);
+      dirLight1.position.set(5, 8, 6);
+      scene.add(dirLight1);
+
+      const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 0.5);
+      dirLight2.position.set(-5, -3, -4);
+      scene.add(dirLight2);
+
+      // Subtle Reference Grid
+      const grid = new THREE.GridHelper(12, 24, 0x334155, 0x1e293b);
+      grid.position.y = -1.8;
+      scene.add(grid);
+
+      assemblyGroup = new THREE.Group();
+      scene.add(assemblyGroup);
+
+      load3DModel('bpo_pump');
+
+      // Mouse & Touch Orbit Controls
+      const dom = renderer.domElement;
+      dom.addEventListener('mousedown', e => { isDragging = true; prevMouse = { x: e.clientX, y: e.clientY }; });
+      window.addEventListener('mouseup', () => { isDragging = false; });
+      window.addEventListener('mousemove', e => {
+        if (!isDragging) return;
+        targetRot.y += (e.clientX - prevMouse.x) * 0.008;
+        targetRot.x += (e.clientY - prevMouse.y) * 0.008;
+        prevMouse = { x: e.clientX, y: e.clientY };
+      });
+
+      dom.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) {
+          isDragging = true;
+          prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }
+      }, { passive: true });
+      dom.addEventListener('touchend', () => { isDragging = false; });
+      dom.addEventListener('touchmove', e => {
+        if (!isDragging || e.touches.length !== 1) return;
+        targetRot.y += (e.touches[0].clientX - prevMouse.x) * 0.009;
+        targetRot.x += (e.touches[0].clientY - prevMouse.y) * 0.009;
+        prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }, { passive: true });
+
+      dom.addEventListener('wheel', e => {
+        e.preventDefault();
+        camera.position.z = Math.max(3.5, Math.min(12, camera.position.z + e.deltaY * 0.005));
+      }, { passive: false });
+
+      window.addEventListener('resize', () => {
+        if (!container.clientWidth) return;
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+      });
+
+      animate3D();
+    }
+
+    function clear3DScene() {
+      while (assemblyGroup.children.length > 0) {
+        assemblyGroup.remove(assemblyGroup.children[0]);
+      }
+      explodableParts = [];
+      cutawayMeshes = [];
+      rotorGroup = new THREE.Group();
+      assemblyGroup.add(rotorGroup);
+    }
+
+    function load3DModel(type) {
+      clear3DScene();
+
+      const matCasing = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8, metalness: 0.45, roughness: 0.3,
+        transparent: true, opacity: isCutaway ? 0.35 : 0.92, side: THREE.DoubleSide
+      });
+      const matRotor = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.65, roughness: 0.25 });
+      const matShaft = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.15 });
+      const matSeal = new THREE.MeshStandardMaterial({ color: 0xf43f5e, metalness: 0.4, roughness: 0.35 });
+      const matBearing = new THREE.MeshStandardMaterial({ color: 0x3b82f6, metalness: 0.75, roughness: 0.2 });
+
+      cutawayMeshes.push(matCasing);
+
+      if (type === 'bpo_pump') {
+        document.getElementById('hudModelTitle').textContent = 'Centrifugal Back Pull-Out Pump (API 610 OH1 — MWP-ROT-06)';
+        // Volute Casing
+        const volute = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 1.1, 32, 1, false, 0, isCutaway ? Math.PI * 1.45 : Math.PI * 2), matCasing);
+        volute.rotation.z = Math.PI / 2;
+        volute.position.x = -1.3;
+        assemblyGroup.add(volute);
+        explodableParts.push({ mesh: volute, baseX: -1.3, explodeX: -2.2 });
+
+        // Suction Nozzle
+        const suction = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.9, 24), matCasing);
+        suction.rotation.z = Math.PI / 2;
+        suction.position.x = -2.1;
+        assemblyGroup.add(suction);
+        explodableParts.push({ mesh: suction, baseX: -2.1, explodeX: -3.1 });
+
+        // Shaft
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 4.4, 24), matShaft);
+        shaft.rotation.z = Math.PI / 2;
+        rotorGroup.add(shaft);
+
+        // Impeller + Vanes
+        const impHub = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.35, 28), matRotor);
+        impHub.rotation.z = Math.PI / 2;
+        impHub.position.x = -1.3;
+        rotorGroup.add(impHub);
+        explodableParts.push({ mesh: impHub, baseX: -1.3, explodeX: -1.3 });
+
+        for (let i = 0; i < 6; i++) {
+          const vane = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.78, 0.08), matRotor);
+          const ang = (i / 6) * Math.PI * 2;
+          vane.position.set(-1.3, Math.sin(ang) * 0.48, Math.cos(ang) * 0.48);
+          vane.rotation.x = ang;
+          rotorGroup.add(vane);
+        }
+
+        // Mechanical Seal Cartridge
+        const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.55, 24), matSeal);
+        seal.rotation.z = Math.PI / 2;
+        seal.position.x = -0.35;
+        assemblyGroup.add(seal);
+        explodableParts.push({ mesh: seal, baseX: -0.35, explodeX: -0.15 });
+
+        // Bearing Housing & DE/NDE Bearings
+        const brgHsg = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 1.7, 28, 1, false, 0, isCutaway ? Math.PI * 1.4 : Math.PI * 2), matCasing);
+        brgHsg.rotation.z = Math.PI / 2;
+        brgHsg.position.x = 0.9;
+        assemblyGroup.add(brgHsg);
+        explodableParts.push({ mesh: brgHsg, baseX: 0.9, explodeX: 1.55 });
+
+        const brg1 = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.11, 14, 28), matBearing);
+        brg1.rotation.y = Math.PI / 2;
+        brg1.position.x = 0.35;
+        rotorGroup.add(brg1);
+
+        const brg2 = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.11, 14, 28), matBearing);
+        brg2.rotation.y = Math.PI / 2;
+        brg2.position.x = 1.45;
+        rotorGroup.add(brg2);
+
+      } else if (type === 'mech_seal') {
+        document.getElementById('hudModelTitle').textContent = 'Mechanical Seal & API 682 Flush Chamber (MWP-ROT-08 / 22)';
+        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 3.8, 32), matShaft);
+        sleeve.rotation.z = Math.PI / 2;
+        rotorGroup.add(sleeve);
+
+        const gland = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.55, 32, 1, false, 0, isCutaway ? Math.PI * 1.4 : Math.PI * 2), matCasing);
+        gland.rotation.z = Math.PI / 2;
+        gland.position.x = -0.85;
+        assemblyGroup.add(gland);
+        explodableParts.push({ mesh: gland, baseX: -0.85, explodeX: -1.7 });
+
+        const statFace = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.14, 16, 32), matSeal);
+        statFace.rotation.y = Math.PI / 2;
+        statFace.position.x = -0.35;
+        assemblyGroup.add(statFace);
+        explodableParts.push({ mesh: statFace, baseX: -0.35, explodeX: -0.7 });
+
+        const rotFace = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.14, 16, 32), matRotor);
+        rotFace.rotation.y = Math.PI / 2;
+        rotFace.position.x = 0.05;
+        rotorGroup.add(rotFace);
+        explodableParts.push({ mesh: rotFace, baseX: 0.05, explodeX: 0.35 });
+
+        for (let i = 0; i < 8; i++) {
+          const spring = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.65, 12), matBearing);
+          spring.rotation.z = Math.PI / 2;
+          const a = (i / 8) * Math.PI * 2;
+          spring.position.set(0.6, Math.sin(a) * 0.68, Math.cos(a) * 0.68);
+          rotorGroup.add(spring);
+        }
+
+      } else if (type === 'steam_turbine') {
+        document.getElementById('hudModelTitle').textContent = 'Steam Turbine Rotor & Carbon Rings (< 200 kW — MWP-ROT-20)';
+        const casing = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.55, 2.2, 32, 1, false, 0, isCutaway ? Math.PI * 1.3 : Math.PI * 2), matCasing);
+        casing.rotation.z = Math.PI / 2;
+        assemblyGroup.add(casing);
+        explodableParts.push({ mesh: casing, baseX: 0, explodeX: 0, baseY: 0, explodeY: 0.95 });
+
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 4.4, 24), matShaft);
+        shaft.rotation.z = Math.PI / 2;
+        rotorGroup.add(shaft);
+
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.28, 32), matRotor);
+        wheel.rotation.z = Math.PI / 2;
+        rotorGroup.add(wheel);
+
+        for (let i = 0; i < 18; i++) {
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, 0.05), matShaft);
+          const a = (i / 18) * Math.PI * 2;
+          blade.position.set(0, Math.sin(a) * 1.25, Math.cos(a) * 1.25);
+          blade.rotation.x = a;
+          rotorGroup.add(blade);
+        }
+
+        [-0.85, 0.85].forEach(posX => {
+          const carbonRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.09, 12, 24), matSeal);
+          carbonRing.rotation.y = Math.PI / 2;
+          carbonRing.position.x = posX;
+          assemblyGroup.add(carbonRing);
+        });
+
+      } else if (type === 'alignment') {
+        document.getElementById('hudModelTitle').textContent = 'Reverse Dial Indicator Alignment Setup (MWP-ROT-21)';
+        const shaftL = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.8, 24), matShaft);
+        shaftL.rotation.z = Math.PI / 2;
+        shaftL.position.x = -1.2;
+        rotorGroup.add(shaftL);
+
+        const shaftR = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.8, 24), matShaft);
+        shaftR.rotation.z = Math.PI / 2;
+        shaftR.position.x = 1.2;
+        rotorGroup.add(shaftR);
+
+        const hubL = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.25, 28), matRotor);
+        hubL.rotation.z = Math.PI / 2;
+        hubL.position.x = -0.35;
+        rotorGroup.add(hubL);
+
+        const hubR = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.25, 28), matRotor);
+        hubR.rotation.z = Math.PI / 2;
+        hubR.position.x = 0.35;
+        rotorGroup.add(hubR);
+
+        // Reverse Dial Bars
+        const barTop = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.07, 0.07), matSeal);
+        barTop.position.set(0, 0.78, 0);
+        rotorGroup.add(barTop);
+
+        const barBot = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.07, 0.07), matBearing);
+        barBot.position.set(0, -0.78, 0);
+        rotorGroup.add(barBot);
+
+      } else if (type === 'compressor') {
+        document.getElementById('hudModelTitle').textContent = 'DHDS Reciprocating H2 Compressor Cylinder (MWP-ROT-38)';
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 2.5, 32, 1, false, 0, isCutaway ? Math.PI * 1.35 : Math.PI * 2), matCasing);
+        cyl.rotation.z = Math.PI / 2;
+        cyl.position.x = -0.5;
+        assemblyGroup.add(cyl);
+
+        const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.55, 28), matRotor);
+        piston.rotation.z = Math.PI / 2;
+        piston.position.x = -0.6;
+        assemblyGroup.add(piston);
+        explodableParts.push({ mesh: piston, baseX: -0.6, explodeX: -0.6, reciprocate: true });
+
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 2.6, 20), matShaft);
+        rod.rotation.z = Math.PI / 2;
+        rod.position.x = 0.6;
+        assemblyGroup.add(rod);
+        explodableParts.push({ mesh: rod, baseX: 0.6, explodeX: 0.6, reciprocate: true });
+
+        const packing = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.65, 24), matSeal);
+        packing.rotation.z = Math.PI / 2;
+        packing.position.x = 0.85;
+        assemblyGroup.add(packing);
+      }
+
+      // Add Flush / Process Flow Particle Ring
+      const pGeo = new THREE.BufferGeometry();
+      const count = 90;
+      const positions = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * 3.8;
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 0.5 + Math.random() * 0.7;
+        positions[i * 3 + 1] = Math.sin(ang) * rad;
+        positions[i * 3 + 2] = Math.cos(ang) * rad;
+      }
+      pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const pMat = new THREE.PointsMaterial({ color: 0x22d3ee, size: 0.08 });
+      flowParticles = new THREE.Points(pGeo, pMat);
+      flowParticles.visible = isFlowOn;
+      assemblyGroup.add(flowParticles);
+    }
+
+    function toggleExploded() {
+      isExploded = !isExploded;
+      const btn = document.getElementById('btnExplode');
+      btn.textContent = `💥 Exploded View: ${isExploded ? 'ON' : 'OFF'}`;
+      btn.className = isExploded
+        ? 'text-xs font-semibold px-2.5 py-1 rounded bg-amber-500 text-white border border-amber-600 transition'
+        : 'text-xs font-semibold px-2.5 py-1 rounded bg-white hover:bg-amber-50 text-slate-800 border border-slate-300 transition';
+    }
+
+    function toggleCutaway() {
+      isCutaway = !isCutaway;
+      const btn = document.getElementById('btnCutaway');
+      btn.textContent = `✂️ Cutaway Section: ${isCutaway ? 'ON' : 'OFF'}`;
+      load3DModel(document.getElementById('model3dSelect').value);
+    }
+
+    function toggleSpin() {
+      isSpinning = !isSpinning;
+      document.getElementById('btnSpin').textContent = `🔄 RPM Rotation: ${isSpinning ? 'ON' : 'OFF'}`;
+    }
+
+    function toggleFlow() {
+      isFlowOn = !isFlowOn;
+      if (flowParticles) flowParticles.visible = isFlowOn;
+      document.getElementById('btnFlow').textContent = `💧 Flush Flow: ${isFlowOn ? 'ON' : 'OFF'}`;
+    }
+
+    function reset3DCamera() {
+      targetRot = { x: 0.28, y: -0.45 };
+      camera.position.set(0, 1.4, 7.2);
+    }
+
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+      if (!assemblyGroup || !renderer) return;
+
+      assemblyGroup.rotation.y += (targetRot.y - assemblyGroup.rotation.y) * 0.08;
+      assemblyGroup.rotation.x += (targetRot.x - assemblyGroup.rotation.x) * 0.08;
+
+      if (isSpinning && rotorGroup) {
+        rotorGroup.rotation.x += 0.045;
+      }
+
+      const t = performance.now() * 0.004;
+      explodableParts.forEach(part => {
+        if (part.reciprocate && isSpinning) {
+          part.mesh.position.x = part.baseX + Math.sin(t * 1.5) * 0.35;
+        } else {
+          const destX = isExploded ? part.explodeX : part.baseX;
+          part.mesh.position.x += (destX - part.mesh.position.x) * 0.08;
+          if (part.explodeY !== undefined) {
+            const destY = isExploded ? part.explodeY : part.baseY;
+            part.mesh.position.y += (destY - part.mesh.position.y) * 0.08;
+          }
+        }
+      });
+
+      if (flowParticles && isFlowOn) {
+        const pos = flowParticles.geometry.attributes.position.array;
+        for (let i = 0; i < pos.length; i += 3) {
+          pos[i] += 0.025;
+          if (pos[i] > 1.9) pos[i] = -1.9;
+        }
+        flowParticles.geometry.attributes.position.needsUpdate = true;
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    /* -------------------- INITIALIZATION -------------------- */
+    window.addEventListener('DOMContentLoaded', () => {
+      renderHeroSlide();
+      renderSparesTable();
+      renderPromptsList();
+      initThreeJS();
+      setInterval(nextHeroSlide, 7500);
+    });
+  </script>
+</body>
+</html>

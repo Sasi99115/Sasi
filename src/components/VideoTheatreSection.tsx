@@ -185,7 +185,7 @@ export function VideoTheatreSection({
     playbackRate,
   ]);
 
-  // 2D Canvas SOP Frame Renderer (Strict HPCL Red, Blue, White Palette)
+  // 2D Canvas SOP Frame Renderer inside dark 16:9 viewport
   useEffect(() => {
     if (viewMode !== 'video' || activeMwp.videoUrl) return;
     const canvas = canvasRef.current;
@@ -215,20 +215,20 @@ export function VideoTheatreSection({
           drawH,
         );
       } else {
-        ctx.fillStyle = '#002247';
+        ctx.fillStyle = '#080F1A';
         ctx.fillRect(0, 0, width, height);
       }
 
       const grad = ctx.createLinearGradient(0, 0, 0, height);
-      grad.addColorStop(0, 'rgba(0, 34, 71, 0.82)');
-      grad.addColorStop(0.5, 'rgba(0, 34, 71, 0.36)');
-      grad.addColorStop(1, 'rgba(0, 34, 71, 0.94)');
+      grad.addColorStop(0, 'rgba(8, 15, 26, 0.80)');
+      grad.addColorStop(0.5, 'rgba(8, 15, 26, 0.35)');
+      grad.addColorStop(1, 'rgba(8, 15, 26, 0.94)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, width, height);
 
       ctx.fillStyle = 'rgba(0, 59, 115, 0.94)';
       ctx.fillRect(28, 24, 460, 44);
-      ctx.strokeStyle = '#D51920';
+      ctx.strokeStyle = '#D9232E';
       ctx.lineWidth = 2;
       ctx.strokeRect(28, 24, 460, 44);
 
@@ -261,27 +261,27 @@ export function VideoTheatreSection({
         ctx.lineTo(28, 0);
         ctx.stroke();
       }
-      ctx.fillStyle = '#D51920';
+      ctx.fillStyle = '#D9232E';
       ctx.beginPath();
       ctx.arc(0, 0, 7, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
       if (captionsOn && activeChapter) {
-        ctx.fillStyle = 'rgba(0, 34, 71, 0.94)';
+        ctx.fillStyle = 'rgba(8, 15, 26, 0.92)';
         ctx.fillRect(28, height - 156, width - 56, 128);
         ctx.strokeStyle = '#FFFFFF';
         ctx.lineWidth = 1;
         ctx.strokeRect(28, height - 156, width - 56, 128);
 
-        ctx.fillStyle = '#D51920';
+        ctx.fillStyle = '#D9232E';
         ctx.fillRect(28, height - 156, width - 56, 4);
 
         ctx.fillStyle = '#FFFFFF';
         ctx.font = '700 15px "Plus Jakarta Sans", sans-serif';
         ctx.fillText(activeChapter.label, 48, height - 122);
 
-        ctx.fillStyle = '#E6EEF8';
+        ctx.fillStyle = '#E2E8F0';
         ctx.font = '400 16px "Plus Jakarta Sans", sans-serif';
         const words = activeChapter.instruction.split(' ');
         let line = '';
@@ -353,127 +353,103 @@ export function VideoTheatreSection({
   return (
     <section
       id="top"
-      style={{ perspective: 1200 }}
-      className="bg-[#002247] text-white border-b-4 border-[#D51920]"
+      className="bg-[#E8EEF5] text-[#1E293B] border-b border-[#CBD5E1]"
     >
       <div
         id="video-library"
-        className="mx-auto max-w-[1360px] px-5 sm:px-8 pt-8 pb-10 lg:pt-10 lg:pb-12"
+        className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 pt-6 pb-8 space-y-5"
       >
-        {/* Top Portal Identity Headline with 3D Animated HPCL Emblem */}
+        {/* Top Portal Identity Card */}
         <motion.div
           initial={
-            prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 14, rotateX: 6 }
+            prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 10 }
           }
-          animate={{ opacity: 1, y: 0, rotateX: 0 }}
-          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 border-b border-[#1A4B84]"
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+          className="portal-card overflow-hidden"
         >
-          <div className="flex items-start sm:items-center gap-4 max-w-3xl">
-            <motion.div
-              animate={
-                prefersReducedMotion ? undefined : { rotateY: [0, 10, -10, 0] }
-              }
-              transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-            >
-              <HpclLogo size="lg" />
-            </motion.div>
-            <div className="space-y-1.5">
-              <p className="text-xs font-mono tracking-wider uppercase text-white/90">
-                HPCL Rotary Department · MWP · Seal Plan 3D · RCFA · SOP
-              </p>
-              <h1
-                className="font-heading text-2xl sm:text-4xl font-bold tracking-tight text-white leading-[1.15]"
-                style={{ textWrap: 'balance' }}
-              >
-                Rotary Equipment Maintenance &amp; Voice Video Hub
-              </h1>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <div
-              role="group"
-              aria-label="Theatre display mode"
-              className="inline-flex items-center p-1 bg-[#001833] border border-[#1A4B84] rounded-md"
-            >
-              <button
-                type="button"
-                onClick={() => setViewMode('video')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-colors cursor-pointer ${
-                  viewMode === 'video'
-                    ? 'bg-[#D51920] text-white'
-                    : 'text-white/80 hover:text-white'
-                }`}
-              >
-                <Film className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Video + Voice</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('3d')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-colors cursor-pointer ${
-                  viewMode === '3d'
-                    ? 'bg-[#D51920] text-white'
-                    : 'text-white/80 hover:text-white'
-                }`}
-              >
-                <Box className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>3D + Voice</span>
-              </button>
+          <div className="card-hdr-blue px-4 sm:px-5 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-white">
+            <div className="flex items-start sm:items-center gap-3.5 max-w-3xl">
+              <HpclLogo size="md" />
+              <div className="space-y-0.5">
+                <p className="text-[11px] font-mono tracking-wider uppercase text-blue-100">
+                  HPCL Rotary Department · MWP · Seal Plan 3D · RCFA · SOP
+                </p>
+                <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white leading-snug text-balance">
+                  Rotary Equipment Maintenance &amp; Voice Video Hub
+                </h1>
+              </div>
             </div>
 
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="video/mp4,video/webm,video/quicktime,video/*"
-              onChange={handleFileChange}
-              className="sr-only"
-              aria-label="Attach MP4 or WebM video to active module"
-            />
-            <motion.button
-              type="button"
-              whileHover={prefersReducedMotion ? undefined : { y: -1 }}
-              whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-[#002247] bg-white hover:bg-[#EBF2FA] border border-white rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D51920]"
-            >
-              <Upload className="w-4 h-4 text-[#D51920]" aria-hidden="true" />
-              <span>
-                {activeMwp.videoUrl ? 'Replace MP4' : 'Attach MP4'}
-              </span>
-            </motion.button>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <div
+                role="group"
+                aria-label="Theatre display mode"
+                className="inline-flex items-center p-1 bg-white/10 border border-white/25 rounded"
+              >
+                <button
+                  type="button"
+                  onClick={() => setViewMode('video')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    viewMode === 'video'
+                      ? 'bg-[#D9232E] text-white'
+                      : 'text-white/90 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <Film className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Video + Voice</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('3d')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    viewMode === '3d'
+                      ? 'bg-[#D9232E] text-white'
+                      : 'text-white/90 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <Box className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>3D + Voice</span>
+                </button>
+              </div>
 
-            <motion.button
-              type="button"
-              whileHover={prefersReducedMotion ? undefined : { y: -1 }}
-              whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
-              onClick={() => {
-                stopVoice();
-                onLockPortal();
-              }}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-[#003B73] hover:bg-[#D51920] border border-white/30 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            >
-              <Lock className="w-4 h-4" aria-hidden="true" />
-              <span>Lock Portal</span>
-            </motion.button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="video/mp4,video/webm,video/quicktime,video/*"
+                onChange={handleFileChange}
+                className="sr-only"
+                aria-label="Attach MP4 or WebM video to active module"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-[#003B73] bg-white hover:bg-[#F1F5F9] border border-white rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Upload className="w-3.5 h-3.5 text-[#D9232E]" aria-hidden="true" />
+                <span>{activeMwp.videoUrl ? 'Replace MP4' : 'Attach MP4'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  stopVoice();
+                  onLockPortal();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-[#D9232E] hover:bg-[#B8141E] border border-[#D9232E] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Lock Portal</span>
+              </button>
+            </div>
           </div>
         </motion.div>
 
         {/* Main Video / 3D Theatre + Playlist Grid */}
-        <div className="mt-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          {/* Left 8 Columns: Active Video / 3D Viewport + Synchronized Voice Controls */}
-          <motion.div
-            initial={
-              prefersReducedMotion
-                ? { opacity: 1 }
-                : { opacity: 0, rotateX: 5, y: 18 }
-            }
-            animate={{ opacity: 1, rotateX: 0, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:col-span-8 flex flex-col bg-[#001833] border border-[#1A4B84] rounded-lg overflow-hidden shadow-2xl"
-          >
-            <div className="relative aspect-video bg-[#001226] flex items-center justify-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          {/* Left 8 Columns: Dark 16:9 Viewport + Synchronized Voice Controls + Light Summary */}
+          <div className="lg:col-span-8 portal-card overflow-hidden">
+            <div className="relative aspect-video bg-[#080F1A] flex items-center justify-center">
               {viewMode === '3d' ? (
                 <Rotary3DCanvas
                   equipmentCode={activeMwp.mwpCode}
@@ -493,7 +469,7 @@ export function VideoTheatreSection({
                   onPlay={() => setIsPlaying(true)}
                   onPause={() => setIsPlaying(false)}
                   onEnded={() => setIsPlaying(false)}
-                  className="w-full h-full object-contain bg-[#001226]"
+                  className="w-full h-full object-contain bg-[#080F1A]"
                 />
               ) : (
                 <>
@@ -511,12 +487,12 @@ export function VideoTheatreSection({
                         setIsPlaying(true);
                       }}
                       aria-label={`Play ${activeMwp.mwpCode} module with voice`}
-                      className="absolute inset-0 flex flex-col items-center justify-center bg-[#002247]/35 hover:bg-[#002247]/20 transition-colors cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                      className="absolute inset-0 flex flex-col items-center justify-center bg-[#080F1A]/45 hover:bg-[#080F1A]/25 transition-colors cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                     >
-                      <span className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-[#D51920] group-hover:bg-[#AD1117] text-white border-2 border-white shadow-lg transition-transform duration-150 group-hover:scale-105">
+                      <span className="inline-flex items-center justify-center w-16 h-16 rounded-md bg-[#D9232E] group-hover:bg-[#B8141E] text-white border-2 border-white shadow-lg transition-transform duration-150 group-hover:scale-105">
                         <Play className="w-7 h-7 fill-current ml-0.5" />
                       </span>
-                      <span className="mt-3 px-3.5 py-1.5 rounded bg-[#002247]/90 border border-white/40 text-xs font-semibold text-white">
+                      <span className="mt-3 px-3.5 py-1.5 rounded bg-[#003B73]/95 border border-white/40 text-xs font-semibold text-white">
                         Play {MODULE_LABELS[activeMwp.moduleType]} Video + Voice Narration
                       </span>
                     </button>
@@ -525,20 +501,20 @@ export function VideoTheatreSection({
               )}
             </div>
 
-            {/* Synchronized Voice & Timeline Controls (active for 3D + Voice and Video + Voice) */}
+            {/* Compact Dark Transport & Voice Controls */}
             {isGuidedPlayback && (
-              <div className="px-4 py-3 bg-[#003B73] border-t border-[#1A4B84] space-y-2.5">
+              <div className="px-4 py-3 bg-[#0F172A] border-t border-[#1E293B] space-y-2.5 text-white">
                 {viewMode === '3d' && captionsOn && activeChapter && (
-                  <div className="px-3.5 py-2.5 bg-[#002247] border border-[#1A4B84] rounded-md space-y-1">
+                  <div className="px-3.5 py-2.5 bg-[#080F1A] border border-[#334155] rounded space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-white">
                         {activeChapter.label}
                       </span>
-                      <span className="text-[11px] font-mono text-white/85">
+                      <span className="text-[11px] font-mono text-slate-300">
                         {isSpeaking ? 'Voice Narrating' : '3D Step Caption'}
                       </span>
                     </div>
-                    <p className="text-xs sm:text-sm text-white/90 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
                       {activeChapter.instruction}
                     </p>
                   </div>
@@ -559,9 +535,9 @@ export function VideoTheatreSection({
                       lastSpokenKeyRef.current = '';
                       setCurrentTime(Number(e.target.value));
                     }}
-                    className="w-full h-1.5 accent-[#D51920] bg-white/30 rounded-lg cursor-pointer"
+                    className="w-full h-1.5 accent-[#D9232E] bg-white/30 rounded cursor-pointer"
                   />
-                  <span className="text-xs font-mono text-white/80 tabular-nums shrink-0">
+                  <span className="text-xs font-mono text-slate-300 tabular-nums shrink-0">
                     {formatTime(activeMwp.durationSec)}
                   </span>
                 </div>
@@ -585,7 +561,7 @@ export function VideoTheatreSection({
                           setIsPlaying((prev) => !prev);
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#D51920] hover:bg-[#AD1117] rounded transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#D9232E] hover:bg-[#B8141E] rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       {isPlaying ? (
                         <>
@@ -614,7 +590,7 @@ export function VideoTheatreSection({
                         setIsPlaying(false);
                       }}
                       aria-label="Restart module"
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-[#002247] hover:bg-[#001833] border border-white/25 rounded transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-[#1E293B] hover:bg-[#334155] border border-white/20 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Restart</span>
@@ -625,14 +601,14 @@ export function VideoTheatreSection({
                       onClick={() =>
                         setPlaybackRate((prev) => (prev === 1 ? 1.5 : 1))
                       }
-                      className="px-2.5 py-1.5 text-xs font-mono text-white bg-[#002247] hover:bg-[#001833] border border-white/25 rounded transition-colors cursor-pointer tabular-nums"
+                      className="px-2.5 py-1.5 text-xs font-mono text-white bg-[#1E293B] hover:bg-[#334155] border border-white/20 rounded transition-colors cursor-pointer tabular-nums shrink-0"
                     >
                       {playbackRate}x
                     </button>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="hidden sm:inline text-xs text-white/85 tabular-nums mr-1">
+                    <span className="hidden sm:inline text-xs text-slate-300 tabular-nums mr-1">
                       {Math.round(progressPercent)}%
                     </span>
 
@@ -651,10 +627,10 @@ export function VideoTheatreSection({
                             return next;
                           });
                         }}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded border transition-colors cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                           voiceOn
-                            ? 'bg-[#D51920] text-white border-[#D51920]'
-                            : 'bg-[#002247] text-white/80 border-white/25'
+                            ? 'bg-[#D9232E] text-white border-[#D9232E]'
+                            : 'bg-[#1E293B] text-slate-200 border-white/20'
                         }`}
                       >
                         {voiceOn ? (
@@ -669,7 +645,7 @@ export function VideoTheatreSection({
                     <button
                       type="button"
                       onClick={() => setCaptionsOn((prev) => !prev)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white bg-[#002247] hover:bg-[#001833] border border-white/25 rounded transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white bg-[#1E293B] hover:bg-[#334155] border border-white/20 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Captions className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>{captionsOn ? 'Captions On' : 'Captions Off'}</span>
@@ -679,60 +655,53 @@ export function VideoTheatreSection({
               </div>
             )}
 
-            {/* Active Module Summary & Safety Hold Point Banner */}
-            <div className="p-5 bg-[#002B5B] border-t border-[#1A4B84] space-y-3">
+            {/* Active Module Summary & Safety Hold Point Banner (Corporate Light Card Body) */}
+            <div className="p-5 bg-white border-t border-[#E2E8F0] space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-white/85">
-                  <span className="font-mono font-bold text-white bg-[#D51920] px-2 py-0.5 rounded tabular-nums">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[#475569]">
+                  <span className="font-mono font-bold text-white bg-[#D9232E] px-2 py-0.5 rounded tabular-nums">
                     {MODULE_LABELS[activeMwp.moduleType]}
                   </span>
-                  <span className="font-mono font-semibold text-white bg-[#003B73] border border-white/25 px-2 py-0.5 rounded tabular-nums">
+                  <span className="font-mono font-bold text-[#003B73] bg-[#EFF6FF] border border-[#BFDBFE] px-2 py-0.5 rounded tabular-nums">
                     {activeMwp.mwpCode}
                   </span>
-                  <span>{activeMwp.categoryLabel}</span>
+                  <span className="font-semibold text-[#1E293B]">
+                    {activeMwp.categoryLabel}
+                  </span>
                   <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">{activeMwp.revision}</span>
+                  <span className="tabular-nums font-mono">{activeMwp.revision}</span>
                 </div>
                 {uploadStatus && (
-                  <span className="inline-flex items-center gap-1.5 text-xs text-white">
-                    <FileCheck2 className="w-3.5 h-3.5 text-[#D51920]" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#166653]">
+                    <FileCheck2 className="w-3.5 h-3.5 text-[#166653]" aria-hidden="true" />
                     <span>{uploadStatus}</span>
                   </span>
                 )}
               </div>
 
-              <h2 className="font-heading text-lg sm:text-xl font-semibold text-white">
+              <h2 className="text-lg sm:text-xl font-extrabold text-[#003B73]">
                 {activeMwp.title}
               </h2>
-              <p className="text-sm text-white/85 leading-relaxed">
+              <p className="text-sm text-[#475569] leading-relaxed">
                 {activeMwp.summary}
               </p>
 
               {activeChapter?.holdPoint && (
-                <div className="px-3.5 py-2.5 bg-[#D51920]/20 border border-[#D51920] rounded text-xs font-semibold text-white">
+                <div className="px-3.5 py-2.5 bg-[#FEF2F2] border border-[#FECACA] rounded text-xs font-semibold text-[#991B1B]">
                   {activeChapter.holdPoint}
                 </div>
               )}
             </div>
-          </motion.div>
+          </div>
 
-          {/* Right 4 Columns: Module Queue Filter + Playlist + Voice Chapters */}
-          <motion.div
-            initial={
-              prefersReducedMotion
-                ? { opacity: 1 }
-                : { opacity: 0, rotateY: -6, x: 14 }
-            }
-            animate={{ opacity: 1, rotateY: 0, x: 0 }}
-            transition={{ duration: 0.5, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:col-span-4 flex flex-col bg-[#002B5B] border border-[#1A4B84] rounded-lg overflow-hidden shadow-xl"
-          >
-            <div className="px-4 py-3 bg-[#003B73] border-b border-[#1A4B84] space-y-2.5">
+          {/* Right 4 Columns: Light Module Queue + Chapters */}
+          <div className="lg:col-span-4 portal-card overflow-hidden">
+            <div className="card-hdr-crimson px-4 py-3 space-y-2.5 text-white">
               <div className="flex items-center justify-between">
-                <h3 className="font-heading text-sm font-semibold text-white">
+                <h3 className="text-sm font-bold tracking-wide uppercase">
                   Rotary Video Modules
                 </h3>
-                <span className="text-xs font-mono text-white/85 tabular-nums">
+                <span className="text-xs font-mono text-red-100 tabular-nums">
                   {filteredQueue.length} / {mwps.length}
                 </span>
               </div>
@@ -745,10 +714,10 @@ export function VideoTheatreSection({
                       key={f.id}
                       type="button"
                       onClick={() => setQueueFilter(f.id)}
-                      className={`px-2 py-1 text-[11px] font-semibold rounded transition-colors cursor-pointer ${
+                      className={`px-2 py-1 text-[11px] font-bold rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                         active
-                          ? 'bg-[#D51920] text-white'
-                          : 'bg-[#002247] text-white/80 hover:text-white'
+                          ? 'bg-white text-[#D9232E]'
+                          : 'bg-black/20 text-white hover:bg-black/30'
                       }`}
                     >
                       {f.label}
@@ -758,23 +727,21 @@ export function VideoTheatreSection({
               </div>
             </div>
 
-            <div className="divide-y divide-[#1A4B84] max-h-[320px] overflow-y-auto">
+            <div className="divide-y divide-[#E2E8F0] max-h-[320px] overflow-y-auto bg-white">
               {filteredQueue.map((item) => {
                 const selected = item.id === activeMwp.id;
                 return (
-                  <motion.button
+                  <button
                     key={item.id}
                     type="button"
-                    whileHover={prefersReducedMotion ? undefined : { x: 4 }}
-                    whileTap={prefersReducedMotion ? undefined : { scale: 0.99 }}
                     onClick={() => onSelectMwp(item)}
-                    className={`w-full text-left p-3.5 flex items-start gap-3 transition-colors cursor-pointer ${
+                    className={`w-full text-left p-3 flex items-start gap-3 transition-colors cursor-pointer ${
                       selected
-                        ? 'bg-[#003B73] border-r-4 border-r-[#D51920]'
-                        : 'hover:bg-[#003B73]/60'
+                        ? 'bg-[#EFF6FF] ring-1 ring-inset ring-[#003B73]'
+                        : 'hover:bg-[#F8FAFC]'
                     }`}
                   >
-                    <div className="w-24 aspect-video rounded overflow-hidden border border-white/25 bg-[#001833] shrink-0">
+                    <div className="w-24 aspect-video rounded overflow-hidden border border-[#CBD5E1] bg-[#080F1A] shrink-0">
                       <ResilientImage
                         src={item.posterImage}
                         alt={item.posterAlt}
@@ -782,26 +749,32 @@ export function VideoTheatreSection({
                       />
                     </div>
                     <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center gap-1.5 text-[11px] font-mono text-white/80 tabular-nums">
-                        <span className="px-1.5 py-0.2 rounded bg-[#D51920] text-white font-bold text-[10px]">
+                      <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums">
+                        <span className="px-1.5 py-0.5 rounded bg-[#D9232E] text-white font-bold text-[10px]">
                           {MODULE_LABELS[item.moduleType]}
                         </span>
-                        <span className={selected ? 'text-white font-bold' : ''}>
+                        <span
+                          className={
+                            selected
+                              ? 'text-[#003B73] font-extrabold'
+                              : 'text-[#475569] font-semibold'
+                          }
+                        >
                           {item.mwpCode}
                         </span>
                       </div>
-                      <p className="text-xs font-medium text-white line-clamp-2 leading-snug">
+                      <p className="text-xs font-semibold text-[#0F172A] line-clamp-2 leading-snug">
                         {item.title}
                       </p>
                     </div>
-                  </motion.button>
+                  </button>
                 );
               })}
             </div>
 
             {/* Active Module Voice Chapters */}
-            <div className="mt-auto border-t border-[#1A4B84] bg-[#001E40] p-4 space-y-2.5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-white/80">
+            <div className="mt-auto border-t border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#003B73]">
                 Voice Guided Chapters
               </p>
               <div className="space-y-1.5 max-h-[260px] overflow-y-auto pr-1">
@@ -810,60 +783,63 @@ export function VideoTheatreSection({
                     (isGuidedPlayback || Boolean(activeMwp.videoUrl)) &&
                     idx === activeChapterIndex;
                   return (
-                    <motion.button
+                    <button
                       key={ch.label}
                       type="button"
-                      whileHover={prefersReducedMotion ? undefined : { x: 3 }}
                       onClick={() => handleJumpToChapter(ch.timeSec)}
-                      className={`w-full text-left px-2.5 py-1.5 rounded text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                      className={`w-full text-left px-2.5 py-1.5 rounded text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer border ${
                         isCurrent
-                          ? 'bg-[#D51920] text-white font-semibold'
-                          : 'text-white/85 hover:bg-[#003B73] border border-transparent'
+                          ? 'bg-[#D9232E] border-[#D9232E] text-white font-semibold'
+                          : 'bg-white border-[#CBD5E1] text-[#334155] hover:border-[#003B73]'
                       }`}
                     >
                       <span className="truncate">{ch.label}</span>
-                      <span className="font-mono text-[11px] text-white/90 tabular-nums shrink-0">
+                      <span
+                        className={`font-mono text-[11px] tabular-nums shrink-0 ${
+                          isCurrent ? 'text-white' : 'text-[#64748B]'
+                        }`}
+                      >
                         {formatTime(ch.timeSec)}
                       </span>
-                    </motion.button>
+                    </button>
                   );
                 })}
               </div>
             </div>
-          </motion.div>
+          </div>
         </div>
 
         {/* 4-Column Operational Utility Ribbon */}
-        <div className="mt-8 pt-6 border-t border-[#1A4B84] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div>
-            <p className="text-xs uppercase tracking-wider text-white/75">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="portal-card p-3.5">
+            <p className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
               Department
             </p>
-            <p className="mt-1 text-sm font-semibold text-white">
+            <p className="mt-1 text-sm font-bold text-[#003B73]">
               HPCL Rotary Equipment Maintenance
             </p>
           </div>
-          <div>
-            <p className="text-xs uppercase tracking-wider text-white/75">
+          <div className="portal-card p-3.5">
+            <p className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
               Video &amp; Voice Suite
             </p>
-            <p className="mt-1 text-sm font-semibold text-white">
+            <p className="mt-1 text-sm font-bold text-[#003B73]">
               MWPs · Seal Plan 3D · RCFA · SOPs
             </p>
           </div>
-          <div>
-            <p className="text-xs uppercase tracking-wider text-white/75">
+          <div className="portal-card p-3.5">
+            <p className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
               Equipment Standards
             </p>
-            <p className="mt-1 text-sm font-semibold text-white">
+            <p className="mt-1 text-sm font-bold text-[#003B73]">
               API 610 · 617 · 618 · 612 · 670 · 682
             </p>
           </div>
-          <div>
-            <p className="text-xs uppercase tracking-wider text-white/75">
+          <div className="portal-card p-3.5">
+            <p className="text-[11px] font-mono uppercase tracking-wider text-[#64748B]">
               Active Library
             </p>
-            <p className="mt-1 text-sm font-semibold text-white tabular-nums">
+            <p className="mt-1 text-sm font-bold text-[#D9232E] tabular-nums">
               {mwps.length} Voice-Guided Video Modules
             </p>
           </div>

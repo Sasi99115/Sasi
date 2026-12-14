@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Layers, Pause, Play, RotateCcw } from 'lucide-react';
+import { Droplets, Layers, Pause, Play, RotateCcw, Scissors } from 'lucide-react';
 import type { ModelPreset } from '../data/mwpContent';
 
 interface Rotary3DCanvasProps {
@@ -29,10 +29,14 @@ export function Rotary3DCanvas({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [spinning, setSpinning] = useState(true);
   const [exploded, setExploded] = useState(false);
+  const [cutaway, setCutaway] = useState(false);
+  const [flushFlow, setFlushFlow] = useState(true);
   const [contextLost, setContextLost] = useState(false);
 
   const spinningRef = useRef(spinning);
   const explodedRef = useRef(exploded);
+  const cutawayRef = useRef(cutaway);
+  const flushFlowRef = useRef(flushFlow);
   const presetRef = useRef<ModelPreset>(modelPreset);
   const resetCamRef = useRef<(() => void) | null>(null);
 
@@ -43,6 +47,14 @@ export function Rotary3DCanvas({
   useEffect(() => {
     explodedRef.current = exploded;
   }, [exploded]);
+
+  useEffect(() => {
+    cutawayRef.current = cutaway;
+  }, [cutaway]);
+
+  useEffect(() => {
+    flushFlowRef.current = flushFlow;
+  }, [flushFlow]);
 
   useEffect(() => {
     presetRef.current = modelPreset;
@@ -182,6 +194,19 @@ export function Rotary3DCanvas({
       opacity: 0.34,
     });
 
+    // Cloned outer-casing materials so rotors, impellers, bearings & seals remain opaque during Cutaway X-Ray
+    const matCasingCutaway = matBlueHousing.clone();
+    const matMidCutaway = matMidBlue.clone();
+    const matShroudCutaway = matBlueHousing.clone();
+    matShroudCutaway.side = THREE.DoubleSide;
+    const matWhiteCutaway = matWhiteSteel.clone();
+    const cutawayMats = [
+      matCasingCutaway,
+      matMidCutaway,
+      matShroudCutaway,
+      matWhiteCutaway,
+    ];
+
     // Studio floor + grid
     const floorMat = new THREE.MeshStandardMaterial({
       color: '#001833',
@@ -218,7 +243,7 @@ export function Rotary3DCanvas({
 
     const motorBody = new THREE.Mesh(
       new THREE.CylinderGeometry(0.56, 0.56, 1.35, 28),
-      matBlueHousing,
+      matCasingCutaway,
     );
     motorBody.rotation.z = Math.PI / 2;
     motorBody.castShadow = !isSoftwareGl;
@@ -227,7 +252,7 @@ export function Rotary3DCanvas({
     for (let i = -3; i <= 3; i += 1) {
       const fin = new THREE.Mesh(
         new THREE.CylinderGeometry(0.61, 0.61, 0.04, 28),
-        matBlueHousing,
+        matCasingCutaway,
       );
       fin.rotation.z = Math.PI / 2;
       fin.position.x = i * 0.16;
@@ -293,7 +318,7 @@ export function Rotary3DCanvas({
 
     const bearingHousing = new THREE.Mesh(
       new THREE.CylinderGeometry(0.28, 0.32, 0.5, 24),
-      matBlueHousing,
+      matCasingCutaway,
     );
     bearingHousing.rotation.z = Math.PI / 2;
     bearingHousing.position.set(0.45, 0.86, 0);
@@ -334,7 +359,7 @@ export function Rotary3DCanvas({
 
     const voluteRing = new THREE.Mesh(
       new THREE.TorusGeometry(0.52, 0.17, 18, 36),
-      matBlueHousing,
+      matCasingCutaway,
     );
     voluteRing.rotation.y = Math.PI / 2;
     voluteRing.castShadow = !isSoftwareGl;
@@ -342,7 +367,7 @@ export function Rotary3DCanvas({
 
     const dischargeNozzle = new THREE.Mesh(
       new THREE.CylinderGeometry(0.16, 0.16, 0.65, 20),
-      matBlueHousing,
+      matCasingCutaway,
     );
     dischargeNozzle.position.set(0, 0.65, 0);
     voluteGroup.add(dischargeNozzle);
@@ -379,7 +404,7 @@ export function Rotary3DCanvas({
     // Left: Seal Chamber + Cartridge Mechanical Seal Section
     const sealChamber = new THREE.Mesh(
       new THREE.CylinderGeometry(0.68, 0.68, 0.85, 32),
-      matBlueHousing,
+      matCasingCutaway,
     );
     sealChamber.rotation.z = Math.PI / 2;
     sealChamber.position.set(-1.0, 0.92, 0);
@@ -423,7 +448,7 @@ export function Rotary3DCanvas({
 
     const glandFlange = new THREE.Mesh(
       new THREE.CylinderGeometry(0.56, 0.56, 0.18, 28),
-      matMidBlue,
+      matMidCutaway,
     );
     glandFlange.rotation.z = Math.PI / 2;
     glandFlange.position.x = 0.18;
@@ -455,7 +480,7 @@ export function Rotary3DCanvas({
 
     const potLowerShell = new THREE.Mesh(
       new THREE.CylinderGeometry(0.48, 0.48, 0.75, 32),
-      matBlueHousing,
+      matCasingCutaway,
     );
     potLowerShell.position.set(0, 1.0, 0);
     potLowerShell.castShadow = !isSoftwareGl;
@@ -493,7 +518,7 @@ export function Rotary3DCanvas({
 
     const potTopCap = new THREE.Mesh(
       new THREE.CylinderGeometry(0.42, 0.48, 0.24, 32),
-      matBlueHousing,
+      matCasingCutaway,
     );
     potTopCap.position.set(0, 1.82, 0);
     barrierPotGroup.add(potTopCap);
@@ -581,7 +606,7 @@ export function Rotary3DCanvas({
 
     const compLowerCasing = new THREE.Mesh(
       new THREE.CylinderGeometry(0.76, 0.76, 2.2, 32, 1, false, 0, Math.PI),
-      matBlueHousing,
+      matCasingCutaway,
     );
     compLowerCasing.rotation.z = Math.PI / 2;
     compLowerCasing.rotation.x = Math.PI / 2;
@@ -591,7 +616,7 @@ export function Rotary3DCanvas({
 
     const compUpperCasing = new THREE.Mesh(
       new THREE.CylinderGeometry(0.76, 0.76, 2.2, 32, 1, false, 0, Math.PI),
-      matMidBlue,
+      matMidCutaway,
     );
     compUpperCasing.rotation.z = Math.PI / 2;
     compUpperCasing.rotation.x = -Math.PI / 2;
@@ -705,7 +730,7 @@ export function Rotary3DCanvas({
 
     const alignMotor = new THREE.Mesh(
       new THREE.CylinderGeometry(0.5, 0.5, 1.25, 28),
-      matBlueHousing,
+      matCasingCutaway,
     );
     alignMotor.rotation.z = Math.PI / 2;
     alignMotor.position.set(-1.15, 0.88, 0);
@@ -714,7 +739,7 @@ export function Rotary3DCanvas({
 
     const alignPumpPedestal = new THREE.Mesh(
       new THREE.CylinderGeometry(0.42, 0.42, 1.15, 28),
-      matMidBlue,
+      matMidCutaway,
     );
     alignPumpPedestal.rotation.z = Math.PI / 2;
     alignPumpPedestal.position.set(1.2, 0.88, 0);
@@ -858,14 +883,14 @@ export function Rotary3DCanvas({
 
     const sbGearboxBody = new THREE.Mesh(
       new THREE.BoxGeometry(0.68, 0.56, 0.64),
-      matBlueHousing,
+      matCasingCutaway,
     );
     sbGearboxBody.castShadow = !isSoftwareGl;
     sbCarriageGroup.add(sbGearboxBody);
 
     const sbDriveMotor = new THREE.Mesh(
       new THREE.CylinderGeometry(0.17, 0.17, 0.44, 18),
-      matMidBlue,
+      matMidCutaway,
     );
     sbDriveMotor.rotation.x = Math.PI / 2;
     sbDriveMotor.position.set(0, 0.14, 0.46);
@@ -937,7 +962,7 @@ export function Rotary3DCanvas({
 
     const motorStatorCore = new THREE.Mesh(
       new THREE.CylinderGeometry(0.74, 0.74, 1.78, 32),
-      matBlueHousing,
+      matCasingCutaway,
     );
     motorStatorCore.rotation.z = Math.PI / 2;
     motorStatorCore.position.set(0, 1.08, 0);
@@ -985,7 +1010,7 @@ export function Rotary3DCanvas({
 
     const dePlate = new THREE.Mesh(
       new THREE.CylinderGeometry(0.72, 0.72, 0.22, 28),
-      matWhiteSteel,
+      matWhiteCutaway,
     );
     dePlate.rotation.z = Math.PI / 2;
     motorDeShield.add(dePlate);
@@ -1005,7 +1030,7 @@ export function Rotary3DCanvas({
 
     const ndePlate = new THREE.Mesh(
       new THREE.CylinderGeometry(0.72, 0.72, 0.22, 28),
-      matWhiteSteel,
+      matWhiteCutaway,
     );
     ndePlate.rotation.z = Math.PI / 2;
     motorNdeShield.add(ndePlate);
@@ -1021,7 +1046,7 @@ export function Rotary3DCanvas({
     // NDE Cooling Fan Cowl
     const motorFanCowl = new THREE.Mesh(
       new THREE.CylinderGeometry(0.66, 0.7, 0.48, 28),
-      matBlueHousing,
+      matCasingCutaway,
     );
     motorFanCowl.rotation.z = Math.PI / 2;
     motorFanCowl.position.set(-1.38, 1.08, 0);
@@ -1106,7 +1131,7 @@ export function Rotary3DCanvas({
     // Horizontal Induction Motor + V-Belt Pulley Drive Transmission
     const afcMotor = new THREE.Mesh(
       new THREE.CylinderGeometry(0.34, 0.34, 0.85, 22),
-      matBlueHousing,
+      matCasingCutaway,
     );
     afcMotor.rotation.z = Math.PI / 2;
     afcMotor.position.set(-0.98, 0.92, 0);
@@ -1131,9 +1156,8 @@ export function Rotary3DCanvas({
     // Cylindrical FRP Fan Shroud Ring
     const afcShroudRing = new THREE.Mesh(
       new THREE.CylinderGeometry(1.58, 1.58, 0.56, 36, 1, true),
-      matBlueHousing,
+      matShroudCutaway,
     );
-    afcShroudRing.material.side = THREE.DoubleSide;
     afcShroudRing.position.set(0, 1.56, 0);
     afcFanGroup.add(afcShroudRing);
 
@@ -1191,6 +1215,27 @@ export function Rotary3DCanvas({
     };
     syncPresetVisibility();
 
+    // Animated Process & Seal Flush Stream Particle Cloud (110 Particles)
+    const FLUSH_PARTICLE_COUNT = 110;
+    const flushPositions = new Float32Array(FLUSH_PARTICLE_COUNT * 3);
+    for (let i = 0; i < FLUSH_PARTICLE_COUNT; i += 1) {
+      const t = i / FLUSH_PARTICLE_COUNT;
+      flushPositions[i * 3] = -1.6 + t * 3.2;
+      flushPositions[i * 3 + 1] = 0.88 + Math.sin(t * Math.PI * 4) * 0.24;
+      flushPositions[i * 3 + 2] = Math.cos(t * Math.PI * 6) * 0.18;
+    }
+    const flushGeo = new THREE.BufferGeometry();
+    flushGeo.setAttribute('position', new THREE.BufferAttribute(flushPositions, 3));
+    const flushMat = new THREE.PointsMaterial({
+      color: '#38BDF8',
+      size: 0.055,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+    });
+    const flushPoints = new THREE.Points(flushGeo, flushMat);
+    scene.add(flushPoints);
+
     if (!isSoftwareGl) {
       renderer.compile(scene, camera);
     }
@@ -1222,6 +1267,7 @@ export function Rotary3DCanvas({
     let frameId = 0;
     let disposed = false;
     let flowPhase = 0;
+    let lastCutawayApplied = !cutawayRef.current;
 
     const afterDraw = (cb: () => void) => {
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -1248,9 +1294,44 @@ export function Rotary3DCanvas({
       const targetExplode = explodedRef.current ? 1 : 0;
       const activePreset = presetRef.current;
 
+      // Toggle outer casing X-ray cutaway transparency on demand
+      const isCut = cutawayRef.current;
+      if (isCut !== lastCutawayApplied) {
+        lastCutawayApplied = isCut;
+        cutawayMats.forEach((m) => {
+          m.transparent = isCut;
+          m.opacity = isCut ? 0.28 : 1;
+          m.depthWrite = !isCut;
+          m.needsUpdate = true;
+        });
+      }
+
+      const showFlush =
+        flushFlowRef.current &&
+        (activePreset === 'pump-train' ||
+          activePreset === 'seal-plan' ||
+          activePreset === 'compressor-rcfa');
+      flushPoints.visible = showFlush;
+
       if (spinningRef.current) {
         const spinSpeed = 3.1 * delta;
         flowPhase = (flowPhase + delta * 0.35) % 1;
+
+        if (showFlush) {
+          const posAttr = flushGeo.getAttribute('position') as THREE.BufferAttribute;
+          const arr = posAttr.array as Float32Array;
+          for (let i = 0; i < FLUSH_PARTICLE_COUNT; i += 1) {
+            let x = arr[i * 3] + delta * 1.45;
+            if (x > 1.75) x = -1.65;
+            arr[i * 3] = x;
+            const phase = (x + 1.65) / 3.4;
+            arr[i * 3 + 1] =
+              0.92 + Math.sin(phase * Math.PI * 5 + flowPhase * Math.PI * 4) * 0.26;
+            arr[i * 3 + 2] =
+              Math.cos(phase * Math.PI * 4 + flowPhase * Math.PI * 2) * 0.22;
+          }
+          posAttr.needsUpdate = true;
+        }
 
         if (activePreset === 'pump-train') {
           pumpShaft.rotation.x += spinSpeed;
@@ -1447,8 +1528,19 @@ export function Rotary3DCanvas({
           } else {
             mesh.material.dispose();
           }
+        } else if ((obj as THREE.Points).isPoints) {
+          const pts = obj as THREE.Points;
+          pts.geometry.dispose();
+          if (Array.isArray(pts.material)) {
+            pts.material.forEach((m) => m.dispose());
+          } else {
+            pts.material.dispose();
+          }
         }
       });
+      cutawayMats.forEach((m) => m.dispose());
+      matSightGlass.dispose();
+      floorMat.dispose();
       envTex.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
@@ -1468,20 +1560,20 @@ export function Rotary3DCanvas({
       )}
 
       {/* Minimal Top-Left Spec Label (No backdrop-blur over WebGL) */}
-      <div className="pointer-events-none absolute top-3 left-3 px-2.5 py-1 rounded bg-[#002247]/92 border border-[#D51920] text-[11px] font-mono font-semibold text-white">
+      <div className="pointer-events-none absolute top-3 left-3 px-2.5 py-1 rounded bg-[#003B73]/92 border border-[#D9232E] text-[11px] font-mono font-semibold text-white">
         {equipmentCode} · {PRESET_TITLES[modelPreset]}
       </div>
 
       {/* Compact Bottom Control Dock */}
       <div
-        className={`absolute left-1/2 -translate-x-1/2 flex items-center gap-2 px-3 py-1.5 rounded-md bg-[#002247]/95 border border-white/25 ${
+        className={`absolute left-1/2 -translate-x-1/2 flex flex-wrap items-center justify-center max-w-[95%] gap-1.5 sm:gap-2 px-3 py-1.5 rounded-md bg-[#002855]/95 border border-white/25 ${
           compact ? 'bottom-2.5' : 'bottom-3.5'
         }`}
       >
         <button
           type="button"
           onClick={() => setSpinning((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-white bg-[#D51920] hover:bg-[#AD1117] rounded transition-colors whitespace-nowrap cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-white bg-[#D9232E] hover:bg-[#B8141E] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           {spinning ? (
             <>
@@ -1499,9 +1591,9 @@ export function Rotary3DCanvas({
         <button
           type="button"
           onClick={() => setExploded((prev) => !prev)}
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded transition-colors whitespace-nowrap cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             exploded
-              ? 'bg-white text-[#002247]'
+              ? 'bg-white text-[#003B73]'
               : 'bg-[#003B73] text-white hover:bg-[#004E98]'
           }`}
         >
@@ -1511,9 +1603,35 @@ export function Rotary3DCanvas({
 
         <button
           type="button"
+          onClick={() => setCutaway((prev) => !prev)}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            cutaway
+              ? 'bg-[#38BDF8] text-[#002247]'
+              : 'bg-[#003B73] text-white hover:bg-[#004E98]'
+          }`}
+        >
+          <Scissors className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{cutaway ? 'Solid Casing' : 'Cutaway'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFlushFlow((prev) => !prev)}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            flushFlow
+              ? 'bg-[#1F8A70] text-white'
+              : 'bg-[#003B73] text-[#CBD5E1] hover:bg-[#004E98]'
+          }`}
+        >
+          <Droplets className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Flush Flow</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => resetCamRef.current?.()}
           aria-label="Reset 3D camera"
-          className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-white bg-[#003B73] hover:bg-[#004E98] rounded transition-colors whitespace-nowrap cursor-pointer"
+          className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-white bg-[#003B73] hover:bg-[#004E98] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           <span className="hidden sm:inline">Reset View</span>

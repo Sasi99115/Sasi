@@ -1,188 +1,306 @@
-import { useState } from 'react';
-import { Lock, Menu, Play, X } from 'lucide-react';
+import { FormEvent, useState } from 'react';
+import { Lock, LogIn, Menu, Search, ShieldCheck, X } from 'lucide-react';
 import { HpclLogo } from './HpclLogo';
-import type { AppRoute } from '../types/rotary';
+import type { AppRoute, AuthSession } from '../types/rotary';
 
 interface NavbarProps {
   currentRoute: AppRoute;
+  authSession: AuthSession | null;
   onNavigate: (route: AppRoute) => void;
   onLockPortal: () => void;
+  onOpenSignIn: () => void;
+  onGlobalSearch: (query: string) => void;
 }
 
-const PRIMARY_LINKS: { route: AppRoute; label: string }[] = [
-  { route: '/', label: 'Dashboard' },
-  { route: '/units', label: 'Units' },
-  { route: '/equipment', label: 'Equipment' },
-  { route: '/spares', label: 'Spares' },
-  { route: '/studio3d', label: 'Studio 3D' },
-];
-
-const TRAINING_LINKS: { route: AppRoute; label: string }[] = [
-  { route: '/mwp-videos', label: 'MWP & RCFA Theatre' },
-  { route: '/api-seal-plans', label: 'API 682 Seal Plans' },
-  { route: '/equipment-demos', label: 'Equipment Demos' },
-  { route: '/add-videos', label: 'Publish Videos' },
+const BASE_NAV_ITEMS: { label: string; route: AppRoute }[] = [
+  { label: 'Portal Home', route: '/' },
+  { label: 'Unit Assets', route: '/units' },
+  { label: 'Equipment Explorer', route: '/equipment' },
+  { label: 'Spares Hub', route: '/spares' },
+  { label: '3D Studio', route: '/studio3d' },
+  { label: 'Daily Schedule', route: '/workshop' },
+  { label: 'Reliability & MIS', route: '/reliability' },
+  { label: 'Overhauling Library', route: '/overhauling-library' },
+  { label: 'MWP & RCFA', route: '/mwp-videos' },
+  { label: 'API 682 Seals', route: '/api-seal-plans' },
+  { label: 'Equipment Demos', route: '/equipment-demos' },
+  { label: 'Add Video', route: '/add-videos' },
 ];
 
 export function Navbar({
   currentRoute,
+  authSession,
   onNavigate,
   onLockPortal,
+  onOpenSignIn,
+  onGlobalSearch,
 }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [fontScale, setFontScale] = useState<number>(1);
+
+  const isAdmin = authSession?.role === 'ADMINISTRATOR';
+  const navItems = isAdmin
+    ? [...BASE_NAV_ITEMS, { label: 'Audit Log', route: '/audit' as AppRoute }]
+    : BASE_NAV_ITEMS;
 
   const handleSelect = (route: AppRoute) => {
     setMobileOpen(false);
     onNavigate(route);
   };
 
-  return (
-    <header className="sticky top-0 z-40 bg-[#0A111C] text-[#F8FAFC] border-b border-[#1E293B]">
-      <div className="h-[2px] w-full bg-[#D51920]" />
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4">
-        {/* Zone 1: Brand Wordmark + Official HPCL Emblem */}
-        <button
-          type="button"
-          onClick={() => handleSelect('/')}
-          className="inline-flex items-center gap-2.5 text-white whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] rounded"
-        >
-          <HpclLogo size="sm" />
-          <div className="text-left leading-tight">
-            <span className="block font-heading text-base sm:text-lg font-bold tracking-tight text-white">
-              Rotary Dhanvantari
-            </span>
-            <span className="hidden sm:block text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">
-              HPCL Visakh Refinery
-            </span>
-          </div>
-        </button>
+  const handleSearchSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = searchQuery.trim();
+    if (!trimmed) return;
+    setMobileOpen(false);
+    onGlobalSearch(trimmed);
+  };
 
-        {/* Zone 2: Single-Row Core Navigation */}
-        <nav
-          aria-label="Primary Navigation"
-          className="hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium"
-        >
-          {PRIMARY_LINKS.map((item) => {
-            const active = currentRoute === item.route;
+  const applyScale = (scale: number) => {
+    setFontScale(scale);
+    document.documentElement.style.setProperty('--base-scale', String(scale));
+  };
+
+  return (
+    <div className="sticky top-0 z-50 w-full">
+      {/* Top Bar: MyHPCL Bilingual Navy Masthead */}
+      <header className="myhpcl-top-bar text-white shadow-md">
+        <div className="max-w-[1440px] mx-auto flex flex-wrap md:flex-nowrap items-center justify-between gap-2 pl-3 sm:pl-4">
+          {/* Left: HP Emblem + Bilingual HPCL Header */}
+          <button
+            type="button"
+            onClick={() => handleSelect('/')}
+            className="flex items-center gap-3 py-2 text-left cursor-pointer focus:outline-none shrink-0"
+          >
+            <HpclLogo size="sm" />
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium text-blue-200 tracking-wide leading-tight truncate">
+                हिन्दुस्तान पेट्रोलियम कॉर्पोरेशन लिमिटेड
+              </div>
+              <div className="text-sm sm:text-base font-bold tracking-tight leading-tight text-white">
+                Hindustan Petroleum Corporation Limited
+              </div>
+              <div className="text-[11px] font-medium text-blue-200 leading-tight mt-0.5 truncate">
+                Visakh Refinery · Mechanical Maintenance (Rotary)
+              </div>
+            </div>
+          </button>
+
+          {/* Center: Unified Global Equipment / Bearing / MWP Search Bar */}
+          <form
+            onSubmit={handleSearchSubmit}
+            className="flex items-center flex-1 max-w-md mx-2 sm:mx-4 order-3 md:order-2 w-full md:w-auto pb-2 md:pb-0"
+          >
+            <div className="flex w-full rounded bg-white border border-blue-900/40 overflow-hidden shadow-xs">
+              <input
+                id="rotary-global-search"
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search tag, MTTR, Zone schedule, Overhauling, or MWP..."
+                className="w-full px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none bg-white"
+              />
+              <button
+                type="submit"
+                aria-label="Global Rotary Search"
+                className="px-3 py-1.5 bg-[#002855] hover:bg-[#001D3D] text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              >
+                <Search className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </form>
+
+          {/* Right Controls + Angled Crimson Badge */}
+          <div className="flex items-center gap-2 order-2 md:order-3 ml-auto md:ml-0 self-stretch">
+            <div className="hidden lg:flex items-center gap-1 pr-1">
+              <button
+                type="button"
+                onClick={() => applyScale(0.92)}
+                aria-label="Decrease portal text size"
+                className={`px-1.5 py-0.5 text-[11px] font-bold rounded border cursor-pointer transition-colors ${
+                  fontScale === 0.92
+                    ? 'bg-white text-[#003B73] border-white'
+                    : 'border-blue-300/40 text-blue-100 hover:bg-blue-800'
+                }`}
+              >
+                A-
+              </button>
+              <button
+                type="button"
+                onClick={() => applyScale(1)}
+                aria-label="Reset portal text size"
+                className={`px-1.5 py-0.5 text-[11px] font-bold rounded border cursor-pointer transition-colors ${
+                  fontScale === 1
+                    ? 'bg-white text-[#003B73] border-white'
+                    : 'border-blue-300/40 text-blue-100 hover:bg-blue-800'
+                }`}
+              >
+                A
+              </button>
+              <button
+                type="button"
+                onClick={() => applyScale(1.08)}
+                aria-label="Increase portal text size"
+                className={`px-1.5 py-0.5 text-[11px] font-bold rounded border cursor-pointer transition-colors ${
+                  fontScale === 1.08
+                    ? 'bg-white text-[#003B73] border-white'
+                    : 'border-blue-300/40 text-blue-100 hover:bg-blue-800'
+                }`}
+              >
+                A+
+              </button>
+            </div>
+
+            {authSession ? (
+              <button
+                type="button"
+                onClick={onLockPortal}
+                title="Sign Out of Rotary Portal Session"
+                className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-semibold text-blue-100 hover:text-white hover:bg-blue-900/60 border border-blue-400/30 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Sign Out</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenSignIn}
+                title="Optional Employee / Administrator Sign In"
+                className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-semibold text-blue-100 hover:text-white hover:bg-blue-900/60 border border-blue-400/30 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Sign In / Admin</span>
+              </button>
+            )}
+
+            <div className="myhpcl-right-badge hidden sm:flex items-center gap-2 pl-6 pr-4 py-2 text-white self-stretch">
+              <div className="text-right md:text-left">
+                <div className="text-sm font-extrabold tracking-tight leading-none whitespace-nowrap">
+                  Rotary Dhanvantari
+                </div>
+                <div className="text-[10px] uppercase tracking-wider text-red-100 font-semibold mt-0.5 whitespace-nowrap">
+                  Reliability &amp; 3D Hub
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setMobileOpen((prev) => !prev)}
+              aria-label="Toggle navigation menu"
+              className="md:hidden p-2 mr-2 rounded text-white hover:bg-blue-800 cursor-pointer"
+            >
+              {mobileOpen ? (
+                <X className="w-5 h-5" />
+              ) : (
+                <Menu className="w-5 h-5" />
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Secondary Light Subnav Bar */}
+      <nav
+        aria-label="Primary Rotary Portal Navigation"
+        className="myhpcl-subnav hidden md:block"
+      >
+        <div className="max-w-[1440px] mx-auto flex items-center justify-between px-3 gap-2">
+          <div className="flex items-center overflow-x-auto text-xs">
+            {navItems.map((item, idx) => {
+              const isActive = currentRoute === item.route;
+              const isLast = idx === navItems.length - 1;
+              return (
+                <button
+                  key={item.route}
+                  type="button"
+                  onClick={() => handleSelect(item.route)}
+                  className={`subnav-item px-2.5 py-2.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                    isActive ? 'active' : ''
+                  } ${isLast ? 'border-r-0' : ''}`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-1.5 py-1 shrink-0">
+            {authSession ? (
+              <span
+                className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded whitespace-nowrap shrink-0 tabular-nums border ${
+                  isAdmin
+                    ? 'bg-[#003B73] text-white border-[#002855]'
+                    : 'bg-white text-[#003B73] border-slate-300'
+                }`}
+              >
+                {isAdmin && <ShieldCheck className="w-3 h-3 text-emerald-300" />}
+                <span>
+                  Emp: {authSession.employeeId} · {isAdmin ? 'ADMIN' : 'USER'}
+                </span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded whitespace-nowrap shrink-0 border bg-emerald-50 text-emerald-800 border-emerald-300">
+                Open Access · Public
+              </span>
+            )}
+          </div>
+        </div>
+      </nav>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="md:hidden bg-white border-b border-slate-300 px-3 py-2.5 shadow-md space-y-1">
+          <div className="px-3 py-1.5 text-[11px] font-mono font-bold text-[#003B73] bg-slate-100 rounded mb-1 tabular-nums">
+            {authSession
+              ? `Signed in: ${authSession.employeeId} (${isAdmin ? 'ADMINISTRATOR' : 'STANDARD USER'})`
+              : 'Open Public Access (No Login Required)'}
+          </div>
+          {navItems.map((item) => {
+            const isActive = currentRoute === item.route;
             return (
               <button
                 key={item.route}
                 type="button"
                 onClick={() => handleSelect(item.route)}
-                aria-current={active ? 'page' : undefined}
-                className={`whitespace-nowrap shrink-0 py-1.5 border-b-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] ${
-                  active
-                    ? 'text-white font-semibold border-[#D51920]'
-                    : 'text-[#94A3B8] border-transparent hover:text-white hover:border-[#38BDF8]'
+                className={`w-full text-left px-3 py-2 rounded text-xs font-semibold transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-[#003B73] text-white'
+                    : 'text-slate-700 hover:bg-slate-100'
                 }`}
               >
                 {item.label}
               </button>
             );
           })}
-        </nav>
-
-        {/* Zone 3: MWP Theatre CTA + Portal Lock + Mobile Drawer Toggle */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => handleSelect('/mwp-videos')}
-            className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              currentRoute === '/mwp-videos'
-                ? 'bg-[#D51920] border-[#D51920] text-white'
-                : 'bg-[#0F172A] border-[#1E293B] hover:border-[#D51920] text-white'
-            }`}
-          >
-            <Play className="w-3.5 h-3.5 fill-current text-[#D51920]" aria-hidden="true" />
-            <span>MWP Theatre</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onLockPortal}
-            title="Lock Rotary Portal"
-            aria-label="Lock Rotary Portal"
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-mono text-[#94A3B8] hover:text-white bg-[#0F172A] border border-[#1E293B] hover:border-[#334155] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Lock</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            aria-expanded={mobileOpen}
-            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="md:hidden inline-flex items-center justify-center w-9 h-9 text-white bg-[#0F172A] border border-[#1E293B] rounded cursor-pointer"
-          >
-            {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile Navigation Drawer */}
-      {mobileOpen && (
-        <div className="md:hidden border-t border-[#1E293B] bg-[#0B1220] px-4 py-4 space-y-4">
-          <nav aria-label="Mobile Core Navigation" className="grid grid-cols-2 gap-2">
-            {PRIMARY_LINKS.map((item) => {
-              const active = currentRoute === item.route;
-              return (
-                <button
-                  key={item.route}
-                  type="button"
-                  onClick={() => handleSelect(item.route)}
-                  className={`text-left px-3 py-2 text-xs font-semibold rounded border cursor-pointer ${
-                    active
-                      ? 'bg-[#D51920] border-[#D51920] text-white'
-                      : 'bg-[#0F172A] border-[#1E293B] text-[#CBD5E1] hover:text-white'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
-
-          <div className="pt-3 border-t border-[#1E293B] space-y-2">
-            <p className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">
-              Training &amp; Media Libraries
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              {TRAINING_LINKS.map((item) => {
-                const active = currentRoute === item.route;
-                return (
-                  <button
-                    key={item.route}
-                    type="button"
-                    onClick={() => handleSelect(item.route)}
-                    className={`text-left px-3 py-2 text-xs rounded border cursor-pointer ${
-                      active
-                        ? 'bg-[#162235] border-[#38BDF8] text-white font-semibold'
-                        : 'bg-[#0F172A] border-[#1E293B] text-[#94A3B8] hover:text-white'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="pt-2 border-t border-[#1E293B]">
+          {authSession ? (
             <button
               type="button"
               onClick={() => {
                 setMobileOpen(false);
                 onLockPortal();
               }}
-              className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 text-xs font-mono text-[#CBD5E1] bg-[#0F172A] border border-[#1E293B] rounded cursor-pointer"
+              className="w-full text-left px-3 py-2 rounded text-xs font-semibold text-[#D9232E] hover:bg-red-50 flex items-center gap-2 cursor-pointer"
             >
-              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Lock HPCL Portal</span>
+              <Lock className="w-3.5 h-3.5" />
+              <span>Sign Out</span>
             </button>
-          </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onOpenSignIn();
+              }}
+              className="w-full text-left px-3 py-2 rounded text-xs font-semibold text-[#003B73] hover:bg-blue-50 flex items-center gap-2 cursor-pointer"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>Sign In / Admin</span>
+            </button>
+          )}
         </div>
       )}
-    </header>
+    </div>
   );
 }

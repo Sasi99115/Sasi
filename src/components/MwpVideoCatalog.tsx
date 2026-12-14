@@ -96,18 +96,18 @@ export function MwpVideoCatalog({
   return (
     <section
       id="mwp-index"
-      className="bg-[#F4F8FC] border-b border-[#C7D8EB]"
+      className="bg-[#E8EEF5] border-b border-[#CBD5E1]"
     >
-      <div className="mx-auto max-w-[1360px] px-5 sm:px-8 py-14 lg:py-18">
+      <div className="mx-auto max-w-[1360px] px-5 sm:px-8 py-10 lg:py-12">
         {/* Header + Search + Segmented Module Type & Equipment Filters */}
-        <div className="flex flex-col gap-5 pb-8 border-b border-[#C7D8EB]">
+        <div className="flex flex-col gap-5 pb-6 border-b border-[#CBD5E1]">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div>
-              <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#D51920] mb-2">
+              <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#D9232E] mb-1.5">
                 MWP · Seal Plan 3D · RCFA · SOP Directory
               </p>
               <h2
-                className="font-heading text-2xl sm:text-3xl font-bold text-[#002247] tracking-tight"
+                className="text-2xl sm:text-3xl font-extrabold text-[#003B73] tracking-tight"
                 style={{ textWrap: 'balance' }}
               >
                 HPCL Rotary Maintenance, Seal Plan &amp; RCFA Video Index
@@ -125,7 +125,7 @@ export function MwpVideoCatalog({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search MWP, Plan 53A, RCFA, SOP..."
                 aria-label="Search Maintenance Work Practices, Seal Plans, RCFA, and SOP modules"
-                className="w-full pl-10 pr-4 py-2 text-sm text-[#002247] placeholder-[#4B6B91] bg-white border border-[#B3C9E2] rounded-md focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
+                className="w-full pl-10 pr-4 py-2 text-sm text-[#0F172A] placeholder-[#64748B] bg-white border border-[#CBD5E1] rounded-md focus:outline-none focus:border-[#003B73] focus:ring-1 focus:ring-[#003B73]"
               />
             </div>
           </div>
@@ -135,7 +135,7 @@ export function MwpVideoCatalog({
             <div
               role="tablist"
               aria-label="Filter by module type"
-              className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#002247] rounded-lg"
+              className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#003B73] rounded-md"
             >
               {MODULE_TABS.map((tab) => {
                 const isActive = moduleTab === tab.id;
@@ -146,10 +146,10 @@ export function MwpVideoCatalog({
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setModuleTab(tab.id)}
-                    className={`px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`px-3.5 py-1.5 text-xs sm:text-sm font-bold rounded transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
-                        ? 'bg-[#D51920] text-white'
-                        : 'text-white/85 hover:text-white hover:bg-[#003B73]'
+                        ? 'bg-[#D9232E] text-white'
+                        : 'text-white/85 hover:text-white hover:bg-[#00509E]'
                     }`}
                   >
                     {tab.label}
@@ -162,7 +162,7 @@ export function MwpVideoCatalog({
             <div
               role="tablist"
               aria-label="Filter by rotary equipment category"
-              className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#E5EEF8] border border-[#C7D8EB] rounded-lg"
+              className="inline-flex flex-wrap items-center gap-1 p-1 bg-white border border-[#CBD5E1] rounded-md"
             >
               {CATEGORIES.map((tab) => {
                 const isActive = category === tab.id;
@@ -173,10 +173,10 @@ export function MwpVideoCatalog({
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setCategory(tab.id)}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`px-3 py-1.5 text-xs font-semibold rounded transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
                         ? 'bg-[#003B73] text-white shadow-xs'
-                        : 'text-[#003B73] hover:bg-white/80'
+                        : 'text-[#334155] hover:bg-[#F1F5F9]'
                     }`}
                   >
                     {tab.label}
@@ -189,11 +189,11 @@ export function MwpVideoCatalog({
 
         {/* 3D Animated Video Card Grid */}
         {filteredMwps.length === 0 ? (
-          <div className="mt-10 bg-white border border-[#C7D8EB] rounded-lg p-10 text-center space-y-3">
-            <p className="font-heading text-lg font-semibold text-[#002247]">
+          <div className="mt-8 portal-card p-10 text-center space-y-3">
+            <p className="text-lg font-bold text-[#003B73]">
               No rotary modules match your current filters
             </p>
-            <p className="text-sm text-[#2A4A70] max-w-md mx-auto">
+            <p className="text-sm text-[#475569] max-w-md mx-auto">
               Reset the filters to browse all MWP, Seal Plan 3D, RCFA, and SOP voice-guided videos.
             </p>
             <button
@@ -203,13 +203,13 @@ export function MwpVideoCatalog({
                 setCategory('all');
                 setQuery('');
               }}
-              className="px-4 py-2 text-sm font-semibold text-white bg-[#D51920] hover:bg-[#AD1117] rounded-md transition-colors cursor-pointer"
+              className="px-4 py-2 text-sm font-bold text-white bg-[#D9232E] hover:bg-[#B8141E] rounded-md transition-colors cursor-pointer"
             >
               Show All Modules
             </button>
           </div>
         ) : (
-          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
             {filteredMwps.map((item, idx) => {
               const isPlayingNow = item.id === activeMwpId;
               const isSeal3D = item.moduleType === 'SEAL_PLAN_3D';
@@ -221,14 +221,14 @@ export function MwpVideoCatalog({
                   className="h-full"
                 >
                   <article
-                    className={`h-full flex flex-col justify-between bg-white border rounded-lg overflow-hidden shadow-md hover:shadow-xl transition-shadow duration-200 ${
+                    className={`h-full flex flex-col justify-between bg-white border rounded-md overflow-hidden shadow-xs hover:shadow-md transition-shadow duration-200 ${
                       isPlayingNow
-                        ? 'border-[#D51920] ring-2 ring-[#D51920]'
-                        : 'border-[#C7D8EB] hover:border-[#003B73]'
+                        ? 'border-[#D9232E] ring-2 ring-[#D9232E]'
+                        : 'border-[#CBD5E1] hover:border-[#003B73]'
                     }`}
                   >
                     <div>
-                      <div className="relative aspect-video bg-[#002247] border-b border-[#C7D8EB] overflow-hidden group">
+                      <div className="relative aspect-video bg-[#070E18] border-b border-[#CBD5E1] overflow-hidden group">
                         <ResilientImage
                           src={item.posterImage}
                           alt={item.posterAlt}
@@ -238,9 +238,9 @@ export function MwpVideoCatalog({
                           type="button"
                           onClick={() => onPlayMwp(item)}
                           aria-label={`Play ${item.mwpCode}: ${item.title}`}
-                          className="absolute inset-0 flex items-center justify-center bg-[#002247]/30 hover:bg-[#002247]/15 transition-colors cursor-pointer"
+                          className="absolute inset-0 flex items-center justify-center bg-[#070E18]/35 hover:bg-[#070E18]/15 transition-colors cursor-pointer"
                         >
-                          <span className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-[#D51920] text-white border-2 border-white group-hover:bg-[#AD1117] group-hover:scale-110 transition-all shadow-lg">
+                          <span className="inline-flex items-center justify-center w-11 h-11 rounded-md bg-[#D9232E] text-white border-2 border-white group-hover:bg-[#B8141E] group-hover:scale-110 transition-all shadow-lg">
                             {isSeal3D ? (
                               <Box className="w-5 h-5" />
                             ) : (
@@ -248,45 +248,45 @@ export function MwpVideoCatalog({
                             )}
                           </span>
                         </button>
-                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-[#D51920] text-white text-[10px] font-mono font-bold tracking-wider">
+                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-[#D9232E] text-white text-[10px] font-mono font-bold tracking-wider">
                           {MODULE_BADGE[item.moduleType]}
                         </span>
-                        <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-[#002247]/90 border border-white/25 text-[11px] font-mono text-white tabular-nums">
+                        <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-[#003B73]/95 border border-white/25 text-[11px] font-mono text-white tabular-nums">
                           {item.videoUrl ? 'MP4 Video' : item.durationLabel}
                         </span>
                       </div>
 
-                      <div className="p-5 space-y-2.5">
-                        <div className="flex items-center justify-between gap-2 text-xs text-[#2A4A70]">
-                          <span className="font-mono font-semibold text-[#D51920] tabular-nums truncate">
+                      <div className="p-4 space-y-2">
+                        <div className="flex items-center justify-between gap-2 text-xs text-[#475569]">
+                          <span className="font-mono font-bold text-[#D9232E] tabular-nums truncate">
                             {item.mwpCode}
                           </span>
-                          <span className="font-mono text-[11px] text-[#003B73] tabular-nums shrink-0">
+                          <span className="font-mono text-[11px] font-semibold text-[#003B73] tabular-nums shrink-0">
                             {item.revision}
                           </span>
                         </div>
 
-                        <h3 className="font-heading text-base font-semibold text-[#002247] leading-snug">
+                        <h3 className="text-base font-bold text-[#0F172A] leading-snug">
                           {item.title}
                         </h3>
 
-                        <p className="text-xs text-[#385B85]">{item.equipmentScope}</p>
+                        <p className="text-xs font-medium text-[#64748B]">{item.equipmentScope}</p>
 
-                        <p className="text-sm text-[#244369] leading-relaxed line-clamp-3">
+                        <p className="text-sm text-[#334155] leading-relaxed line-clamp-3">
                           {item.summary}
                         </p>
                       </div>
                     </div>
 
-                    <div className="px-5 py-3.5 border-t border-[#E5EEF8] flex items-center justify-between gap-2">
+                    <div className="px-4 py-3 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-between gap-2">
                       <motion.button
                         type="button"
                         whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
                         onClick={() => onPlayMwp(item)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           isPlayingNow
-                            ? 'bg-[#003B73] hover:bg-[#002247]'
-                            : 'bg-[#D51920] hover:bg-[#AD1117]'
+                            ? 'bg-[#003B73] hover:bg-[#002855]'
+                            : 'bg-[#D9232E] hover:bg-[#B8141E]'
                         }`}
                       >
                         <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
@@ -303,7 +303,7 @@ export function MwpVideoCatalog({
                         <button
                           type="button"
                           onClick={() => setChecklistMwp(item)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#003B73] hover:text-[#002247] hover:bg-[#EBF2FA] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#003B73] hover:text-[#0F172A] hover:bg-[#E2E8F0] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           <ClipboardCheck className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Steps</span>
@@ -314,7 +314,7 @@ export function MwpVideoCatalog({
                             type="button"
                             onClick={() => onDeleteCustomMwp(item.id)}
                             aria-label={`Delete ${item.mwpCode}`}
-                            className="inline-flex items-center justify-center w-8 h-8 text-[#003B73] hover:text-[#D51920] hover:bg-[#FDF2F2] rounded transition-colors cursor-pointer"
+                            className="inline-flex items-center justify-center w-8 h-8 text-[#003B73] hover:text-[#D9232E] hover:bg-[#FEF2F2] rounded transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -340,7 +340,7 @@ export function MwpVideoCatalog({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             style={{ perspective: 1100 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#002247]/70 p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/75 p-4"
             onClick={closeChecklist}
           >
             <motion.div
@@ -356,17 +356,17 @@ export function MwpVideoCatalog({
                   : { opacity: 0, rotateX: -8, scale: 0.96, y: 10 }
               }
               transition={{ type: 'spring', stiffness: 260, damping: 24 }}
-              className="w-full max-w-xl bg-white border border-[#C7D8EB] rounded-lg overflow-hidden shadow-2xl"
+              className="w-full max-w-xl bg-white border border-[#CBD5E1] rounded-md overflow-hidden shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="px-6 py-4 bg-[#002247] text-white border-b-2 border-[#D51920] flex items-start justify-between gap-4">
+              <div className="card-hdr-blue px-6 py-4 text-white border-b-2 border-[#D9232E] flex items-start justify-between gap-4">
                 <div>
                   <p className="text-xs font-mono text-white/85 tabular-nums">
                     {MODULE_BADGE[checklistMwp.moduleType]} · {checklistMwp.mwpCode} · {checklistMwp.revision}
                   </p>
                   <h3
                     id="mwp-checklist-title"
-                    className="font-heading text-lg font-semibold mt-0.5"
+                    className="text-lg font-bold mt-0.5"
                   >
                     {checklistMwp.title}
                   </h3>
@@ -376,23 +376,23 @@ export function MwpVideoCatalog({
                   type="button"
                   onClick={closeChecklist}
                   aria-label="Close checklist"
-                  className="inline-flex items-center justify-center w-9 h-9 text-white hover:bg-[#003B73] rounded transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center w-9 h-9 text-white hover:bg-white/15 rounded transition-colors cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+              <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto bg-white">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#003B73] mb-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#003B73] mb-2">
                     Pre-Work Safety &amp; Isolation Checklist
                   </p>
-                  <ul className="space-y-2 text-sm text-[#002247]">
+                  <ul className="space-y-2 text-sm text-[#1E293B]">
                     {checklistMwp.safetyChecklist.map((check) => (
                       <li key={check} className="flex items-start gap-2.5">
                         <span
                           aria-hidden="true"
-                          className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#D51920] shrink-0"
+                          className="mt-1.5 w-1.5 h-1.5 rounded-xs bg-[#D9232E] shrink-0"
                         />
                         <span>{check}</span>
                       </li>
@@ -400,20 +400,20 @@ export function MwpVideoCatalog({
                   </ul>
                 </div>
 
-                <div className="pt-4 border-t border-[#C7D8EB]">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#003B73] mb-2.5">
+                <div className="pt-4 border-t border-[#CBD5E1]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#003B73] mb-2.5">
                     Voice &amp; Video Sequence Steps
                   </p>
                   <div className="space-y-2.5">
                     {checklistMwp.chapters.map((ch) => (
                       <div
                         key={ch.label}
-                        className="p-3 bg-[#F4F8FC] border border-[#C7D8EB] rounded-md space-y-1"
+                        className="p-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-md space-y-1"
                       >
-                        <p className="text-xs font-semibold text-[#002247]">
+                        <p className="text-xs font-bold text-[#0F172A]">
                           {ch.label}
                         </p>
-                        <p className="text-xs text-[#244369] leading-relaxed">
+                        <p className="text-xs text-[#475569] leading-relaxed">
                           {ch.instruction}
                         </p>
                       </div>
@@ -426,10 +426,10 @@ export function MwpVideoCatalog({
                     <button
                       type="button"
                       onClick={() => toggleSpeakChecklist(checklistMwp)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#002247] bg-[#F4F8FC] hover:bg-[#E5EEF8] border border-[#B3C9E2] rounded-md cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-[#003B73] bg-[#F8FAFC] hover:bg-[#EFF6FF] border border-[#CBD5E1] rounded-md cursor-pointer"
                     >
                       {speakingModal ? (
-                        <VolumeX className="w-4 h-4 text-[#D51920]" aria-hidden="true" />
+                        <VolumeX className="w-4 h-4 text-[#D9232E]" aria-hidden="true" />
                       ) : (
                         <Volume2 className="w-4 h-4 text-[#003B73]" aria-hidden="true" />
                       )}
@@ -443,7 +443,7 @@ export function MwpVideoCatalog({
                     <button
                       type="button"
                       onClick={closeChecklist}
-                      className="px-4 py-2 text-sm font-medium text-[#003B73] hover:text-[#002247] rounded-md cursor-pointer"
+                      className="px-4 py-2 text-sm font-semibold text-[#475569] hover:text-[#0F172A] rounded-md cursor-pointer"
                     >
                       Close
                     </button>
@@ -454,7 +454,7 @@ export function MwpVideoCatalog({
                         closeChecklist();
                         onPlayMwp(selected);
                       }}
-                      className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#D51920] hover:bg-[#AD1117] rounded-md cursor-pointer"
+                      className="inline-flex items-center gap-2 px-4 py-2 text-sm font-bold text-white bg-[#D9232E] hover:bg-[#B8141E] rounded-md cursor-pointer"
                     >
                       <Play className="w-4 h-4 fill-current" aria-hidden="true" />
                       <span>Play + Voice</span>

@@ -698,6 +698,116 @@ function drawEquipmentDemoSchematic(
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '700 11px "JetBrains Mono", monospace';
     ctx.fillText('DOUBLE-HELICAL GEAR MESH · API 613', sx + 32, sy + sh - 18);
+  } else if (eqType === 'soot-blower') {
+    // Boiler wall box + traveling carriage + reciprocating helical steam lance
+    const wallX = sx + 345;
+    const travelX = sx + 125 + Math.sin(phase * 2.1) * 44;
+
+    // Beam rail & Boiler wall sleeve
+    ctx.fillStyle = '#1A4B84';
+    ctx.fillRect(sx + 40, cy + 44, 310, 14);
+    ctx.fillStyle = '#003B73';
+    ctx.fillRect(wallX, cy - 72, 22, 134);
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.strokeRect(wallX, cy - 72, 22, 134);
+
+    // Poppet steam valve + feed line
+    drawPipe(ctx, [[sx + 58, cy - 62], [sx + 58, cy], [travelX, cy]], '#D51920', 8);
+
+    // Traveling Gearbox Carriage
+    ctx.fillStyle = '#003B73';
+    ctx.fillRect(travelX - 28, cy - 26, 56, 52);
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.strokeRect(travelX - 28, cy - 26, 56, 52);
+
+    // Alloy Lance entering furnace zone + twin opposed steam jets
+    const lanceEnd = travelX + 265;
+    drawPipe(ctx, [[travelX + 28, cy], [lanceEnd, cy]], '#FFFFFF', 10);
+    drawFlowDots(ctx, [[travelX + 28, cy], [lanceEnd, cy]], phase, '#D51920', 4);
+    drawFlowDots(ctx, [[lanceEnd - 10, cy], [lanceEnd - 10, cy - 64]], phase, '#FFFFFF', 3);
+    drawFlowDots(ctx, [[lanceEnd - 10, cy], [lanceEnd - 10, cy + 64]], phase, '#FFFFFF', 3);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 11px "JetBrains Mono", monospace';
+    ctx.fillText('FURNACE WALL', wallX - 24, cy - 82);
+    ctx.fillText('HELICAL LANCE & POPPET STEAM · BHEL/RIZZI', sx + 32, sy + sh - 18);
+  } else if (eqType === 'ht-lt-motor') {
+    // Ribbed HT/LT Stator + Spinning Rotor + DE/Insulated-NDE Bearings + RTD/IR Gauge
+    const bodyX = cx - 95;
+    const bodyY = cy - 48;
+    ctx.fillStyle = '#003B73';
+    ctx.fillRect(bodyX, bodyY, 190, 96);
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.strokeRect(bodyX, bodyY, 190, 96);
+
+    // Cooling ribs
+    for (let r = 1; r <= 4; r += 1) {
+      drawPipe(ctx, [[bodyX + 16, bodyY + r * 18], [bodyX + 174, bodyY + r * 18]], '#1A4B84', 4);
+    }
+
+    // Spinning rotor shaft
+    drawPipe(ctx, [[bodyX - 65, cy], [bodyX + 245, cy]], '#FFFFFF', 10);
+    // DE bearing + NDE ceramic-insulated sleeve highlight
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(bodyX + 184, cy - 22, 16, 44);
+    ctx.fillStyle = '#D51920';
+    ctx.fillRect(bodyX - 10, cy - 22, 16, 44);
+
+    // Top HT terminal box + pulsing Megger IR readout
+    ctx.fillStyle = '#D51920';
+    ctx.fillRect(cx - 26, bodyY - 34, 52, 34);
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.strokeRect(cx - 26, bodyY - 34, 52, 34);
+
+    const pulseW = 55 + Math.sin(phase * 3) * 14;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(sx + 48, cy + 68, pulseW, 8);
+    ctx.font = '700 11px "JetBrains Mono", monospace';
+    ctx.fillText('INSULATED NDE', bodyX - 48, cy - 32);
+    ctx.fillText('HT 6.6kV / LT 415V PM & INSULATED NDE', sx + 32, sy + sh - 18);
+  } else if (eqType === 'afc-fan') {
+    // Finned tube bundle cross-section + Belt drive + 4-blade rotating AFC fan
+    for (let t = 0; t < 6; t += 1) {
+      const tx = sx + 85 + t * 68;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(tx, cy + 56, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#1A4B84';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Motor + V-belt loop
+    ctx.fillStyle = '#003B73';
+    ctx.fillRect(sx + 70, cy + 2, 66, 36);
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.strokeRect(sx + 70, cy + 2, 66, 36);
+    drawPipe(ctx, [[sx + 136, cy + 20], [cx, cy + 20]], '#D51920', 6);
+    drawFlowDots(ctx, [[sx + 136, cy + 20], [cx, cy + 20]], phase, '#FFFFFF', 3);
+
+    // Overhead 4-blade rotating fan inside shroud
+    ctx.save();
+    ctx.translate(cx, cy - 34);
+    ctx.rotate(phase * 2.8);
+    for (let b = 0; b < 4; b += 1) {
+      ctx.rotate(Math.PI / 2);
+      ctx.fillStyle = b % 2 === 0 ? '#D51920' : '#FFFFFF';
+      ctx.fillRect(8, -7, 64, 14);
+    }
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    for (let ax = sx + 100; ax <= sx + 430; ax += 110) {
+      drawFlowDots(ctx, [[ax, cy + 44], [ax, sy + 20]], phase, '#FFFFFF', 3);
+    }
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 11px "JetBrains Mono", monospace';
+    ctx.fillText('AFC BELT, PITCH ±0.2° & FAN SHAFT · API 661', sx + 32, sy + sh - 18);
   } else {
     // PD Screw / Lube Oil Console circulation loop
     const oilLoop: [number, number][] = [

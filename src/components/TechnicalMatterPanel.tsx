@@ -57,20 +57,20 @@ export function TechnicalMatterPanel({
   return (
     <div className="space-y-5">
       {/* Structured Index Datasheet + Completeness Bar */}
-      <div className="bg-[#0F172A] border border-[#1E293B] rounded-lg p-5 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#1E293B] pb-3.5">
-          <div>
-            <p className="text-[11px] font-mono uppercase tracking-wider text-[#38BDF8]">
+      <div className="portal-card">
+        <div className="card-hdr-blue px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-white">
+          <div className="min-w-0">
+            <p className="text-[11px] font-mono uppercase tracking-wider text-white/80">
               Index File Rotary.pdf · Page {record.page} · Unit {record.unitCode}
             </p>
-            <h3 className="text-lg font-semibold text-white">
+            <h3 className="text-base sm:text-lg font-bold tracking-tight">
               {record.eqptNo} — {fmt(record.service)}
             </h3>
           </div>
 
-          <div className="flex items-center gap-3 bg-[#0B1220] border border-[#1E293B] rounded px-3 py-1.5">
+          <div className="flex items-center gap-2.5 bg-white/10 border border-white/25 rounded px-3 py-1.5">
             <div className="text-right">
-              <p className="text-[10px] font-mono uppercase text-[#94A3B8]">
+              <p className="text-[10px] font-mono uppercase text-white/80">
                 Record Completeness
               </p>
               <p className="text-xs font-mono font-bold text-white tabular-nums">
@@ -78,142 +78,146 @@ export function TechnicalMatterPanel({
               </p>
             </div>
             {scorePercent >= 85 ? (
-              <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-300" />
             ) : (
-              <AlertCircle className="w-4 h-4 text-[#F59E0B]" />
+              <AlertCircle className="w-4 h-4 text-amber-300" />
             )}
           </div>
         </div>
 
-        {/* Mechanical & Bearing Specification Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {[
-            ['Equipment OEM / Make', fmt(record.make)],
-            ['Model / Size', fmt(record.model)],
-            ['Driven Bearing (DE)', fmt(record.drnBrgDe)],
-            ['Driven Bearing (NDE)', fmt(record.drnBrgNde)],
-            ['Motor / Driver Make', fmt(record.motorMfg)],
-            ['Motor Frame', fmt(record.frame)],
-            ['Speed (RPM)', fmt(record.speed)],
-            ['Power Rating kW (HP)', fmt(record.kwHp)],
-            ['Voltage', fmt(record.volts)],
-            ['Driver Bearing (DE)', fmt(record.driverBrgDe)],
-            ['Driver Bearing (NDE)', fmt(record.driverBrgNde)],
-            ['Type Code / Class', `${record.typeCode} · ${record.category}`],
-          ].map(([label, value]) => (
-            <div
-              key={label}
-              className="bg-[#0B1220] border border-[#1E293B] rounded p-3"
-            >
-              <p className="text-[10px] font-mono uppercase tracking-wider text-[#94A3B8]">
-                {label}
-              </p>
-              <p className="mt-1 text-sm font-mono font-semibold text-white tabular-nums break-words">
-                {value}
-              </p>
-            </div>
-          ))}
-        </div>
-
-        {missingFields.length > 0 && (
-          <div className="bg-[#17120A] border border-[#F59E0B]/40 rounded px-3.5 py-2.5 text-xs text-[#FDE68A]">
-            <span className="font-mono font-semibold uppercase mr-2">
-              Source Gap Notice:
-            </span>
-            The bearing index lists blank/N/A entries for{' '}
-            <span className="font-mono text-white">
-              {missingFields.join(', ')}
-            </span>
-            . Verify equipment nameplate before ordering spares.
+        <div className="p-4 sm:p-5 space-y-4">
+          {/* Mechanical & Bearing Specification Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {[
+              ['Equipment OEM / Make', fmt(record.make)],
+              ['Model / Size', fmt(record.model)],
+              ['Driven Bearing (DE)', fmt(record.drnBrgDe)],
+              ['Driven Bearing (NDE)', fmt(record.drnBrgNde)],
+              ['Motor / Driver Make', fmt(record.motorMfg)],
+              ['Motor Frame', fmt(record.frame)],
+              ['Speed (RPM)', fmt(record.speed)],
+              ['Power Rating kW (HP)', fmt(record.kwHp)],
+              ['Voltage', fmt(record.volts)],
+              ['Driver Bearing (DE)', fmt(record.driverBrgDe)],
+              ['Driver Bearing (NDE)', fmt(record.driverBrgNde)],
+              ['Type Code / Class', `${record.typeCode} · ${record.category}`],
+            ].map(([label, value]) => (
+              <div
+                key={label}
+                className="bg-[#F8FAFC] border border-[#E2E8F0] rounded p-3"
+              >
+                <p className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#64748B]">
+                  {label}
+                </p>
+                <p className="mt-1 text-sm font-mono font-semibold text-[#0F172A] tabular-nums break-words">
+                  {value}
+                </p>
+              </div>
+            ))}
           </div>
-        )}
+
+          {missingFields.length > 0 && (
+            <div className="bg-[#FFFBEB] border border-[#FDE68A] rounded px-3.5 py-2.5 text-xs text-[#92400E]">
+              <span className="font-mono font-bold uppercase mr-2">
+                Source Gap Notice:
+              </span>
+              The bearing index lists blank/N/A entries for{' '}
+              <span className="font-mono font-semibold text-[#78350F]">
+                {missingFields.join(', ')}
+              </span>
+              . Verify equipment nameplate before ordering spares.
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Cross-Linked Spares & Stock Set Up Section */}
-      <div className="bg-[#0F172A] border border-[#1E293B] rounded-lg p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="portal-card">
+        <div className="card-hdr-teal px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-white">
           <div className="flex items-center gap-2">
-            <Database className="w-4 h-4 text-[#38BDF8]" />
-            <h4 className="text-sm font-semibold text-white">
+            <Database className="w-4 h-4 text-white" />
+            <h4 className="text-sm font-bold">
               Linked Spares (VR VOCAB / VRMP VOCAB / Stock Set Up)
             </h4>
           </div>
           <button
             type="button"
             onClick={onNavigateToSpares}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#162235] hover:bg-[#1E3A5F] border border-[#1E293B] rounded cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold text-[#003B73] bg-white hover:bg-[#F1F5F9] rounded cursor-pointer transition-colors"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-[#38BDF8]" />
+            <FileSpreadsheet className="w-3.5 h-3.5 text-[#003B73]" />
             <span>Open Spares Hub</span>
           </button>
         </div>
 
-        {matchedSpares.length > 0 ? (
-          <div className="overflow-x-auto border border-[#1E293B] rounded">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-[#0B1220] text-[#94A3B8] font-mono uppercase">
-                <tr>
-                  <th className="px-3 py-2 border-b border-[#1E293B]">SAP / Stock No</th>
-                  <th className="px-3 py-2 border-b border-[#1E293B]">Maximo No</th>
-                  <th className="px-3 py-2 border-b border-[#1E293B]">Description</th>
-                  <th className="px-3 py-2 border-b border-[#1E293B]">Part Code</th>
-                  <th className="px-3 py-2 border-b border-[#1E293B]">Qty/Eqpt</th>
-                  <th className="px-3 py-2 border-b border-[#1E293B]">Sheet</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#1E293B] font-mono tabular-nums">
-                {matchedSpares.map((sp) => (
-                  <tr key={sp.id} className="hover:bg-[#162235]/50">
-                    <td className="px-3 py-2 text-[#38BDF8] font-semibold">
-                      {sp.sapStockNo || '—'}
-                    </td>
-                    <td className="px-3 py-2 text-[#CBD5E1]">
-                      {sp.maximoStockNo || '—'}
-                    </td>
-                    <td className="px-3 py-2 font-sans text-white">
-                      {sp.shortDescription || '—'}
-                    </td>
-                    <td className="px-3 py-2 text-[#CBD5E1]">
-                      {sp.partCode || sp.partNo || '—'}
-                    </td>
-                    <td className="px-3 py-2 text-white">
-                      {sp.qtyPerEqpt || '—'} {sp.uom}
-                    </td>
-                    <td className="px-3 py-2 text-[#94A3B8]">{sp.sheetName}</td>
+        <div className="p-4 sm:p-5">
+          {matchedSpares.length > 0 ? (
+            <div className="overflow-x-auto border border-[#CBD5E1] rounded">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead className="bg-[#F8FAFC] text-[#003B73] font-mono uppercase">
+                  <tr>
+                    <th className="px-3 py-2 border-b border-[#CBD5E1]">SAP / Stock No</th>
+                    <th className="px-3 py-2 border-b border-[#CBD5E1]">Maximo No</th>
+                    <th className="px-3 py-2 border-b border-[#CBD5E1]">Description</th>
+                    <th className="px-3 py-2 border-b border-[#CBD5E1]">Part Code</th>
+                    <th className="px-3 py-2 border-b border-[#CBD5E1]">Qty/Eqpt</th>
+                    <th className="px-3 py-2 border-b border-[#CBD5E1]">Sheet</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="bg-[#0B1220] border border-[#1E293B] rounded p-3.5 text-xs text-[#94A3B8] flex flex-wrap items-center justify-between gap-3">
-            <span>
-              {hasUploadedWorkbooks
-                ? `No exact tag or bearing cross-match found for "${record.eqptNo}" inside the uploaded workbooks.`
-                : 'Stock Nos, SAP Codes, and OEM Part Codes are not populated until you import VR VOCAB.xlsx, VRMP VOCAB as on 11.11.2026.xlsx, or STOCK SET UP ALL CLASS.xlsx in the Spares Hub (zero fabricated SKUs).'}
-            </span>
-            <button
-              type="button"
-              onClick={onNavigateToSpares}
-              className="text-xs font-semibold text-[#38BDF8] hover:underline cursor-pointer shrink-0"
-            >
-              Import .xlsx Workbook →
-            </button>
-          </div>
-        )}
+                </thead>
+                <tbody className="divide-y divide-[#E2E8F0] font-mono tabular-nums bg-white">
+                  {matchedSpares.map((sp) => (
+                    <tr key={sp.id} className="hover:bg-[#F8FAFC]">
+                      <td className="px-3 py-2 text-[#003B73] font-semibold">
+                        {sp.sapStockNo || '—'}
+                      </td>
+                      <td className="px-3 py-2 text-[#475569]">
+                        {sp.maximoStockNo || '—'}
+                      </td>
+                      <td className="px-3 py-2 font-sans text-[#0F172A] font-medium">
+                        {sp.shortDescription || '—'}
+                      </td>
+                      <td className="px-3 py-2 text-[#334155]">
+                        {sp.partCode || sp.partNo || '—'}
+                      </td>
+                      <td className="px-3 py-2 text-[#0F172A]">
+                        {sp.qtyPerEqpt || '—'} {sp.uom}
+                      </td>
+                      <td className="px-3 py-2 text-[#64748B]">{sp.sheetName}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded p-3.5 text-xs text-[#475569] flex flex-wrap items-center justify-between gap-3">
+              <span>
+                {hasUploadedWorkbooks
+                  ? `No exact tag or bearing cross-match found for "${record.eqptNo}" inside the uploaded workbooks.`
+                  : 'Stock Nos, SAP Codes, and OEM Part Codes are not populated until you import VR VOCAB.xlsx, VRMP VOCAB as on 11.11.2026.xlsx, or STOCK SET UP ALL CLASS.xlsx in the Spares Hub (zero fabricated SKUs).'}
+              </span>
+              <button
+                type="button"
+                onClick={onNavigateToSpares}
+                className="text-xs font-bold text-[#003B73] hover:text-[#D9232E] hover:underline cursor-pointer shrink-0"
+              >
+                Import .xlsx Workbook →
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Engineer Field Note & Custom Reference Video Link (Persisted locally) */}
       <form
         onSubmit={handleSave}
-        className="bg-[#0F172A] border border-[#1E293B] rounded-lg p-5 space-y-3"
+        className="portal-card p-4 sm:p-5 space-y-3"
       >
-        <div className="flex items-center justify-between">
-          <h4 className="text-sm font-semibold text-white">
+        <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2.5">
+          <h4 className="text-sm font-bold text-[#003B73]">
             Equipment Field Notes &amp; Custom Video Link ({record.eqptNo})
           </h4>
           {savedToast && (
-            <span className="text-xs font-mono text-[#10B981]">
+            <span className="text-xs font-mono font-semibold text-[#166653]">
               Saved to local browser workspace
             </span>
           )}
@@ -221,7 +225,7 @@ export function TechnicalMatterPanel({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[11px] font-mono text-[#94A3B8] mb-1">
+            <label className="block text-[11px] font-mono font-semibold text-[#475569] mb-1">
               Maintenance Field Note / Bearing Clearance Log
             </label>
             <textarea
@@ -229,12 +233,12 @@ export function TechnicalMatterPanel({
               value={noteInput}
               onChange={(e) => setNoteInput(e.target.value)}
               placeholder="e.g., Check coupling dial reading & seal plan 23 cooler delta-T..."
-              className="w-full px-3 py-2 text-xs bg-[#0B1220] border border-[#1E293B] rounded text-white focus:outline-none focus:border-[#38BDF8]"
+              className="w-full px-3 py-2 text-xs bg-[#F8FAFC] border border-[#CBD5E1] rounded text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#003B73]"
             />
           </div>
           <div className="space-y-2">
             <div>
-              <label className="block text-[11px] font-mono text-[#94A3B8] mb-1">
+              <label className="block text-[11px] font-mono font-semibold text-[#475569] mb-1">
                 Custom Video / SharePoint / OEM Manual URL (Optional)
               </label>
               <input
@@ -242,7 +246,7 @@ export function TechnicalMatterPanel({
                 value={videoUrlInput}
                 onChange={(e) => setVideoUrlInput(e.target.value)}
                 placeholder="https://..."
-                className="w-full px-3 py-1.5 text-xs bg-[#0B1220] border border-[#1E293B] rounded text-white focus:outline-none focus:border-[#38BDF8]"
+                className="w-full px-3 py-1.5 text-xs bg-[#F8FAFC] border border-[#CBD5E1] rounded text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#003B73]"
               />
             </div>
             <div className="flex items-center gap-2">
@@ -251,11 +255,11 @@ export function TechnicalMatterPanel({
                 value={videoTitleInput}
                 onChange={(e) => setVideoTitleInput(e.target.value)}
                 placeholder="Link title (e.g., Overhaul Clip)"
-                className="flex-1 px-3 py-1.5 text-xs bg-[#0B1220] border border-[#1E293B] rounded text-white focus:outline-none focus:border-[#38BDF8]"
+                className="flex-1 px-3 py-1.5 text-xs bg-[#F8FAFC] border border-[#CBD5E1] rounded text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#003B73]"
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#D51920] hover:bg-[#AD1117] rounded cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-[#D9232E] hover:bg-[#B8141E] rounded cursor-pointer transition-colors"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>Save Note</span>

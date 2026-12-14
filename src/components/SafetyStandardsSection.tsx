@@ -15,41 +15,41 @@ export function SafetyStandardsSection({ pillars }: SafetyStandardsSectionProps)
   return (
     <section
       id="safety-standards"
-      className="bg-white border-b border-[#C7D8EB]"
+      className="bg-[#E8EEF5] border-b border-[#CBD5E1]"
     >
-      <div className="mx-auto max-w-[1360px] px-5 sm:px-8 py-14 lg:py-16 space-y-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <div className="mx-auto max-w-[1360px] px-5 sm:px-8 py-12 lg:py-14 space-y-8">
+        <div className="portal-card p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-5 space-y-3">
-            <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#D51920]">
+            <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#D9232E]">
               Field Execution Discipline
             </p>
             <h2
-              className="font-heading text-2xl sm:text-3xl font-bold text-[#002247] tracking-tight"
+              className="text-2xl sm:text-3xl font-extrabold text-[#003B73] tracking-tight"
               style={{ textWrap: 'balance' }}
             >
-              Mandatory Standards & 3D Rotary Anatomy
+              Mandatory Standards &amp; 3D Rotary Anatomy
             </h2>
-            <p className="text-sm sm:text-base text-[#244369] leading-relaxed">
+            <p className="text-sm sm:text-base text-[#334155] leading-relaxed">
               Inspect the centrifugal pump volute, mechanical seal cartridge, spacer coupling, and motor shaft in live 3D before executing field isolation and torque checks.
             </p>
           </div>
 
-          <div className="lg:col-span-7 aspect-video rounded-lg overflow-hidden border-2 border-[#003B73] shadow-xl">
+          <div className="lg:col-span-7 aspect-video rounded-md overflow-hidden border-2 border-[#003B73] shadow-lg bg-[#001833]">
             <Rotary3DCanvas equipmentCode="HPCL API-610 PUMP SKID" compact />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-8 border-t border-[#C7D8EB]">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {pillars.map((pillar, idx) => (
             <Card3D key={pillar.index} intensity={7} delay={idx * 0.08}>
-              <div className="h-full p-6 bg-[#F4F8FC] border border-[#C7D8EB] rounded-lg space-y-2.5 shadow-sm hover:shadow-md transition-shadow">
-                <p className="font-mono text-sm font-bold text-[#D51920] tabular-nums">
+              <div className="h-full portal-card border-t-4 border-t-[#003B73] p-5 space-y-2 hover:shadow-md transition-shadow">
+                <p className="font-mono text-sm font-bold text-[#D9232E] tabular-nums">
                   {pillar.index}
                 </p>
-                <h3 className="font-heading text-lg font-semibold text-[#002247]">
+                <h3 className="text-lg font-bold text-[#0F172A]">
                   {pillar.title}
                 </h3>
-                <p className="text-sm leading-relaxed text-[#244369]">
+                <p className="text-sm leading-relaxed text-[#475569]">
                   {pillar.description}
                 </p>
               </div>

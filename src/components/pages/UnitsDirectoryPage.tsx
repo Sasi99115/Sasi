@@ -183,23 +183,26 @@ export function UnitsDirectoryPage({
   );
 
   return (
-    <div className="bg-[#0A111C] text-[#F8FAFC] min-h-full">
+    <div className="bg-[#E8EEF5] text-[#1E293B] min-h-full">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
         {/* Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1E293B] pb-4">
+        <div className="portal-card p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <button
               type="button"
               onClick={() => onNavigate('/')}
-              className="inline-flex items-center gap-1.5 text-xs font-mono text-[#94A3B8] hover:text-white cursor-pointer mb-1"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#003B73] hover:text-[#D9232E] cursor-pointer mb-1 whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Dashboard</span>
+              <span>Portal Home</span>
             </button>
-            <h1 className="font-heading text-2xl sm:text-3xl font-bold text-white flex items-center gap-2.5">
-              <Factory className="w-6 h-6 text-[#D51920]" aria-hidden="true" />
+            <h1 className="font-sans text-2xl sm:text-3xl font-extrabold text-[#0F172A] flex items-center gap-2.5">
+              <Factory className="w-6 h-6 text-[#D9232E]" aria-hidden="true" />
               <span>Plant &amp; Unit Directory</span>
             </h1>
+            <p className="text-xs text-[#475569]">
+              Browse Visakh Refinery unit prefixes, VRMP modernized process units, rotary tag rosters, and interactive 3D assemblies.
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -209,10 +212,10 @@ export function UnitsDirectoryPage({
                   key={grp}
                   type="button"
                   onClick={() => setGroupFilter(grp)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded border transition-colors cursor-pointer ${
+                  className={`px-3 py-1.5 text-xs font-semibold rounded border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     groupFilter === grp
-                      ? 'bg-[#D51920] border-[#D51920] text-white'
-                      : 'bg-[#0F172A] border-[#1E293B] text-[#94A3B8] hover:text-white'
+                      ? 'bg-[#003B73] border-[#003B73] text-white'
+                      : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#334155] hover:bg-[#E2E8F0]'
                   }`}
                 >
                   {grp === 'ALL' ? `All (${unitSummaries.length})` : grp}
@@ -225,11 +228,20 @@ export function UnitsDirectoryPage({
         {/* Main 2-Column Split: Unit Picker (Left) + Unit 3D & Data Stage (Right) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column: Searchable Unit List */}
-          <aside className="lg:col-span-4 bg-[#0F172A] border border-[#1E293B] rounded-lg overflow-hidden">
-            <div className="p-3.5 border-b border-[#1E293B] space-y-2.5">
+          <aside className="lg:col-span-4 portal-card">
+            <div className="card-hdr-blue px-4 py-2.5 flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-white">
+                Unit Prefix Selector
+              </span>
+              <span className="text-[11px] font-mono text-sky-100 tabular-nums">
+                {filteredUnits.length} / {unitSummaries.length}
+              </span>
+            </div>
+
+            <div className="p-3.5 border-b border-[#E2E8F0] bg-[#F8FAFC] space-y-2">
               <div className="relative">
                 <Search
-                  className="w-4 h-4 text-[#38BDF8] absolute left-3 top-2.5 pointer-events-none"
+                  className="w-4 h-4 text-[#003B73] absolute left-3 top-2.5 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
@@ -238,53 +250,59 @@ export function UnitsDirectoryPage({
                   value={unitSearch}
                   onChange={(e) => setUnitSearch(e.target.value)}
                   placeholder="Filter unit code (002, 042, 090, 501)..."
-                  className="w-full pl-9 pr-3 py-2 text-xs bg-[#0B1220] border border-[#1E293B] rounded text-white placeholder-[#64748B] focus:outline-none focus:border-[#38BDF8]"
+                  className="w-full pl-9 pr-3 py-2 text-xs bg-white border border-[#CBD5E1] rounded text-[#0F172A] placeholder-[#64748B] focus:outline-none focus:border-[#003B73]"
                 />
               </div>
-              <p className="text-[11px] font-mono text-[#94A3B8] tabular-nums">
+              <p className="text-[11px] font-mono text-[#475569] tabular-nums">
                 Showing {filteredUnits.length} of {unitSummaries.length} Units
               </p>
             </div>
 
-            <div className="max-h-[700px] overflow-y-auto divide-y divide-[#1E293B]">
-              {filteredUnits.map((u) => {
-                const isSelected = activeUnit?.unitCode === u.unitCode;
-                return (
-                  <button
-                    key={u.unitCode}
-                    type="button"
-                    onClick={() => setSelectedUnitCode(u.unitCode)}
-                    className={`w-full text-left px-4 py-3 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'bg-[#162235] border-r-2 border-r-[#D51920]'
-                        : 'hover:bg-[#0B1220]'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-[#38BDF8] tabular-nums">
-                          {u.unitCode}
-                        </span>
-                        <span className="text-xs font-semibold text-white truncate">
-                          {u.unitName}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-[10px] font-mono text-[#94A3B8]">
-                        {u.areaGroup}
-                      </p>
-                    </div>
-                    <span
-                      className={`text-xs font-mono font-bold px-2 py-0.5 rounded tabular-nums shrink-0 ${
-                        u.equipmentCount > 0
-                          ? 'bg-[#0B1220] text-white border border-[#1E293B]'
-                          : 'bg-[#17120A] text-[#F59E0B] border border-[#F59E0B]/40'
+            <div className="max-h-[700px] overflow-y-auto divide-y divide-[#E2E8F0]">
+              {filteredUnits.length === 0 ? (
+                <div className="p-6 text-center text-xs text-[#64748B]">
+                  No plant units match "{unitSearch}".
+                </div>
+              ) : (
+                filteredUnits.map((u) => {
+                  const isSelected = activeUnit?.unitCode === u.unitCode;
+                  return (
+                    <button
+                      key={u.unitCode}
+                      type="button"
+                      onClick={() => setSelectedUnitCode(u.unitCode)}
+                      className={`w-full text-left px-4 py-3 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#EFF6FF] ring-1 ring-inset ring-[#003B73]'
+                          : 'bg-white hover:bg-[#F8FAFC]'
                       }`}
                     >
-                      {u.equipmentCount > 0 ? u.equipmentCount : 'VRMP'}
-                    </span>
-                  </button>
-                );
-              })}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-[#003B73] tabular-nums">
+                            {u.unitCode}
+                          </span>
+                          <span className="text-xs font-semibold text-[#0F172A] truncate">
+                            {u.unitName}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] font-mono text-[#64748B]">
+                          {u.areaGroup}
+                        </p>
+                      </div>
+                      <span
+                        className={`text-xs font-mono font-bold px-2 py-0.5 rounded tabular-nums shrink-0 ${
+                          u.equipmentCount > 0
+                            ? 'bg-[#F1F5F9] text-[#0F172A] border border-[#CBD5E1]'
+                            : 'bg-amber-50 text-amber-800 border border-amber-300'
+                        }`}
+                      >
+                        {u.equipmentCount > 0 ? u.equipmentCount : 'VRMP'}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
             </div>
           </aside>
 
@@ -293,12 +311,12 @@ export function UnitsDirectoryPage({
             {activeUnit && (
               <>
                 {/* Selected Unit Header & Switcher */}
-                <div className="bg-[#0F172A] border border-[#1E293B] rounded-lg p-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="portal-card p-5 flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <p className="text-[11px] font-mono uppercase tracking-wider text-[#38BDF8]">
+                    <p className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#003B73]">
                       Unit {activeUnit.unitCode} · {activeUnit.areaGroup}
                     </p>
-                    <h2 className="font-heading text-xl sm:text-2xl font-bold text-white">
+                    <h2 className="font-sans text-xl sm:text-2xl font-extrabold text-[#0F172A]">
                       {activeUnit.unitName}
                     </h2>
                   </div>
@@ -310,7 +328,7 @@ export function UnitsDirectoryPage({
                           aria-label="Select equipment tag in unit for 3D preview"
                           value={activeRecord?.id || ''}
                           onChange={(e) => setSelectedTagId(e.target.value)}
-                          className="px-3 py-1.5 text-xs font-mono bg-[#0B1220] border border-[#1E293B] rounded text-white focus:outline-none focus:border-[#38BDF8]"
+                          className="px-3 py-1.5 text-xs font-mono bg-white border border-[#CBD5E1] rounded text-[#0F172A] focus:outline-none focus:border-[#003B73]"
                         >
                           {unitRecords.map((rec) => (
                             <option key={rec.id} value={rec.id}>
@@ -327,7 +345,7 @@ export function UnitsDirectoryPage({
                                 `?tag=${encodeURIComponent(activeRecord.eqptNo)}`,
                               )
                             }
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#D51920] hover:bg-[#AD1117] rounded cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#D9232E] hover:bg-[#B8141E] rounded cursor-pointer whitespace-nowrap shrink-0"
                           >
                             <Box className="w-3.5 h-3.5" />
                             <span>Full Studio 3D</span>
@@ -341,7 +359,7 @@ export function UnitsDirectoryPage({
                         onChange={(e) =>
                           setVrmpPreset(e.target.value as Machine3DPreset)
                         }
-                        className="px-3 py-1.5 text-xs font-mono bg-[#0B1220] border border-[#1E293B] rounded text-white focus:outline-none focus:border-[#38BDF8]"
+                        className="px-3 py-1.5 text-xs font-mono bg-white border border-[#CBD5E1] rounded text-[#0F172A] focus:outline-none focus:border-[#003B73]"
                       >
                         {VRMP_PRESET_OPTIONS.map((p) => (
                           <option key={p.preset} value={p.preset}>
@@ -353,7 +371,7 @@ export function UnitsDirectoryPage({
                   </div>
                 </div>
 
-                {/* 1. Interactive 3D Animation Viewport */}
+                {/* 1. Interactive 3D Animation Viewport (stays dark inside canvas stage) */}
                 <Rotary3DStudioViewport
                   record={activeRecord}
                   presetOverride={!activeRecord ? vrmpPreset : undefined}
@@ -368,12 +386,11 @@ export function UnitsDirectoryPage({
                 {/* 2. Related Technical Matter (Unit Roster + Active Tag Datasheet) */}
                 {unitRecords.length > 0 ? (
                   <>
-                    {/* Category Breakdown */}
-                    <div className="bg-[#0F172A] border border-[#1E293B] rounded-lg p-5 space-y-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-base font-semibold text-white">
-                          Unit {activeUnit.unitCode} Equipment Roster ({unitRecords.length}{' '}
-                          Assets)
+                    {/* Category Breakdown & Roster */}
+                    <div className="portal-card">
+                      <div className="card-hdr-blue px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-bold text-white">
+                          Unit {activeUnit.unitCode} Equipment Roster ({unitRecords.length} Assets)
                         </h3>
                         <button
                           type="button"
@@ -383,73 +400,77 @@ export function UnitsDirectoryPage({
                               `?unit=${encodeURIComponent(activeUnit.unitCode)}`,
                             )
                           }
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#38BDF8] hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-sky-100 hover:text-white cursor-pointer whitespace-nowrap shrink-0"
                         >
                           <span>Filter in Equipment Explorer</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </button>
                       </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                        {(Object.keys(activeUnit.categories) as EquipmentCategory[])
-                          .filter((k) => activeUnit.categories[k] > 0)
-                          .map((cat) => (
-                            <div
-                              key={cat}
-                              className="bg-[#0B1220] border border-[#1E293B] rounded px-3 py-2"
-                            >
-                              <p className="text-[10px] font-mono text-[#94A3B8] truncate">
-                                {CATEGORY_LABELS[cat]}
-                              </p>
-                              <p className="text-sm font-mono font-bold text-white tabular-nums">
-                                {activeUnit.categories[cat]}
-                              </p>
-                            </div>
-                          ))}
-                      </div>
+                      <div className="p-5 space-y-4">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                          {(Object.keys(activeUnit.categories) as EquipmentCategory[])
+                            .filter((k) => activeUnit.categories[k] > 0)
+                            .map((cat) => (
+                              <div
+                                key={cat}
+                                className="bg-[#F8FAFC] border border-[#CBD5E1] rounded px-3 py-2"
+                              >
+                                <p className="text-[10px] font-mono text-[#475569] truncate">
+                                  {CATEGORY_LABELS[cat]}
+                                </p>
+                                <p className="text-sm font-mono font-bold text-[#0F172A] tabular-nums">
+                                  {activeUnit.categories[cat]}
+                                </p>
+                              </div>
+                            ))}
+                        </div>
 
-                      <div className="overflow-x-auto max-h-[340px] border border-[#1E293B] rounded">
-                        <table className="w-full text-left border-collapse text-xs">
-                          <thead className="sticky top-0 bg-[#0B1220] text-[#94A3B8] font-mono uppercase">
-                            <tr>
-                              <th className="px-3 py-2 border-b border-[#1E293B]">Eqpt No</th>
-                              <th className="px-3 py-2 border-b border-[#1E293B]">Service</th>
-                              <th className="px-3 py-2 border-b border-[#1E293B]">Make / Model</th>
-                              <th className="px-3 py-2 border-b border-[#1E293B]">Drn Brg (DE/NDE)</th>
-                              <th className="px-3 py-2 border-b border-[#1E293B]">Speed / kW</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-[#1E293B] tabular-nums">
-                            {unitRecords.map((rec) => {
-                              const rowActive = activeRecord?.id === rec.id;
-                              return (
-                                <tr
-                                  key={rec.id}
-                                  onClick={() => setSelectedTagId(rec.id)}
-                                  className={`cursor-pointer transition-colors ${
-                                    rowActive
-                                      ? 'bg-[#162235] text-white'
-                                      : 'hover:bg-[#0B1220] text-[#CBD5E1]'
-                                  }`}
-                                >
-                                  <td className="px-3 py-2 font-mono font-bold text-[#38BDF8] whitespace-nowrap">
-                                    {rec.eqptNo}
-                                  </td>
-                                  <td className="px-3 py-2">{rec.service || '—'}</td>
-                                  <td className="px-3 py-2 font-mono">
-                                    {rec.make || '—'} {rec.model ? `· ${rec.model}` : ''}
-                                  </td>
-                                  <td className="px-3 py-2 font-mono whitespace-nowrap">
-                                    {rec.drnBrgDe || '—'} / {rec.drnBrgNde || '—'}
-                                  </td>
-                                  <td className="px-3 py-2 font-mono whitespace-nowrap">
-                                    {rec.speed || '—'} · {rec.kwHp || '—'}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
+                        <div className="overflow-x-auto max-h-[340px] border border-[#CBD5E1] rounded">
+                          <table className="w-full text-left border-collapse text-xs">
+                            <thead className="sticky top-0 bg-[#F1F5F9] text-[#334155] font-mono uppercase">
+                              <tr>
+                                <th className="px-3 py-2 border-b border-[#CBD5E1]">Eqpt No</th>
+                                <th className="px-3 py-2 border-b border-[#CBD5E1]">Service</th>
+                                <th className="px-3 py-2 border-b border-[#CBD5E1]">Make / Model</th>
+                                <th className="px-3 py-2 border-b border-[#CBD5E1]">Drn Brg (DE/NDE)</th>
+                                <th className="px-3 py-2 border-b border-[#CBD5E1]">Speed / kW</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#E2E8F0] tabular-nums">
+                              {unitRecords.map((rec) => {
+                                const rowActive = activeRecord?.id === rec.id;
+                                return (
+                                  <tr
+                                    key={rec.id}
+                                    onClick={() => setSelectedTagId(rec.id)}
+                                    className={`cursor-pointer transition-colors ${
+                                      rowActive
+                                        ? 'bg-[#EFF6FF] text-[#0F172A]'
+                                        : 'bg-white hover:bg-[#F8FAFC] text-[#334155]'
+                                    }`}
+                                  >
+                                    <td className="px-3 py-2 font-mono font-bold text-[#003B73] whitespace-nowrap">
+                                      {rec.eqptNo}
+                                    </td>
+                                    <td className="px-3 py-2 font-medium text-[#0F172A]">
+                                      {rec.service || '—'}
+                                    </td>
+                                    <td className="px-3 py-2 font-mono">
+                                      {rec.make || '—'} {rec.model ? `· ${rec.model}` : ''}
+                                    </td>
+                                    <td className="px-3 py-2 font-mono whitespace-nowrap">
+                                      {rec.drnBrgDe || '—'} / {rec.drnBrgNde || '—'}
+                                    </td>
+                                    <td className="px-3 py-2 font-mono whitespace-nowrap">
+                                      {rec.speed || '—'} · {rec.kwHp || '—'}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
                       </div>
                     </div>
 
@@ -466,15 +487,15 @@ export function UnitsDirectoryPage({
                     )}
                   </>
                 ) : (
-                  <div className="bg-[#17120A] border border-[#F59E0B]/40 rounded-lg p-5 space-y-3">
+                  <div className="portal-card border-amber-300 bg-amber-50/60 p-5 space-y-3">
                     <div className="flex items-start gap-3">
-                      <AlertTriangle className="w-5 h-5 text-[#F59E0B] shrink-0 mt-0.5" />
+                      <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
                       <div className="space-y-1.5">
-                        <h3 className="text-base font-semibold text-white">
+                        <h3 className="text-base font-semibold text-[#0F172A]">
                           VRMP Unit {activeUnit.unitCode} — Awaiting Workbook Row Import
                         </h3>
-                        <p className="text-xs text-[#FDE68A] leading-relaxed">
-                          Unit prefix <span className="font-mono font-bold">{activeUnit.unitCode}</span> is
+                        <p className="text-xs text-[#475569] leading-relaxed">
+                          Unit prefix <span className="font-mono font-bold text-[#0F172A]">{activeUnit.unitCode}</span> is
                           tracked in <span className="font-mono">VRMP VOCAB as on 11.11.2026.xlsx</span>,
                           while the 43-page <span className="font-mono">Index File Rotary.pdf</span> covers units
                           002–900 &amp; 701. Zero synthetic equipment tags or SAP SKUs are invented.
@@ -489,7 +510,7 @@ export function UnitsDirectoryPage({
                       <button
                         type="button"
                         onClick={() => onNavigate('/spares')}
-                        className="px-3.5 py-2 text-xs font-semibold text-white bg-[#D51920] hover:bg-[#AD1117] rounded cursor-pointer"
+                        className="px-3.5 py-2 text-xs font-semibold text-white bg-[#D9232E] hover:bg-[#B8141E] rounded cursor-pointer whitespace-nowrap shrink-0"
                       >
                         Upload VRMP VOCAB .xlsx in Spares Hub →
                       </button>

@@ -15,7 +15,6 @@ import {
 import type { SealPlanEntry } from '../data/mwpContent';
 import { AnimatedEngineeringCanvas } from './AnimatedEngineeringCanvas';
 import { Rotary3DCanvas } from './Rotary3DCanvas';
-import { Card3D } from './Card3D';
 import { ResilientImage } from './ResilientImage';
 import { isSpeechSupported, speakVoice, stopVoice } from '../utils/voiceNarrator';
 
@@ -142,7 +141,11 @@ export function ApiSealPlansPage({
       ? sealPlans
       : sealPlans.filter((p) => p.arrangementGroup === filter);
 
-  const handleSelectPlan = (plan: SealPlanEntry, autoStart = true, targetMode?: 'animated' | '3d') => {
+  const handleSelectPlan = (
+    plan: SealPlanEntry,
+    autoStart = true,
+    targetMode?: 'animated' | '3d',
+  ) => {
     stopVoice();
     lastSpokenKeyRef.current = '';
     setSelectedId(plan.id);
@@ -164,19 +167,16 @@ export function ApiSealPlansPage({
   };
 
   return (
-    <div className="flex-1 bg-[#F4F8FC]">
-      {/* Dark Blue Header & Interactive API Seal Plan Stage */}
-      <section className="bg-[#002247] text-white border-b-4 border-[#D51920]">
-        <div className="mx-auto max-w-[1360px] px-5 sm:px-8 pt-8 pb-12 space-y-7">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 border-b border-[#1A4B84]">
-            <div className="space-y-1.5 max-w-3xl">
-              <p className="text-xs font-mono uppercase tracking-wider text-white/85">
+    <div className="flex-1 bg-[#E8EEF5] text-[#1E293B]">
+      {/* Corporate Header & Interactive API Seal Plan Stage */}
+      <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 pt-6 pb-10 space-y-6">
+        <div className="portal-card overflow-hidden">
+          <div className="card-hdr-blue px-4 sm:px-5 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-white">
+            <div className="space-y-0.5 max-w-3xl">
+              <p className="text-[11px] font-mono uppercase tracking-wider text-blue-100">
                 API 682 Mechanical Seal Support Library · Plans 11 – 74
               </p>
-              <h1
-                className="font-heading text-2xl sm:text-4xl font-bold tracking-tight text-white"
-                style={{ textWrap: 'balance' }}
-              >
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white text-balance">
                 API Seal Plans Animated Video &amp; 3D Library
               </h1>
             </div>
@@ -185,15 +185,15 @@ export function ApiSealPlansPage({
               <div
                 role="group"
                 aria-label="Seal plan visual mode"
-                className="inline-flex items-center p-1 bg-[#001833] border border-[#1A4B84] rounded-md"
+                className="inline-flex items-center p-1 bg-white/10 border border-white/25 rounded"
               >
                 <button
                   type="button"
                   onClick={() => setViewMode('animated')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     viewMode === 'animated'
-                      ? 'bg-[#D51920] text-white'
-                      : 'text-white/80 hover:text-white'
+                      ? 'bg-[#D9232E] text-white'
+                      : 'text-white/90 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <Film className="w-3.5 h-3.5" aria-hidden="true" />
@@ -202,10 +202,10 @@ export function ApiSealPlansPage({
                 <button
                   type="button"
                   onClick={() => setViewMode('3d')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     viewMode === '3d'
-                      ? 'bg-[#D51920] text-white'
-                      : 'text-white/80 hover:text-white'
+                      ? 'bg-[#D9232E] text-white'
+                      : 'text-white/90 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <Box className="w-3.5 h-3.5" aria-hidden="true" />
@@ -224,365 +224,377 @@ export function ApiSealPlansPage({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-[#002247] bg-white hover:bg-[#EBF2FA] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-[#003B73] bg-white hover:bg-[#F1F5F9] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Upload className="w-4 h-4 text-[#D51920]" aria-hidden="true" />
-                <span>{uploadedVideoUrl ? 'Replace MP4' : `Upload ${activePlan.plan} MP4`}</span>
+                <Upload className="w-3.5 h-3.5 text-[#D9232E]" aria-hidden="true" />
+                <span>
+                  {uploadedVideoUrl ? 'Replace MP4' : `Upload ${activePlan.plan} MP4`}
+                </span>
               </button>
             </div>
           </div>
+        </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-            {/* Left 8 Columns: Animated Seal Plan Canvas / MP4 / Live 3D */}
-            <div className="lg:col-span-8 flex flex-col bg-[#001833] border border-[#1A4B84] rounded-lg overflow-hidden shadow-2xl">
-              <div className="relative aspect-video bg-[#001226] flex items-center justify-center">
-                {viewMode === '3d' ? (
-                  <Rotary3DCanvas
-                    equipmentCode={`API ${activePlan.plan.toUpperCase()}`}
-                    modelPreset="seal-plan"
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          {/* Left 8 Columns: Dark 16:9 Media Viewport + Compact Transport Bar + Light Summary */}
+          <div className="lg:col-span-8 portal-card overflow-hidden">
+            <div className="relative aspect-video bg-[#080F1A] flex items-center justify-center">
+              {viewMode === '3d' ? (
+                <Rotary3DCanvas
+                  equipmentCode={`API ${activePlan.plan.toUpperCase()}`}
+                  modelPreset="seal-plan"
+                />
+              ) : uploadedVideoUrl ? (
+                <video
+                  ref={htmlVideoRef}
+                  key={uploadedVideoUrl}
+                  src={uploadedVideoUrl}
+                  poster={activePlan.posterImage}
+                  controls
+                  playsInline
+                  className="w-full h-full object-contain bg-[#080F1A]"
+                />
+              ) : (
+                <>
+                  <AnimatedEngineeringCanvas
+                    mode="seal-plan"
+                    diagramId={activePlan.diagramType}
+                    codeLabel={activePlan.plan.toUpperCase()}
+                    titleLabel={activePlan.name}
+                    posterImage={activePlan.posterImage}
+                    currentTime={currentTime}
+                    isPlaying={isPlaying}
+                    captionsOn={captionsOn}
+                    activeChapter={activeChapter}
                   />
-                ) : uploadedVideoUrl ? (
-                  <video
-                    ref={htmlVideoRef}
-                    key={uploadedVideoUrl}
-                    src={uploadedVideoUrl}
-                    poster={activePlan.posterImage}
-                    controls
-                    playsInline
-                    className="w-full h-full object-contain bg-[#001226]"
-                  />
-                ) : (
-                  <>
-                    <AnimatedEngineeringCanvas
-                      mode="seal-plan"
-                      diagramId={activePlan.diagramType}
-                      codeLabel={activePlan.plan.toUpperCase()}
-                      titleLabel={activePlan.name}
-                      posterImage={activePlan.posterImage}
-                      currentTime={currentTime}
-                      isPlaying={isPlaying}
-                      captionsOn={captionsOn}
-                      activeChapter={activeChapter}
-                    />
-                    {!isPlaying && currentTime === 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          lastSpokenKeyRef.current = '';
-                          setIsPlaying(true);
-                        }}
-                        aria-label={`Play ${activePlan.plan} animated video with voiceover`}
-                        className="absolute inset-0 flex flex-col items-center justify-center bg-[#002247]/35 hover:bg-[#002247]/15 transition-colors cursor-pointer group"
-                      >
-                        <span className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-[#D51920] group-hover:bg-[#AD1117] text-white border-2 border-white shadow-lg transition-transform group-hover:scale-105">
-                          <Play className="w-7 h-7 fill-current ml-0.5" />
-                        </span>
-                        <span className="mt-3 px-4 py-1.5 rounded bg-[#002247]/95 border border-white/40 text-xs font-semibold text-white">
-                          Play {activePlan.plan} Animated Flow + Voiceover
-                        </span>
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
-
-              {isGuidedPlayback && (
-                <div className="px-4 py-3 bg-[#003B73] border-t border-[#1A4B84] space-y-2.5">
-                  {viewMode === '3d' && captionsOn && activeChapter && (
-                    <div className="px-3.5 py-2.5 bg-[#002247] border border-[#1A4B84] rounded-md space-y-1">
-                      <p className="text-xs font-bold text-white">{activeChapter.label}</p>
-                      <p className="text-xs sm:text-sm text-white/90">{activeChapter.instruction}</p>
-                    </div>
-                  )}
-
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs font-mono text-white tabular-nums shrink-0">
-                      {formatTime(currentTime)}
-                    </span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={activePlan.durationSec}
-                      step={0.5}
-                      value={currentTime}
-                      aria-label="Seek seal plan timeline"
-                      onChange={(e) => {
+                  {!isPlaying && currentTime === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
                         lastSpokenKeyRef.current = '';
-                        setCurrentTime(Number(e.target.value));
+                        setIsPlaying(true);
                       }}
-                      className="w-full h-1.5 accent-[#D51920] bg-white/30 rounded-lg cursor-pointer"
-                    />
-                    <span className="text-xs font-mono text-white/80 tabular-nums shrink-0">
-                      {formatTime(activePlan.durationSec)}
-                    </span>
+                      aria-label={`Play ${activePlan.plan} animated video with voiceover`}
+                      className="absolute inset-0 flex flex-col items-center justify-center bg-[#080F1A]/45 hover:bg-[#080F1A]/25 transition-colors cursor-pointer group"
+                    >
+                      <span className="inline-flex items-center justify-center w-16 h-16 rounded-md bg-[#D9232E] group-hover:bg-[#B8141E] text-white border-2 border-white shadow-lg transition-transform group-hover:scale-105">
+                        <Play className="w-7 h-7 fill-current ml-0.5" />
+                      </span>
+                      <span className="mt-3 px-4 py-1.5 rounded bg-[#003B73]/95 border border-white/40 text-xs font-semibold text-white">
+                        Play {activePlan.plan} Animated Flow + Voiceover
+                      </span>
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+
+            {isGuidedPlayback && (
+              <div className="px-4 py-3 bg-[#0F172A] border-t border-[#1E293B] space-y-2.5 text-white">
+                {viewMode === '3d' && captionsOn && activeChapter && (
+                  <div className="px-3.5 py-2.5 bg-[#080F1A] border border-[#334155] rounded space-y-1">
+                    <p className="text-xs font-bold text-white">
+                      {activeChapter.label}
+                    </p>
+                    <p className="text-xs sm:text-sm text-slate-200">
+                      {activeChapter.instruction}
+                    </p>
                   </div>
+                )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (currentTime >= activePlan.durationSec) {
-                            lastSpokenKeyRef.current = '';
-                            setCurrentTime(0);
-                            setIsPlaying(true);
-                          } else {
-                            if (isPlaying) stopVoice();
-                            else lastSpokenKeyRef.current = '';
-                            setIsPlaying((prev) => !prev);
-                          }
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#D51920] hover:bg-[#AD1117] rounded transition-colors cursor-pointer"
-                      >
-                        {isPlaying ? (
-                          <>
-                            <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Pause</span>
-                          </>
-                        ) : (
-                          <>
-                            <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-                            <span>Play + Voice</span>
-                          </>
-                        )}
-                      </button>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-mono text-white tabular-nums shrink-0">
+                    {formatTime(currentTime)}
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={activePlan.durationSec}
+                    step={0.5}
+                    value={currentTime}
+                    aria-label="Seek seal plan timeline"
+                    onChange={(e) => {
+                      lastSpokenKeyRef.current = '';
+                      setCurrentTime(Number(e.target.value));
+                    }}
+                    className="w-full h-1.5 accent-[#D9232E] bg-white/30 rounded cursor-pointer"
+                  />
+                  <span className="text-xs font-mono text-slate-300 tabular-nums shrink-0">
+                    {formatTime(activePlan.durationSec)}
+                  </span>
+                </div>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          stopVoice();
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (currentTime >= activePlan.durationSec) {
                           lastSpokenKeyRef.current = '';
                           setCurrentTime(0);
-                          setIsPlaying(false);
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-[#002247] hover:bg-[#001833] border border-white/25 rounded transition-colors cursor-pointer"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Restart</span>
-                      </button>
+                          setIsPlaying(true);
+                        } else {
+                          if (isPlaying) stopVoice();
+                          else lastSpokenKeyRef.current = '';
+                          setIsPlaying((prev) => !prev);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#D9232E] hover:bg-[#B8141E] rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      {isPlaying ? (
+                        <>
+                          <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Pause</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                          <span>Play + Voice</span>
+                        </>
+                      )}
+                    </button>
 
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopVoice();
+                        lastSpokenKeyRef.current = '';
+                        setCurrentTime(0);
+                        setIsPlaying(false);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-[#1E293B] hover:bg-[#334155] border border-white/20 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Restart</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPlaybackRate((prev) => (prev === 1 ? 1.5 : 1))
+                      }
+                      className="px-2.5 py-1.5 text-xs font-mono text-white bg-[#1E293B] hover:bg-[#334155] border border-white/20 rounded cursor-pointer tabular-nums shrink-0"
+                    >
+                      {playbackRate}x
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {speechAvailable && (
                       <button
                         type="button"
                         onClick={() =>
-                          setPlaybackRate((prev) => (prev === 1 ? 1.5 : 1))
+                          setVoiceOn((prev) => {
+                            const next = !prev;
+                            if (!next) stopVoice();
+                            else lastSpokenKeyRef.current = '';
+                            return next;
+                          })
                         }
-                        className="px-2.5 py-1.5 text-xs font-mono text-white bg-[#002247] border border-white/25 rounded cursor-pointer tabular-nums"
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded border cursor-pointer whitespace-nowrap shrink-0 ${
+                          voiceOn
+                            ? 'bg-[#D9232E] text-white border-[#D9232E]'
+                            : 'bg-[#1E293B] text-slate-200 border-white/20'
+                        }`}
                       >
-                        {playbackRate}x
+                        {voiceOn ? (
+                          <Volume2 className="w-3.5 h-3.5" />
+                        ) : (
+                          <VolumeX className="w-3.5 h-3.5" />
+                        )}
+                        <span>{voiceOn ? 'Voice On' : 'Voice Muted'}</span>
                       </button>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {speechAvailable && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setVoiceOn((prev) => {
-                              const next = !prev;
-                              if (!next) stopVoice();
-                              else lastSpokenKeyRef.current = '';
-                              return next;
-                            })
-                          }
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded border cursor-pointer ${
-                            voiceOn
-                              ? 'bg-[#D51920] text-white border-[#D51920]'
-                              : 'bg-[#002247] text-white/80 border-white/25'
-                          }`}
-                        >
-                          {voiceOn ? (
-                            <Volume2 className="w-3.5 h-3.5" />
-                          ) : (
-                            <VolumeX className="w-3.5 h-3.5" />
-                          )}
-                          <span>{voiceOn ? 'Voice On' : 'Voice Muted'}</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setCaptionsOn((prev) => !prev)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white bg-[#002247] border border-white/25 rounded cursor-pointer"
-                      >
-                        <Captions className="w-3.5 h-3.5" />
-                        <span>{captionsOn ? 'Captions On' : 'Captions Off'}</span>
-                      </button>
-                    </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setCaptionsOn((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white bg-[#1E293B] hover:bg-[#334155] border border-white/20 rounded cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Captions className="w-3.5 h-3.5" />
+                      <span>{captionsOn ? 'Captions On' : 'Captions Off'}</span>
+                    </button>
                   </div>
+                </div>
+              </div>
+            )}
+
+            <div className="p-5 bg-white border-t border-[#E2E8F0] space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono font-bold bg-[#D9232E] text-white px-2 py-0.5 rounded">
+                    {activePlan.plan}
+                  </span>
+                  <span className="text-[#003B73] font-bold">
+                    {activePlan.category}
+                  </span>
+                  <span aria-hidden="true" className="text-[#94A3B8]">
+                    ·
+                  </span>
+                  <span className="text-[#475569] font-mono">
+                    {activePlan.operatingLimits}
+                  </span>
+                </div>
+                {uploadStatus && (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#166653]">
+                    <FileCheck2 className="w-3.5 h-3.5 text-[#166653]" />
+                    <span>{uploadStatus}</span>
+                  </span>
+                )}
+              </div>
+              <h2 className="text-lg sm:text-xl font-extrabold text-[#003B73]">
+                {activePlan.name}
+              </h2>
+              <p className="text-sm text-[#334155]">
+                <span className="font-bold text-[#0F172A]">Flow Path: </span>
+                {activePlan.flowPath}
+              </p>
+              {activeChapter?.holdPoint && (
+                <div className="px-3.5 py-2 bg-[#FEF2F2] border border-[#FECACA] rounded text-xs font-semibold text-[#991B1B]">
+                  {activeChapter.holdPoint}
                 </div>
               )}
+            </div>
+          </div>
 
-              <div className="p-5 bg-[#002B5B] border-t border-[#1A4B84] space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono font-bold bg-[#D51920] text-white px-2 py-0.5 rounded">
-                      {activePlan.plan}
-                    </span>
-                    <span className="text-white/90 font-semibold">{activePlan.category}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className="text-white/80">{activePlan.operatingLimits}</span>
-                  </div>
-                  {uploadStatus && (
-                    <span className="inline-flex items-center gap-1.5 text-xs text-white">
-                      <FileCheck2 className="w-3.5 h-3.5 text-[#D51920]" />
-                      <span>{uploadStatus}</span>
-                    </span>
-                  )}
-                </div>
-                <h2 className="font-heading text-lg sm:text-xl font-bold text-white">
-                  {activePlan.name}
-                </h2>
-                <p className="text-sm text-white/85">
-                  <span className="font-semibold text-white">Flow Path: </span>
-                  {activePlan.flowPath}
-                </p>
-                {activeChapter?.holdPoint && (
-                  <div className="px-3.5 py-2 bg-[#D51920]/25 border border-[#D51920] rounded text-xs font-semibold text-white">
-                    {activeChapter.holdPoint}
-                  </div>
-                )}
+          {/* Right 4 Columns: Light Seal Plans Selector & Voiceover Chapters */}
+          <div className="lg:col-span-4 portal-card overflow-hidden">
+            <div className="card-hdr-teal px-4 py-3 space-y-2.5 text-white">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold tracking-wide uppercase">
+                  Select API Seal Plan
+                </h3>
+                <span className="text-xs font-mono text-teal-100 tabular-nums">
+                  {filteredPlans.length} Plans
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {(
+                  [
+                    { id: 'all', label: 'All (9)' },
+                    { id: 'single', label: 'Single' },
+                    { id: 'dual', label: 'Dual' },
+                    { id: 'quench-gas', label: 'Quench/Gas' },
+                  ] as { id: ArrangementFilter; label: string }[]
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setFilter(f.id)}
+                    className={`px-2 py-1 text-[11px] font-bold rounded cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+                      filter === f.id
+                        ? 'bg-white text-[#166653]'
+                        : 'bg-black/20 text-white hover:bg-black/30'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
               </div>
             </div>
 
-            {/* Right 4 Columns: All 9 Seal Plans Selector & Voiceover Chapters */}
-            <div className="lg:col-span-4 flex flex-col bg-[#002B5B] border border-[#1A4B84] rounded-lg overflow-hidden">
-              <div className="px-4 py-3 bg-[#003B73] border-b border-[#1A4B84] space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-heading text-sm font-semibold text-white">
-                    Select API Seal Plan
-                  </h3>
-                  <span className="text-xs font-mono text-white/85 tabular-nums">
-                    {filteredPlans.length} Plans
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {(
-                    [
-                      { id: 'all', label: 'All (9)' },
-                      { id: 'single', label: 'Single' },
-                      { id: 'dual', label: 'Dual' },
-                      { id: 'quench-gas', label: 'Quench/Gas' },
-                    ] as { id: ArrangementFilter; label: string }[]
-                  ).map((f) => (
-                    <button
-                      key={f.id}
-                      type="button"
-                      onClick={() => setFilter(f.id)}
-                      className={`px-2 py-1 text-[11px] font-semibold rounded cursor-pointer ${
-                        filter === f.id
-                          ? 'bg-[#D51920] text-white'
-                          : 'bg-[#002247] text-white/80 hover:text-white'
+            <div className="divide-y divide-[#E2E8F0] max-h-[300px] overflow-y-auto bg-white">
+              {filteredPlans.map((plan) => {
+                const isSelected = plan.id === activePlan.id;
+                return (
+                  <button
+                    key={plan.id}
+                    type="button"
+                    onClick={() => handleSelectPlan(plan, false)}
+                    className={`w-full text-left px-4 py-3 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#EFF6FF] ring-1 ring-inset ring-[#003B73]'
+                        : 'hover:bg-[#F8FAFC]'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-mono font-bold text-white bg-[#D9232E] px-1.5 py-0.5 rounded shrink-0">
+                          {plan.plan}
+                        </span>
+                        <span className="text-xs font-bold text-[#003B73] truncate">
+                          {plan.name}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#475569] truncate mt-1">
+                        {plan.application}
+                      </p>
+                    </div>
+                    <Play
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        isSelected ? 'text-[#D9232E]' : 'text-[#64748B]'
                       }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+                    />
+                  </button>
+                );
+              })}
+            </div>
 
-              <div className="divide-y divide-[#1A4B84] max-h-[300px] overflow-y-auto">
-                {filteredPlans.map((plan) => {
-                  const isSelected = plan.id === activePlan.id;
+            <div className="mt-auto border-t border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#003B73]">
+                {activePlan.plan} Voiceover Chapters
+              </p>
+              <div className="space-y-1.5">
+                {activePlan.chapters.map((ch, idx) => {
+                  const isCurr = isGuidedPlayback && idx === activeChapterIndex;
                   return (
                     <button
-                      key={plan.id}
+                      key={ch.label}
                       type="button"
-                      onClick={() => handleSelectPlan(plan, false)}
-                      className={`w-full text-left px-4 py-3 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#003B73] border-r-4 border-r-[#D51920]'
-                          : 'hover:bg-[#003B73]/60'
+                      onClick={() => {
+                        lastSpokenKeyRef.current = '';
+                        setCurrentTime(ch.timeSec);
+                        setIsPlaying(true);
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer border ${
+                        isCurr
+                          ? 'bg-[#D9232E] border-[#D9232E] text-white font-semibold'
+                          : 'bg-white border-[#CBD5E1] text-[#334155] hover:border-[#003B73]'
                       }`}
                     >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-mono font-bold text-[#D51920] bg-white px-1.5 py-0.5 rounded">
-                            {plan.plan}
-                          </span>
-                          <span className="text-xs font-semibold text-white truncate">
-                            {plan.name}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-white/75 truncate mt-1">
-                          {plan.application}
-                        </p>
-                      </div>
-                      <Play className="w-3.5 h-3.5 text-white shrink-0" />
+                      <span className="truncate">{ch.label}</span>
+                      <span
+                        className={`font-mono text-[11px] tabular-nums shrink-0 ${
+                          isCurr ? 'text-white' : 'text-[#64748B]'
+                        }`}
+                      >
+                        {formatTime(ch.timeSec)}
+                      </span>
                     </button>
                   );
                 })}
               </div>
-
-              <div className="mt-auto border-t border-[#1A4B84] bg-[#001E40] p-4 space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-white/80">
-                  {activePlan.plan} Voiceover Chapters
-                </p>
-                <div className="space-y-1.5">
-                  {activePlan.chapters.map((ch, idx) => {
-                    const isCurr = isGuidedPlayback && idx === activeChapterIndex;
-                    return (
-                      <button
-                        key={ch.label}
-                        type="button"
-                        onClick={() => {
-                          lastSpokenKeyRef.current = '';
-                          setCurrentTime(ch.timeSec);
-                          setIsPlaying(true);
-                        }}
-                        className={`w-full text-left px-2.5 py-1.5 rounded text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                          isCurr
-                            ? 'bg-[#D51920] text-white font-semibold'
-                            : 'text-white/85 hover:bg-[#003B73]'
-                        }`}
-                      >
-                        <span className="truncate">{ch.label}</span>
-                        <span className="font-mono text-[11px] tabular-nums shrink-0">
-                          {formatTime(ch.timeSec)}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
             </div>
           </div>
         </div>
-      </section>
 
-      {/* Complete 9-Card API Seal Plans Video Directory */}
-      <section className="mx-auto max-w-[1360px] px-5 sm:px-8 py-14 space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#C7D8EB]">
-          <div>
-            <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#D51920] mb-1.5">
-              Complete API 682 Animated Video Catalog
+        {/* Complete 9-Card API Seal Plans Video Directory */}
+        <div className="pt-4 space-y-5">
+          <div className="portal-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#D9232E] mb-1">
+                Complete API 682 Animated Video Catalog
+              </p>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[#003B73]">
+                All 9 API Mechanical Seal Plans with Voiceover
+              </h2>
+            </div>
+            <p className="text-xs font-mono font-semibold text-[#003B73] bg-[#EFF6FF] border border-[#BFDBFE] px-3 py-1.5 rounded">
+              Plans 11 · 21 · 23 · 32 · 52 · 53A · 54 · 62 · 74
             </p>
-            <h2 className="font-heading text-2xl sm:text-3xl font-bold text-[#002247]">
-              All 9 API Mechanical Seal Plans with Voiceover
-            </h2>
           </div>
-          <p className="text-xs font-mono font-semibold text-[#003B73]">
-            Plans 11 · 21 · 23 · 32 · 52 · 53A · 54 · 62 · 74
-          </p>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredPlans.map((plan, idx) => {
-            const isSelected = plan.id === activePlan.id;
-            return (
-              <Card3D
-                key={plan.id}
-                intensity={7}
-                delay={Math.min(idx * 0.05, 0.25)}
-                className="h-full"
-              >
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {filteredPlans.map((plan) => {
+              const isSelected = plan.id === activePlan.id;
+              return (
                 <article
-                  className={`h-full flex flex-col justify-between bg-white border rounded-lg overflow-hidden shadow-md ${
-                    isSelected
-                      ? 'border-[#D51920] ring-2 ring-[#D51920]'
-                      : 'border-[#C7D8EB]'
+                  key={plan.id}
+                  className={`portal-card h-full flex flex-col justify-between overflow-hidden ${
+                    isSelected ? 'ring-2 ring-[#D9232E]' : ''
                   }`}
                 >
                   <div>
-                    <div className="relative aspect-video bg-[#002247] overflow-hidden group">
+                    <div className="relative aspect-video bg-[#080F1A] overflow-hidden group">
                       <motion.div
                         animate={
                           prefersReducedMotion
@@ -606,44 +618,44 @@ export function ApiSealPlansPage({
                         type="button"
                         onClick={() => handleSelectPlan(plan, true, 'animated')}
                         aria-label={`Play ${plan.plan} animated video`}
-                        className="absolute inset-0 flex items-center justify-center bg-[#002247]/35 hover:bg-[#002247]/15 transition-colors cursor-pointer"
+                        className="absolute inset-0 flex items-center justify-center bg-[#080F1A]/35 hover:bg-[#080F1A]/15 transition-colors cursor-pointer"
                       >
-                        <span className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-[#D51920] text-white border-2 border-white shadow-lg">
+                        <span className="inline-flex items-center justify-center w-11 h-11 rounded-md bg-[#D9232E] text-white border-2 border-white shadow-lg">
                           <Play className="w-5 h-5 fill-current ml-0.5" />
                         </span>
                       </button>
-                      <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded bg-[#D51920] text-white text-xs font-mono font-bold">
+                      <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded bg-[#D9232E] text-white text-xs font-mono font-bold">
                         {plan.plan}
                       </span>
-                      <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-[#002247]/90 border border-white/25 text-[11px] font-mono text-white">
+                      <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-[#080F1A]/90 border border-white/25 text-[11px] font-mono text-white tabular-nums">
                         {customVideoUrls[plan.id]
                           ? 'MP4 Loaded'
                           : `Animated + Voice · 00:${plan.durationSec}`}
                       </span>
                     </div>
 
-                    <div className="p-5 space-y-2.5">
-                      <p className="text-xs font-mono font-semibold text-[#003B73]">
+                    <div className="p-4 sm:p-5 space-y-2">
+                      <p className="text-xs font-mono font-semibold text-[#166653]">
                         {plan.category}
                       </p>
-                      <h3 className="font-heading text-lg font-bold text-[#002247]">
+                      <h3 className="text-base sm:text-lg font-extrabold text-[#003B73]">
                         {plan.name}
                       </h3>
-                      <p className="text-xs text-[#244369] leading-relaxed">
+                      <p className="text-xs text-[#475569] leading-relaxed">
                         {plan.mechanism}
                       </p>
-                      <p className="text-xs text-[#002247]">
-                        <span className="font-semibold">Application: </span>
+                      <p className="text-xs text-[#1E293B]">
+                        <span className="font-bold">Application: </span>
                         {plan.application}
                       </p>
                     </div>
                   </div>
 
-                  <div className="px-5 py-3.5 border-t border-[#E5EEF8] flex items-center justify-between gap-2">
+                  <div className="px-4 sm:px-5 py-3 border-t border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => handleSelectPlan(plan, true, 'animated')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#D51920] hover:bg-[#AD1117] rounded transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-[#D9232E] hover:bg-[#B8141E] rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
                       <span>Watch + Voice</span>
@@ -652,16 +664,16 @@ export function ApiSealPlansPage({
                     <button
                       type="button"
                       onClick={() => handleSelectPlan(plan, true, '3d')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#003B73] bg-[#EBF2FA] hover:bg-[#DCE8F5] rounded transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#003B73] bg-white border border-[#CBD5E1] hover:bg-[#EFF6FF] rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Box className="w-3.5 h-3.5" />
                       <span>3D Pot View</span>
                     </button>
                   </div>
                 </article>
-              </Card3D>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </section>
     </div>

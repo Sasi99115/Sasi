@@ -15,7 +15,6 @@ import {
 import type { RotaryEquipmentSpec } from '../data/mwpContent';
 import { AnimatedEngineeringCanvas } from './AnimatedEngineeringCanvas';
 import { Rotary3DCanvas } from './Rotary3DCanvas';
-import { Card3D } from './Card3D';
 import { ResilientImage } from './ResilientImage';
 import { isSpeechSupported, speakVoice, stopVoice } from '../utils/voiceNarrator';
 
@@ -179,19 +178,16 @@ export function EquipmentDemosPage({
   };
 
   return (
-    <div className="flex-1 bg-[#F4F8FC]">
-      {/* Dark Blue Dedicated Rotary Equipment Demo Video + Animated Image Stage */}
-      <section className="bg-[#002247] text-white border-b-4 border-[#D51920]">
-        <div className="mx-auto max-w-[1360px] px-5 sm:px-8 pt-8 pb-12 space-y-6">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[#1A4B84]">
-            <div className="space-y-1.5 max-w-3xl">
-              <p className="text-xs font-mono uppercase tracking-wider text-white/85">
+    <div className="flex-1 bg-[#E8EEF5] text-[#1E293B]">
+      {/* Corporate Header & Dedicated Rotary Equipment Demo Video + Animated Image Stage */}
+      <section className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 pt-6 pb-10 space-y-6">
+        <div className="portal-card overflow-hidden">
+          <div className="card-hdr-blue px-4 sm:px-5 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-white">
+            <div className="space-y-0.5 max-w-3xl">
+              <p className="text-[11px] font-mono uppercase tracking-wider text-blue-100">
                 HPCL Refinery Rotary Equipment Demo Videos · Voiceover + Animated Images
               </p>
-              <h1
-                className="font-heading text-2xl sm:text-4xl font-bold tracking-tight text-white"
-                style={{ textWrap: 'balance' }}
-              >
+              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white text-balance">
                 Rotary Equipment Maintenance Demos &amp; Cutaways
               </h1>
             </div>
@@ -200,15 +196,15 @@ export function EquipmentDemosPage({
               <div
                 role="group"
                 aria-label="Equipment visual mode"
-                className="inline-flex items-center p-1 bg-[#001833] border border-[#1A4B84] rounded-md"
+                className="inline-flex items-center p-1 bg-white/10 border border-white/25 rounded"
               >
                 <button
                   type="button"
                   onClick={() => setViewMode('animated')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     viewMode === 'animated'
-                      ? 'bg-[#D51920] text-white'
-                      : 'text-white/80 hover:text-white'
+                      ? 'bg-[#D9232E] text-white'
+                      : 'text-white/90 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <Film className="w-3.5 h-3.5" aria-hidden="true" />
@@ -217,10 +213,10 @@ export function EquipmentDemosPage({
                 <button
                   type="button"
                   onClick={() => setViewMode('3d')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     viewMode === '3d'
-                      ? 'bg-[#D51920] text-white'
-                      : 'text-white/80 hover:text-white'
+                      ? 'bg-[#D9232E] text-white'
+                      : 'text-white/90 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <Box className="w-3.5 h-3.5" aria-hidden="true" />
@@ -239,16 +235,18 @@ export function EquipmentDemosPage({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-[#002247] bg-white hover:bg-[#EBF2FA] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-[#003B73] bg-white hover:bg-[#F1F5F9] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Upload className="w-4 h-4 text-[#D51920]" aria-hidden="true" />
-                <span>{uploadedVideoUrl ? 'Replace MP4' : `Upload ${activeEq.code} MP4`}</span>
+                <Upload className="w-3.5 h-3.5 text-[#D9232E]" aria-hidden="true" />
+                <span>
+                  {uploadedVideoUrl ? 'Replace MP4' : `Upload ${activeEq.code} MP4`}
+                </span>
               </button>
             </div>
           </div>
 
           {/* Equipment Quick Switch Strip */}
-          <div className="flex flex-wrap gap-2">
+          <div className="p-3 sm:p-4 bg-[#F8FAFC] border-t border-[#E2E8F0] flex flex-wrap gap-2">
             {equipmentTypes.map((eq) => {
               const active = eq.id === activeEq.id;
               return (
@@ -256,457 +254,465 @@ export function EquipmentDemosPage({
                   key={eq.id}
                   type="button"
                   onClick={() => handleSelectEquipment(eq, false)}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                  className={`px-3 py-1.5 text-xs font-bold rounded border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-[#D51920] text-white'
-                      : 'bg-[#003B73] text-white/85 hover:bg-[#004E98] hover:text-white'
+                      ? 'bg-[#D9232E] border-[#D9232E] text-white'
+                      : 'bg-white border-[#CBD5E1] text-[#003B73] hover:bg-[#EFF6FF]'
                   }`}
                 >
                   <span className="font-mono mr-1.5">{eq.code}</span>
-                  <span>{eq.name.split(' ')[0]} {eq.name.split(' ')[1]}</span>
+                  <span>
+                    {eq.name.split(' ')[0]} {eq.name.split(' ')[1]}
+                  </span>
                 </button>
               );
             })}
           </div>
+        </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-            {/* Left 7 Columns: Animated Equipment Video Player + Voice Controls */}
-            <div className="lg:col-span-7 flex flex-col bg-[#001833] border border-[#1A4B84] rounded-lg overflow-hidden shadow-2xl">
-              <div className="relative aspect-video bg-[#001226] flex items-center justify-center">
-                {viewMode === '3d' ? (
-                  <Rotary3DCanvas
-                    equipmentCode={`${activeEq.code} · ${activeEq.apiStandard}`}
-                    modelPreset={activeEq.modelPreset}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          {/* Left 7 Columns: Dark 16:9 Viewport + Compact Transport Bar + Light Chapters */}
+          <div className="lg:col-span-7 portal-card overflow-hidden">
+            <div className="relative aspect-video bg-[#080F1A] flex items-center justify-center">
+              {viewMode === '3d' ? (
+                <Rotary3DCanvas
+                  equipmentCode={`${activeEq.code} · ${activeEq.apiStandard}`}
+                  modelPreset={activeEq.modelPreset}
+                />
+              ) : uploadedVideoUrl ? (
+                <video
+                  ref={htmlVideoRef}
+                  key={uploadedVideoUrl}
+                  src={uploadedVideoUrl}
+                  poster={activeEq.demoImage}
+                  controls
+                  playsInline
+                  className="w-full h-full object-contain bg-[#080F1A]"
+                />
+              ) : (
+                <>
+                  <AnimatedEngineeringCanvas
+                    mode="equipment-demo"
+                    diagramId={activeEq.demoAnimationType}
+                    codeLabel={activeEq.code}
+                    titleLabel={activeEq.name}
+                    posterImage={activeEq.demoImage}
+                    currentTime={currentTime}
+                    isPlaying={isPlaying}
+                    captionsOn={captionsOn}
+                    activeChapter={activeChapter}
                   />
-                ) : uploadedVideoUrl ? (
-                  <video
-                    ref={htmlVideoRef}
-                    key={uploadedVideoUrl}
-                    src={uploadedVideoUrl}
-                    poster={activeEq.demoImage}
-                    controls
-                    playsInline
-                    className="w-full h-full object-contain bg-[#001226]"
-                  />
-                ) : (
-                  <>
-                    <AnimatedEngineeringCanvas
-                      mode="equipment-demo"
-                      diagramId={activeEq.demoAnimationType}
-                      codeLabel={activeEq.code}
-                      titleLabel={activeEq.name}
-                      posterImage={activeEq.demoImage}
-                      currentTime={currentTime}
-                      isPlaying={isPlaying}
-                      captionsOn={captionsOn}
-                      activeChapter={activeChapter}
-                    />
-                    {!isPlaying && currentTime === 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          lastSpokenKeyRef.current = '';
-                          setIsPlaying(true);
-                        }}
-                        aria-label={`Play ${activeEq.name} demo video with voiceover`}
-                        className="absolute inset-0 flex flex-col items-center justify-center bg-[#002247]/35 hover:bg-[#002247]/15 transition-colors cursor-pointer group"
-                      >
-                        <span className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-[#D51920] group-hover:bg-[#AD1117] text-white border-2 border-white shadow-lg transition-transform group-hover:scale-105">
-                          <Play className="w-7 h-7 fill-current ml-0.5" />
-                        </span>
-                        <span className="mt-3 px-4 py-1.5 rounded bg-[#002247]/95 border border-white/40 text-xs font-semibold text-white">
-                          Play {activeEq.name} Demo + Voiceover
-                        </span>
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
-
-              {isGuidedPlayback && (
-                <div className="px-4 py-3 bg-[#003B73] border-t border-[#1A4B84] space-y-2.5">
-                  {viewMode === '3d' && captionsOn && activeChapter && (
-                    <div className="px-3.5 py-2.5 bg-[#002247] border border-[#1A4B84] rounded-md space-y-1">
-                      <p className="text-xs font-bold text-white">{activeChapter.label}</p>
-                      <p className="text-xs sm:text-sm text-white/90">{activeChapter.instruction}</p>
-                    </div>
-                  )}
-
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs font-mono text-white tabular-nums shrink-0">
-                      {formatTime(currentTime)}
-                    </span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={activeEq.durationSec}
-                      step={0.5}
-                      value={currentTime}
-                      aria-label="Seek equipment demo timeline"
-                      onChange={(e) => {
+                  {!isPlaying && currentTime === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
                         lastSpokenKeyRef.current = '';
-                        setCurrentTime(Number(e.target.value));
+                        setIsPlaying(true);
                       }}
-                      className="w-full h-1.5 accent-[#D51920] bg-white/30 rounded-lg cursor-pointer"
-                    />
-                    <span className="text-xs font-mono text-white/80 tabular-nums shrink-0">
-                      {formatTime(activeEq.durationSec)}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (currentTime >= activeEq.durationSec) {
-                            lastSpokenKeyRef.current = '';
-                            setCurrentTime(0);
-                            setIsPlaying(true);
-                          } else {
-                            if (isPlaying) stopVoice();
-                            else lastSpokenKeyRef.current = '';
-                            setIsPlaying((prev) => !prev);
-                          }
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#D51920] hover:bg-[#AD1117] rounded cursor-pointer"
-                      >
-                        {isPlaying ? (
-                          <>
-                            <Pause className="w-3.5 h-3.5" />
-                            <span>Pause</span>
-                          </>
-                        ) : (
-                          <>
-                            <Play className="w-3.5 h-3.5 fill-current" />
-                            <span>Play + Voice</span>
-                          </>
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          stopVoice();
-                          lastSpokenKeyRef.current = '';
-                          setCurrentTime(0);
-                          setIsPlaying(false);
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-[#002247] border border-white/25 rounded cursor-pointer"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Restart</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPlaybackRate((prev) => (prev === 1 ? 1.5 : 1))
-                        }
-                        className="px-2.5 py-1.5 text-xs font-mono text-white bg-[#002247] border border-white/25 rounded cursor-pointer tabular-nums"
-                      >
-                        {playbackRate}x
-                      </button>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {speechAvailable && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setVoiceOn((prev) => {
-                              const next = !prev;
-                              if (!next) stopVoice();
-                              else lastSpokenKeyRef.current = '';
-                              return next;
-                            })
-                          }
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded border cursor-pointer ${
-                            voiceOn
-                              ? 'bg-[#D51920] text-white border-[#D51920]'
-                              : 'bg-[#002247] text-white/80 border-white/25'
-                          }`}
-                        >
-                          {voiceOn ? (
-                            <Volume2 className="w-3.5 h-3.5" />
-                          ) : (
-                            <VolumeX className="w-3.5 h-3.5" />
-                          )}
-                          <span>{voiceOn ? 'Voice On' : 'Muted'}</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setCaptionsOn((prev) => !prev)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white bg-[#002247] border border-white/25 rounded cursor-pointer"
-                      >
-                        <Captions className="w-3.5 h-3.5" />
-                        <span>{captionsOn ? 'Captions On' : 'Captions Off'}</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Chapters inside Player */}
-              <div className="p-4 bg-[#002B5B] border-t border-[#1A4B84] space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-white/80">
-                    Demo Voice Chapters
-                  </p>
-                  {uploadStatus && (
-                    <span className="inline-flex items-center gap-1 text-xs text-white">
-                      <FileCheck2 className="w-3.5 h-3.5 text-[#D51920]" />
-                      <span>{uploadStatus}</span>
-                    </span>
+                      aria-label={`Play ${activeEq.name} demo video with voiceover`}
+                      className="absolute inset-0 flex flex-col items-center justify-center bg-[#080F1A]/45 hover:bg-[#080F1A]/25 transition-colors cursor-pointer group"
+                    >
+                      <span className="inline-flex items-center justify-center w-16 h-16 rounded-md bg-[#D9232E] group-hover:bg-[#B8141E] text-white border-2 border-white shadow-lg transition-transform group-hover:scale-105">
+                        <Play className="w-7 h-7 fill-current ml-0.5" />
+                      </span>
+                      <span className="mt-3 px-4 py-1.5 rounded bg-[#003B73]/95 border border-white/40 text-xs font-semibold text-white">
+                        Play {activeEq.name} Demo + Voiceover
+                      </span>
+                    </button>
                   )}
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {activeEq.demoChapters.map((ch, idx) => {
-                    const isCurr = isGuidedPlayback && idx === activeChapterIndex;
-                    return (
-                      <button
-                        key={ch.label}
-                        type="button"
-                        onClick={() => {
-                          lastSpokenKeyRef.current = '';
-                          setCurrentTime(ch.timeSec);
-                          setIsPlaying(true);
-                        }}
-                        className={`text-left px-2.5 py-1.5 rounded text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                          isCurr
-                            ? 'bg-[#D51920] text-white font-semibold'
-                            : 'bg-[#001E40] text-white/85 hover:bg-[#003B73]'
-                        }`}
-                      >
-                        <span className="truncate">{ch.label}</span>
-                        <span className="font-mono text-[11px] tabular-nums shrink-0">
-                          {formatTime(ch.timeSec)}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                </>
+              )}
             </div>
 
-            {/* Right 5 Columns: Animated Equipment Image + Full Technical Briefing */}
-            <div className="lg:col-span-5 flex flex-col justify-between bg-[#002B5B] border border-[#1A4B84] rounded-lg overflow-hidden shadow-xl">
-              <div className="relative aspect-video bg-[#001833] overflow-hidden border-b border-[#1A4B84]">
-                <motion.div
-                  key={activeEq.demoImage}
-                  animate={
-                    prefersReducedMotion
-                      ? undefined
-                      : { scale: [1, 1.06, 1], x: [0, -6, 4, 0] }
-                  }
-                  transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
-                  className="w-full h-full"
-                >
-                  <ResilientImage
-                    src={activeEq.demoImage}
-                    alt={activeEq.demoImageAlt}
-                    className="w-full h-full object-cover"
-                  />
-                </motion.div>
-                <span className="absolute top-3 left-3 px-2.5 py-1 rounded bg-[#D51920] text-white text-xs font-mono font-bold">
-                  {activeEq.code} · {activeEq.apiStandard}
-                </span>
-              </div>
+            {isGuidedPlayback && (
+              <div className="px-4 py-3 bg-[#0F172A] border-t border-[#1E293B] space-y-2.5 text-white">
+                {viewMode === '3d' && captionsOn && activeChapter && (
+                  <div className="px-3.5 py-2.5 bg-[#080F1A] border border-[#334155] rounded space-y-1">
+                    <p className="text-xs font-bold text-white">
+                      {activeChapter.label}
+                    </p>
+                    <p className="text-xs sm:text-sm text-slate-200">
+                      {activeChapter.instruction}
+                    </p>
+                  </div>
+                )}
 
-              <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <h2 className="font-heading text-xl font-bold text-white leading-snug">
-                      {activeEq.name}
-                    </h2>
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-mono text-white tabular-nums shrink-0">
+                    {formatTime(currentTime)}
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={activeEq.durationSec}
+                    step={0.5}
+                    value={currentTime}
+                    aria-label="Seek equipment demo timeline"
+                    onChange={(e) => {
+                      lastSpokenKeyRef.current = '';
+                      setCurrentTime(Number(e.target.value));
+                    }}
+                    className="w-full h-1.5 accent-[#D9232E] bg-white/30 rounded cursor-pointer"
+                  />
+                  <span className="text-xs font-mono text-slate-300 tabular-nums shrink-0">
+                    {formatTime(activeEq.durationSec)}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (currentTime >= activeEq.durationSec) {
+                          lastSpokenKeyRef.current = '';
+                          setCurrentTime(0);
+                          setIsPlaying(true);
+                        } else {
+                          if (isPlaying) stopVoice();
+                          else lastSpokenKeyRef.current = '';
+                          setIsPlaying((prev) => !prev);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#D9232E] hover:bg-[#B8141E] rounded cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      {isPlaying ? (
+                        <>
+                          <Pause className="w-3.5 h-3.5" />
+                          <span>Pause</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                          <span>Play + Voice</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopVoice();
+                        lastSpokenKeyRef.current = '';
+                        setCurrentTime(0);
+                        setIsPlaying(false);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-[#1E293B] hover:bg-[#334155] border border-white/20 rounded cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Restart</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPlaybackRate((prev) => (prev === 1 ? 1.5 : 1))
+                      }
+                      className="px-2.5 py-1.5 text-xs font-mono text-white bg-[#1E293B] hover:bg-[#334155] border border-white/20 rounded cursor-pointer tabular-nums shrink-0"
+                    >
+                      {playbackRate}x
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2">
                     {speechAvailable && (
                       <button
                         type="button"
                         onClick={() =>
-                          toggleVoiceBriefing(activeEq.id, activeEq.voiceSummary)
+                          setVoiceOn((prev) => {
+                            const next = !prev;
+                            if (!next) stopVoice();
+                            else lastSpokenKeyRef.current = '';
+                            return next;
+                          })
                         }
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded shrink-0 cursor-pointer ${
-                          speakingCardId === activeEq.id
-                            ? 'bg-[#D51920] text-white'
-                            : 'bg-white text-[#002247] hover:bg-[#EBF2FA]'
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded border cursor-pointer whitespace-nowrap shrink-0 ${
+                          voiceOn
+                            ? 'bg-[#D9232E] text-white border-[#D9232E]'
+                            : 'bg-[#1E293B] text-slate-200 border-white/20'
                         }`}
                       >
-                        {speakingCardId === activeEq.id ? (
-                          <VolumeX className="w-3.5 h-3.5" />
+                        {voiceOn ? (
+                          <Volume2 className="w-3.5 h-3.5" />
                         ) : (
-                          <Volume2 className="w-3.5 h-3.5 text-[#D51920]" />
+                          <VolumeX className="w-3.5 h-3.5" />
                         )}
-                        <span>
-                          {speakingCardId === activeEq.id ? 'Stop Voice' : 'Listen Summary'}
-                        </span>
+                        <span>{voiceOn ? 'Voice On' : 'Muted'}</span>
                       </button>
                     )}
-                  </div>
-
-                  <div className="space-y-2 text-xs sm:text-sm text-white/85 leading-relaxed">
-                    <p>
-                      <span className="font-semibold text-white">Refinery Services: </span>
-                      {activeEq.services}
-                    </p>
-                    <p>
-                      <span className="font-semibold text-white">Key Assemblies: </span>
-                      {activeEq.components}
-                    </p>
-                    <p>
-                      <span className="font-semibold text-white">Critical Maintenance Checks: </span>
-                      {activeEq.criticalChecks}
-                    </p>
-                    <p className="text-xs font-mono text-white/90 pt-1">
-                      PM Cadence: {activeEq.pmInterval}
-                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setCaptionsOn((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-white bg-[#1E293B] hover:bg-[#334155] border border-white/20 rounded cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Captions className="w-3.5 h-3.5" />
+                      <span>{captionsOn ? 'Captions On' : 'Captions Off'}</span>
+                    </button>
                   </div>
                 </div>
+              </div>
+            )}
 
-                {activeChapter?.holdPoint && (
-                  <div className="px-3.5 py-2 bg-[#D51920]/25 border border-[#D51920] rounded text-xs font-semibold text-white">
-                    {activeChapter.holdPoint}
-                  </div>
+            {/* Chapters inside Player (Light Card Body) */}
+            <div className="p-4 bg-[#F8FAFC] border-t border-[#E2E8F0] space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#003B73]">
+                  Demo Voice Chapters
+                </p>
+                {uploadStatus && (
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#166653]">
+                    <FileCheck2 className="w-3.5 h-3.5 text-[#166653]" />
+                    <span>{uploadStatus}</span>
+                  </span>
                 )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {activeEq.demoChapters.map((ch, idx) => {
+                  const isCurr = isGuidedPlayback && idx === activeChapterIndex;
+                  return (
+                    <button
+                      key={ch.label}
+                      type="button"
+                      onClick={() => {
+                        lastSpokenKeyRef.current = '';
+                        setCurrentTime(ch.timeSec);
+                        setIsPlaying(true);
+                      }}
+                      className={`text-left px-2.5 py-1.5 rounded text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer border ${
+                        isCurr
+                          ? 'bg-[#D9232E] border-[#D9232E] text-white font-semibold'
+                          : 'bg-white border-[#CBD5E1] text-[#334155] hover:border-[#003B73]'
+                      }`}
+                    >
+                      <span className="truncate">{ch.label}</span>
+                      <span
+                        className={`font-mono text-[11px] tabular-nums shrink-0 ${
+                          isCurr ? 'text-white' : 'text-[#64748B]'
+                        }`}
+                      >
+                        {formatTime(ch.timeSec)}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* Dedicated Rotary Equipment Cards Grid (Animated Images + Voiceover) */}
-      <section className="mx-auto max-w-[1360px] px-5 sm:px-8 py-14 space-y-12">
-        <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-5 border-b border-[#C7D8EB]">
+          {/* Right 5 Columns: Animated Equipment Image Viewport + Light Technical Briefing */}
+          <div className="lg:col-span-5 portal-card overflow-hidden">
+            <div className="relative aspect-video bg-[#080F1A] overflow-hidden border-b border-[#E2E8F0]">
+              <motion.div
+                key={activeEq.demoImage}
+                animate={
+                  prefersReducedMotion
+                    ? undefined
+                    : { scale: [1, 1.06, 1], x: [0, -6, 4, 0] }
+                }
+                transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
+                className="w-full h-full"
+              >
+                <ResilientImage
+                  src={activeEq.demoImage}
+                  alt={activeEq.demoImageAlt}
+                  className="w-full h-full object-cover"
+                />
+              </motion.div>
+              <span className="absolute top-3 left-3 px-2.5 py-1 rounded bg-[#D9232E] text-white text-xs font-mono font-bold">
+                {activeEq.code} · {activeEq.apiStandard}
+              </span>
+            </div>
+
+            <div className="p-5 flex-1 flex flex-col justify-between space-y-4 bg-white">
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <h2 className="text-lg sm:text-xl font-extrabold text-[#003B73] leading-snug">
+                    {activeEq.name}
+                  </h2>
+                  {speechAvailable && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        toggleVoiceBriefing(activeEq.id, activeEq.voiceSummary)
+                      }
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded shrink-0 cursor-pointer whitespace-nowrap transition-colors ${
+                        speakingCardId === activeEq.id
+                          ? 'bg-[#D9232E] text-white'
+                          : 'bg-[#EFF6FF] border border-[#BFDBFE] text-[#003B73] hover:bg-[#DBEAFE]'
+                      }`}
+                    >
+                      {speakingCardId === activeEq.id ? (
+                        <VolumeX className="w-3.5 h-3.5" />
+                      ) : (
+                        <Volume2 className="w-3.5 h-3.5 text-[#D9232E]" />
+                      )}
+                      <span>
+                        {speakingCardId === activeEq.id
+                          ? 'Stop Voice'
+                          : 'Listen Summary'}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-2 text-xs sm:text-sm text-[#334155] leading-relaxed">
+                  <p>
+                    <span className="font-bold text-[#0F172A]">
+                      Refinery Services:{' '}
+                    </span>
+                    {activeEq.services}
+                  </p>
+                  <p>
+                    <span className="font-bold text-[#0F172A]">
+                      Key Assemblies:{' '}
+                    </span>
+                    {activeEq.components}
+                  </p>
+                  <p>
+                    <span className="font-bold text-[#0F172A]">
+                      Critical Maintenance Checks:{' '}
+                    </span>
+                    {activeEq.criticalChecks}
+                  </p>
+                  <p className="text-xs font-mono font-semibold text-[#166653] pt-1">
+                    PM Cadence: {activeEq.pmInterval}
+                  </p>
+                </div>
+              </div>
+
+              {activeChapter?.holdPoint && (
+                <div className="px-3.5 py-2 bg-[#FEF2F2] border border-[#FECACA] rounded text-xs font-semibold text-[#991B1B]">
+                  {activeChapter.holdPoint}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Dedicated Rotary Equipment Cards Grid (Animated Images + Voiceover) */}
+        <div className="pt-4 space-y-5">
+          <div className="portal-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
-              <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#D51920] mb-1.5">
+              <p className="text-xs font-mono font-bold uppercase tracking-wider text-[#D9232E] mb-1">
                 All Types of HPCL Rotary Equipment
               </p>
-              <h2 className="font-heading text-2xl sm:text-3xl font-bold text-[#002247]">
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[#003B73]">
                 Rotary Equipment Demo Videos &amp; Animated Visuals
               </h2>
             </div>
-            <span className="text-xs font-mono font-semibold text-[#003B73]">
+            <span className="text-xs font-mono font-semibold text-[#003B73] bg-[#EFF6FF] border border-[#BFDBFE] px-3 py-1.5 rounded tabular-nums">
               {equipmentTypes.length} Refinery Equipment Classes · Voice Enabled
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
             {equipmentTypes.map((eq, idx) => {
               const isSelected = eq.id === activeEq.id;
               const isReading = speakingCardId === `card-${eq.id}`;
               return (
-                <Card3D
+                <article
                   key={eq.id}
-                  intensity={8}
-                  delay={Math.min(idx * 0.05, 0.24)}
-                  className="h-full"
+                  className={`portal-card h-full flex flex-col justify-between overflow-hidden ${
+                    isSelected ? 'ring-2 ring-[#D9232E]' : ''
+                  }`}
                 >
-                  <article
-                    className={`h-full flex flex-col justify-between bg-white border rounded-lg overflow-hidden shadow-md ${
-                      isSelected
-                        ? 'border-[#D51920] ring-2 ring-[#D51920]'
-                        : 'border-[#C7D8EB]'
-                    }`}
-                  >
-                    <div>
-                      <div className="relative aspect-video bg-[#002247] overflow-hidden group">
-                        <motion.div
-                          animate={
-                            prefersReducedMotion
-                              ? undefined
-                              : { scale: [1, 1.05, 1] }
-                          }
-                          transition={{
-                            duration: 10 + idx,
-                            repeat: Infinity,
-                            ease: 'easeInOut',
-                          }}
-                          className="w-full h-full"
-                        >
-                          <ResilientImage
-                            src={eq.demoImage}
-                            alt={eq.demoImageAlt}
-                            className="w-full h-full object-cover"
-                          />
-                        </motion.div>
-                        <button
-                          type="button"
-                          onClick={() => handleSelectEquipment(eq, true, 'animated')}
-                          aria-label={`Play ${eq.name} demo video`}
-                          className="absolute inset-0 flex items-center justify-center bg-[#002247]/35 hover:bg-[#002247]/15 transition-colors cursor-pointer"
-                        >
-                          <span className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-[#D51920] text-white border-2 border-white shadow-lg">
-                            <Play className="w-5 h-5 fill-current ml-0.5" />
-                          </span>
-                        </button>
-                        <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#002247]/90 border border-white/30 text-[11px] font-mono font-bold text-white">
-                          {eq.code}
-                        </span>
-                        <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-[#D51920] text-white text-[10px] font-mono font-semibold">
-                          Demo + Voice
-                        </span>
-                      </div>
-
-                      <div className="p-5 space-y-2">
-                        <p className="text-xs font-mono font-semibold text-[#D51920]">
-                          {eq.apiStandard}
-                        </p>
-                        <h3 className="font-heading text-base font-bold text-[#002247] leading-snug">
-                          {eq.name}
-                        </h3>
-                        <p className="text-xs text-[#244369] leading-relaxed line-clamp-3">
-                          {eq.services}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="px-5 py-3.5 border-t border-[#E5EEF8] flex items-center justify-between gap-2">
+                  <div>
+                    <div className="relative aspect-video bg-[#080F1A] overflow-hidden group">
+                      <motion.div
+                        animate={
+                          prefersReducedMotion
+                            ? undefined
+                            : { scale: [1, 1.05, 1] }
+                        }
+                        transition={{
+                          duration: 10 + idx,
+                          repeat: Infinity,
+                          ease: 'easeInOut',
+                        }}
+                        className="w-full h-full"
+                      >
+                        <ResilientImage
+                          src={eq.demoImage}
+                          alt={eq.demoImageAlt}
+                          className="w-full h-full object-cover"
+                        />
+                      </motion.div>
                       <button
                         type="button"
                         onClick={() => handleSelectEquipment(eq, true, 'animated')}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#D51920] hover:bg-[#AD1117] rounded transition-colors cursor-pointer"
+                        aria-label={`Play ${eq.name} demo video`}
+                        className="absolute inset-0 flex items-center justify-center bg-[#080F1A]/35 hover:bg-[#080F1A]/15 transition-colors cursor-pointer"
                       >
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>Play Demo</span>
+                        <span className="inline-flex items-center justify-center w-11 h-11 rounded-md bg-[#D9232E] text-white border-2 border-white shadow-lg">
+                          <Play className="w-5 h-5 fill-current ml-0.5" />
+                        </span>
                       </button>
-
-                      {speechAvailable && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            toggleVoiceBriefing(`card-${eq.id}`, eq.voiceSummary)
-                          }
-                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded transition-colors cursor-pointer ${
-                            isReading
-                              ? 'bg-[#002247] text-white'
-                              : 'bg-[#EBF2FA] text-[#003B73] hover:bg-[#DCE8F5]'
-                          }`}
-                        >
-                          {isReading ? (
-                            <VolumeX className="w-3.5 h-3.5 text-[#D51920]" />
-                          ) : (
-                            <Volume2 className="w-3.5 h-3.5" />
-                          )}
-                          <span>{isReading ? 'Stop' : 'Voice'}</span>
-                        </button>
-                      )}
+                      <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#003B73]/95 border border-white/30 text-[11px] font-mono font-bold text-white">
+                        {eq.code}
+                      </span>
+                      <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-[#D9232E] text-white text-[10px] font-mono font-semibold">
+                        Demo + Voice
+                      </span>
                     </div>
-                  </article>
-                </Card3D>
+
+                    <div className="p-4 sm:p-5 space-y-2">
+                      <p className="text-xs font-mono font-semibold text-[#D9232E]">
+                        {eq.apiStandard}
+                      </p>
+                      <h3 className="text-base font-extrabold text-[#003B73] leading-snug">
+                        {eq.name}
+                      </h3>
+                      <p className="text-xs text-[#475569] leading-relaxed line-clamp-3">
+                        {eq.services}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="px-4 sm:px-5 py-3 border-t border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectEquipment(eq, true, 'animated')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-[#D9232E] hover:bg-[#B8141E] rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                      <span>Play Demo</span>
+                    </button>
+
+                    {speechAvailable && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toggleVoiceBriefing(`card-${eq.id}`, eq.voiceSummary)
+                        }
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                          isReading
+                            ? 'bg-[#003B73] border-[#003B73] text-white'
+                            : 'bg-white border-[#CBD5E1] text-[#003B73] hover:bg-[#EFF6FF]'
+                        }`}
+                      >
+                        {isReading ? (
+                          <VolumeX className="w-3.5 h-3.5 text-red-200" />
+                        ) : (
+                          <Volume2 className="w-3.5 h-3.5" />
+                        )}
+                        <span>{isReading ? 'Stop' : 'Voice'}</span>
+                      </button>
+                    )}
+                  </div>
+                </article>
               );
             })}
           </div>
         </div>
 
         {/* HPCL Maintenance Framework Pillars with Voice */}
-        <div className="p-6 sm:p-8 bg-white border border-[#C7D8EB] rounded-lg space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="portal-card overflow-hidden">
+          <div className="card-hdr-teal px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-white">
             <div>
-              <p className="text-xs font-mono font-semibold uppercase tracking-wider text-[#D51920] mb-1">
+              <p className="text-[11px] font-mono uppercase tracking-wider text-teal-100">
                 HPCL Rotary Maintenance Methodology
               </p>
-              <h3 className="font-heading text-xl sm:text-2xl font-bold text-[#002247]">
+              <h3 className="text-lg sm:text-xl font-extrabold text-white">
                 PM, CBM Diagnostics, Alignment &amp; Turnaround Pillars
               </h3>
             </div>
@@ -721,16 +727,16 @@ export function EquipmentDemosPage({
                       .join(' '),
                   )
                 }
-                className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-md cursor-pointer ${
+                className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-bold rounded cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                   speakingCardId === 'pillars-overview'
-                    ? 'bg-[#D51920] text-white'
-                    : 'bg-[#002247] text-white hover:bg-[#003B73]'
+                    ? 'bg-[#D9232E] text-white'
+                    : 'bg-white text-[#003B73] hover:bg-[#F1F5F9]'
                 }`}
               >
                 {speakingCardId === 'pillars-overview' ? (
                   <VolumeX className="w-4 h-4" />
                 ) : (
-                  <Volume2 className="w-4 h-4" />
+                  <Volume2 className="w-4 h-4 text-[#D9232E]" />
                 )}
                 <span>
                   {speakingCardId === 'pillars-overview'
@@ -741,19 +747,19 @@ export function EquipmentDemosPage({
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 bg-white">
             {maintenancePillars.map((pillar) => (
               <div
                 key={pillar.code}
-                className="p-5 bg-[#F4F8FC] border border-[#C7D8EB] rounded-lg space-y-2"
+                className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded space-y-2"
               >
-                <span className="inline-block px-2 py-0.5 text-[11px] font-mono font-bold text-white bg-[#D51920] rounded">
+                <span className="inline-block px-2 py-0.5 text-[11px] font-mono font-bold text-white bg-[#D9232E] rounded">
                   {pillar.code}
                 </span>
-                <h4 className="font-heading text-base font-bold text-[#002247]">
+                <h4 className="text-sm sm:text-base font-extrabold text-[#003B73]">
                   {pillar.title}
                 </h4>
-                <p className="text-xs text-[#244369] leading-relaxed">
+                <p className="text-xs text-[#475569] leading-relaxed">
                   {pillar.summary}
                 </p>
               </div>

@@ -33,7 +33,7 @@ export function ResilientImage({ src, alt, className = '' }: ResilientImageProps
             strokeLinecap="round"
           />
         </svg>
-        <p className="font-heading text-sm font-semibold text-white max-w-xs">
+        <p className="font-sans text-sm font-semibold text-white max-w-xs">
           {alt}
         </p>
       </div>

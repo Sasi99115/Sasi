@@ -180,7 +180,6 @@ export function SparesHubPage({
     [filteredSpares, safePageIdx],
   );
 
-  // Match an illustrative equipment record when filtered or by class so 3D viewport shows authentic refinery context
   const matchedTagRecord = useMemo(() => {
     const firstSpareTag = pageRows.find((r) => r.eqptNo)?.eqptNo;
     if (firstSpareTag) {
@@ -208,27 +207,30 @@ export function SparesHubPage({
   );
 
   return (
-    <div className="bg-[#0A111C] text-[#F8FAFC] min-h-full">
+    <div className="bg-[#E8EEF5] text-[#1E293B] min-h-full">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1E293B] pb-4">
+        <div className="portal-card p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
             <button
               type="button"
               onClick={() => onNavigate('/')}
-              className="inline-flex items-center gap-1.5 text-xs font-mono text-[#94A3B8] hover:text-white cursor-pointer mb-1"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#003B73] hover:text-[#D9232E] cursor-pointer mb-1 whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Dashboard</span>
+              <span>Portal Home</span>
             </button>
-            <h1 className="font-heading text-2xl sm:text-3xl font-bold text-white flex items-center gap-2.5">
-              <Database className="w-6 h-6 text-[#D51920]" aria-hidden="true" />
-              <span>Spares &amp; Stock Setup Hub</span>
+            <h1 className="font-sans text-2xl sm:text-3xl font-extrabold text-[#0F172A] flex items-center gap-2.5">
+              <Database className="w-6 h-6 text-[#D9232E]" aria-hidden="true" />
+              <span>Spares &amp; Stock Setup</span>
             </h1>
+            <p className="text-xs text-[#475569] mt-0.5">
+              Import and search Maximo, SAP, VRMP Vocab, and Stock Class (032–634) rotary spare inventories.
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono">
-            <span className="px-3 py-1.5 bg-[#0F172A] border border-[#1E293B] rounded text-[#CBD5E1] tabular-nums">
+            <span className="px-3 py-1.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded text-[#0F172A] font-semibold tabular-nums">
               {spareRows.length.toLocaleString()} Loaded Spare Rows ·{' '}
               {workbooks.length} Workbooks
             </span>
@@ -236,7 +238,7 @@ export function SparesHubPage({
               <button
                 type="button"
                 onClick={() => void onClearWorkbooks()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1F0F12] border border-[#D51920]/60 text-[#FCA5A5] hover:text-white rounded cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-50 border border-red-300 text-[#B8141E] hover:bg-red-100 rounded cursor-pointer font-semibold whitespace-nowrap shrink-0"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Clear Imported Data</span>
@@ -254,37 +256,37 @@ export function SparesHubPage({
             }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
-            className={`lg:col-span-5 bg-[#0F172A] border-2 border-dashed rounded-lg p-6 flex flex-col justify-between gap-4 transition-colors ${
+            className={`lg:col-span-5 portal-card border-2 border-dashed p-6 flex flex-col justify-between gap-4 transition-colors ${
               isDragging
-                ? 'border-[#38BDF8] bg-[#162235]'
-                : 'border-[#1E293B] hover:border-[#38BDF8]/60'
+                ? 'border-[#003B73] bg-[#EFF6FF]'
+                : 'border-[#CBD5E1] hover:border-[#003B73]/60'
             }`}
           >
             <div className="space-y-2">
-              <div className="flex items-center gap-2 text-[#38BDF8] text-xs font-mono uppercase tracking-wider">
+              <div className="flex items-center gap-2 text-[#003B73] text-xs font-mono font-bold uppercase tracking-wider">
                 <FileSpreadsheet className="w-4 h-4" />
                 <span>Local Browser Excel Parser (IndexedDB)</span>
               </div>
-              <h2 className="font-heading text-lg font-bold text-white">
+              <h2 className="font-sans text-lg font-extrabold text-[#0F172A]">
                 Import Refinery Spare Workbooks (.xlsx / .csv)
               </h2>
-              <p className="text-xs text-[#94A3B8] leading-relaxed">
-                Drop <span className="font-mono text-white">VR VOCAB.xlsx</span>,{' '}
-                <span className="font-mono text-white">VRMP VOCAB as on 11.11.2026.xlsx</span>, or{' '}
-                <span className="font-mono text-white">STOCK SET UP ALL CLASS.xlsx</span> here.
+              <p className="text-xs text-[#475569] leading-relaxed">
+                Drop <span className="font-mono font-semibold text-[#0F172A]">VR VOCAB.xlsx</span>,{' '}
+                <span className="font-mono font-semibold text-[#0F172A]">VRMP VOCAB as on 11.11.2026.xlsx</span>, or{' '}
+                <span className="font-mono font-semibold text-[#0F172A]">STOCK SET UP ALL CLASS.xlsx</span> here.
                 All rows stay private in your browser and index Maximo/SAP numbers by tag and class.
               </p>
             </div>
 
             {uploadError && (
-              <div className="bg-[#1F0F12] border border-[#D51920] rounded px-3 py-2 text-xs text-[#FCA5A5] flex items-center gap-2">
+              <div className="bg-red-50 border border-red-300 rounded px-3 py-2 text-xs text-red-800 flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{uploadError}</span>
               </div>
             )}
 
             <div className="space-y-3">
-              <label className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#D51920] hover:bg-[#AD1117] rounded cursor-pointer transition-colors">
+              <label className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#D9232E] hover:bg-[#B8141E] rounded cursor-pointer transition-colors">
                 <Upload className="w-4 h-4" />
                 <span>
                   {uploading ? 'Parsing Workbook Sheets...' : 'Select .xlsx / .xls / .csv Files'}
@@ -299,14 +301,14 @@ export function SparesHubPage({
               </label>
 
               {workbooks.length > 0 && (
-                <div className="bg-[#0B1220] border border-[#1E293B] rounded p-3 space-y-1.5 max-h-28 overflow-y-auto">
+                <div className="bg-[#F8FAFC] border border-[#CBD5E1] rounded p-3 space-y-1.5 max-h-28 overflow-y-auto">
                   {workbooks.map((wb) => (
                     <div
                       key={wb.id}
                       className="flex items-center justify-between gap-2 text-[11px] font-mono"
                     >
-                      <span className="text-white truncate">{wb.fileName}</span>
-                      <span className="text-[#38BDF8] shrink-0 tabular-nums">
+                      <span className="text-[#0F172A] font-semibold truncate">{wb.fileName}</span>
+                      <span className="text-[#003B73] shrink-0 tabular-nums font-bold">
                         {wb.rowCount.toLocaleString()} rows ({wb.sheetNames.length} sheets)
                       </span>
                     </div>
@@ -320,31 +322,31 @@ export function SparesHubPage({
             {WORKBOOK_SCHEMAS.map((schema) => (
               <div
                 key={schema.id}
-                className="bg-[#0F172A] border border-[#1E293B] rounded-lg p-4 flex flex-col justify-between gap-3"
+                className="portal-card p-4 flex flex-col justify-between gap-3"
               >
                 <div className="space-y-1.5">
-                  <p className="text-[10px] font-mono uppercase text-[#38BDF8]">
+                  <p className="text-[10px] font-mono font-bold uppercase text-[#003B73]">
                     Reference Workbook Schema
                   </p>
-                  <h3 className="text-sm font-semibold text-white break-words">
+                  <h3 className="text-sm font-bold text-[#0F172A] break-words">
                     {schema.fileName}
                   </h3>
-                  <p className="text-[11px] text-[#94A3B8] leading-snug">
+                  <p className="text-[11px] text-[#475569] leading-snug">
                     {schema.notes}
                   </p>
                 </div>
 
-                <div className="pt-2 border-t border-[#1E293B] space-y-1">
-                  <p className="text-[10px] font-mono text-[#CBD5E1]">
+                <div className="pt-2 border-t border-[#E2E8F0] space-y-1">
+                  <p className="text-[10px] font-mono text-[#334155] font-semibold">
                     Sheets ({schema.sheets.length}):{' '}
-                    <span className="text-[#94A3B8]">
+                    <span className="font-normal text-[#64748B]">
                       {schema.sheets.slice(0, 5).join(', ')}
                       {schema.sheets.length > 5 ? ` +${schema.sheets.length - 5}` : ''}
                     </span>
                   </p>
-                  <p className="text-[10px] font-mono text-[#CBD5E1]">
+                  <p className="text-[10px] font-mono text-[#334155] font-semibold">
                     Key Fields:{' '}
-                    <span className="text-[#94A3B8]">
+                    <span className="font-normal text-[#64748B]">
                       {schema.keyColumns.slice(0, 4).join(', ')}
                     </span>
                   </p>
@@ -355,10 +357,19 @@ export function SparesHubPage({
         </section>
 
         {/* Live Spares Search & Uploaded Rows Table */}
-        <section className="bg-[#0F172A] border border-[#1E293B] rounded-lg overflow-hidden">
-          <div className="p-4 border-b border-[#1E293B] flex flex-wrap items-center justify-between gap-3">
+        <section className="portal-card">
+          <div className="card-hdr-blue px-4 py-2.5 flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-white">
+              Imported Spare Inventory Search
+            </span>
+            <span className="text-[11px] font-mono text-sky-100 tabular-nums">
+              {filteredSpares.length.toLocaleString()} Matches
+            </span>
+          </div>
+
+          <div className="p-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-3">
             <div className="relative flex-1 min-w-[260px]">
-              <Search className="w-4 h-4 text-[#38BDF8] absolute left-3 top-2.5 pointer-events-none" />
+              <Search className="w-4 h-4 text-[#003B73] absolute left-3 top-2.5 pointer-events-none" />
               <input
                 id="rotary-global-search"
                 type="text"
@@ -368,7 +379,7 @@ export function SparesHubPage({
                   setPageIdx(0);
                 }}
                 placeholder="Search Maximo Stock No, SAP Stock No, OEM part code, equipment tag, or description..."
-                className="w-full pl-9 pr-8 py-2 text-xs bg-[#0B1220] border border-[#1E293B] rounded text-white placeholder-[#64748B] focus:outline-none focus:border-[#38BDF8]"
+                className="w-full pl-9 pr-8 py-2 text-xs bg-white border border-[#CBD5E1] rounded text-[#0F172A] placeholder-[#64748B] focus:outline-none focus:border-[#003B73]"
               />
               {searchText && (
                 <button
@@ -378,7 +389,7 @@ export function SparesHubPage({
                     setPageIdx(0);
                   }}
                   aria-label="Clear spares search"
-                  className="absolute right-2.5 top-2 text-[#94A3B8] hover:text-white cursor-pointer"
+                  className="absolute right-2.5 top-2 text-[#64748B] hover:text-[#0F172A] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -392,10 +403,10 @@ export function SparesHubPage({
                   setSheetFilterActive((v) => !v);
                   setPageIdx(0);
                 }}
-                className={`px-3 py-2 text-xs font-mono rounded border cursor-pointer ${
+                className={`px-3 py-2 text-xs font-mono font-semibold rounded border cursor-pointer whitespace-nowrap shrink-0 ${
                   sheetFilterActive
-                    ? 'bg-[#162235] border-[#38BDF8] text-white'
-                    : 'bg-[#0B1220] border-[#1E293B] text-[#94A3B8] hover:text-white'
+                    ? 'bg-[#003B73] border-[#003B73] text-white'
+                    : 'bg-white border-[#CBD5E1] text-[#334155] hover:bg-[#F1F5F9]'
                 }`}
               >
                 {sheetFilterActive
@@ -406,54 +417,54 @@ export function SparesHubPage({
           </div>
 
           {spareRows.length === 0 ? (
-            <div className="p-8 text-center space-y-2">
-              <p className="text-sm font-semibold text-white">
+            <div className="p-8 text-center space-y-2 bg-white">
+              <p className="text-sm font-semibold text-[#0F172A]">
                 No Excel Spare Workbooks Imported Yet
               </p>
-              <p className="text-xs text-[#94A3B8] max-w-2xl mx-auto leading-relaxed">
+              <p className="text-xs text-[#475569] max-w-2xl mx-auto leading-relaxed">
                 This portal strictly enforces authentic refinery spare numbers and never displays
                 synthesized Maximo/SAP Stock Nos or OEM part codes. Drop{' '}
-                <span className="font-mono text-white">VR VOCAB.xlsx</span>,{' '}
-                <span className="font-mono text-white">VRMP VOCAB as on 11.11.2026.xlsx</span>, or{' '}
-                <span className="font-mono text-white">STOCK SET UP ALL CLASS.xlsx</span> above to query live inventory rows.
+                <span className="font-mono font-semibold text-[#0F172A]">VR VOCAB.xlsx</span>,{' '}
+                <span className="font-mono font-semibold text-[#0F172A]">VRMP VOCAB as on 11.11.2026.xlsx</span>, or{' '}
+                <span className="font-mono font-semibold text-[#0F172A]">STOCK SET UP ALL CLASS.xlsx</span> above to query live inventory rows.
               </p>
             </div>
           ) : (
             <>
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
-                  <thead className="bg-[#0B1220] text-[#94A3B8] font-mono uppercase">
+                  <thead className="bg-[#F1F5F9] text-[#334155] font-mono uppercase">
                     <tr>
-                      <th className="px-3 py-2.5 border-b border-[#1E293B]">SAP Stock No</th>
-                      <th className="px-3 py-2.5 border-b border-[#1E293B]">Maximo No</th>
-                      <th className="px-3 py-2.5 border-b border-[#1E293B]">Description</th>
-                      <th className="px-3 py-2.5 border-b border-[#1E293B]">Part Code / No</th>
-                      <th className="px-3 py-2.5 border-b border-[#1E293B]">Eqpt No</th>
-                      <th className="px-3 py-2.5 border-b border-[#1E293B]">Qty / UOM</th>
-                      <th className="px-3 py-2.5 border-b border-[#1E293B]">Make / ERTO</th>
-                      <th className="px-3 py-2.5 border-b border-[#1E293B]">Class / Sheet</th>
+                      <th className="px-3 py-2.5 border-b border-[#CBD5E1]">SAP Stock No</th>
+                      <th className="px-3 py-2.5 border-b border-[#CBD5E1]">Maximo No</th>
+                      <th className="px-3 py-2.5 border-b border-[#CBD5E1]">Description</th>
+                      <th className="px-3 py-2.5 border-b border-[#CBD5E1]">Part Code / No</th>
+                      <th className="px-3 py-2.5 border-b border-[#CBD5E1]">Eqpt No</th>
+                      <th className="px-3 py-2.5 border-b border-[#CBD5E1]">Qty / UOM</th>
+                      <th className="px-3 py-2.5 border-b border-[#CBD5E1]">Make / ERTO</th>
+                      <th className="px-3 py-2.5 border-b border-[#CBD5E1]">Class / Sheet</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1E293B] tabular-nums">
+                  <tbody className="divide-y divide-[#E2E8F0] tabular-nums">
                     {pageRows.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="px-4 py-6 text-center text-[#94A3B8]">
+                        <td colSpan={8} className="px-4 py-6 text-center text-[#64748B]">
                           No rows in the uploaded workbooks matched your search.
                         </td>
                       </tr>
                     ) : (
                       pageRows.map((sp) => (
-                        <tr key={sp.id} className="hover:bg-[#162235]/50">
-                          <td className="px-3 py-2 font-mono font-bold text-[#38BDF8]">
+                        <tr key={sp.id} className="bg-white hover:bg-[#EFF6FF]/60">
+                          <td className="px-3 py-2 font-mono font-bold text-[#003B73]">
                             {sp.sapStockNo || '—'}
                           </td>
-                          <td className="px-3 py-2 font-mono text-[#CBD5E1]">
+                          <td className="px-3 py-2 font-mono text-[#334155]">
                             {sp.maximoStockNo || '—'}
                           </td>
-                          <td className="px-3 py-2 text-white max-w-[260px]">
+                          <td className="px-3 py-2 text-[#0F172A] max-w-[260px]">
                             {sp.shortDescription || '—'}
                           </td>
-                          <td className="px-3 py-2 font-mono text-[#CBD5E1]">
+                          <td className="px-3 py-2 font-mono text-[#334155]">
                             {sp.partCode || sp.partNo || '—'}
                           </td>
                           <td className="px-3 py-2 font-mono">
@@ -466,7 +477,7 @@ export function SparesHubPage({
                                     `?tag=${encodeURIComponent(sp.eqptNo)}`,
                                   )
                                 }
-                                className="text-[#38BDF8] hover:underline cursor-pointer"
+                                className="font-semibold text-[#003B73] hover:text-[#D9232E] hover:underline cursor-pointer"
                               >
                                 {sp.eqptNo}
                               </button>
@@ -474,13 +485,13 @@ export function SparesHubPage({
                               '—'
                             )}
                           </td>
-                          <td className="px-3 py-2 font-mono text-white whitespace-nowrap">
+                          <td className="px-3 py-2 font-mono text-[#0F172A] whitespace-nowrap">
                             {sp.qtyPerEqpt || '—'} {sp.uom}
                           </td>
-                          <td className="px-3 py-2 font-mono text-[#94A3B8]">
+                          <td className="px-3 py-2 font-mono text-[#475569]">
                             {sp.make || sp.erto || '—'}
                           </td>
-                          <td className="px-3 py-2 font-mono text-[#94A3B8]">
+                          <td className="px-3 py-2 font-mono text-[#475569]">
                             {sp.stockClass || sp.sheetName}
                           </td>
                         </tr>
@@ -490,7 +501,7 @@ export function SparesHubPage({
                 </table>
               </div>
 
-              <div className="px-4 py-3 bg-[#0B1220] border-t border-[#1E293B] flex items-center justify-between text-xs font-mono text-[#94A3B8] tabular-nums">
+              <div className="px-4 py-3 bg-[#F8FAFC] border-t border-[#CBD5E1] flex items-center justify-between text-xs font-mono text-[#475569] tabular-nums">
                 <span>
                   Page {safePageIdx + 1} of {totalPages} ·{' '}
                   {filteredSpares.length.toLocaleString()} Matches
@@ -500,7 +511,7 @@ export function SparesHubPage({
                     type="button"
                     disabled={safePageIdx === 0}
                     onClick={() => setPageIdx((p) => Math.max(0, p - 1))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#0F172A] border border-[#1E293B] rounded text-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-[#CBD5E1] rounded text-[#0F172A] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                     <span>Prev</span>
@@ -509,7 +520,7 @@ export function SparesHubPage({
                     type="button"
                     disabled={safePageIdx >= totalPages - 1}
                     onClick={() => setPageIdx((p) => Math.min(totalPages - 1, p + 1))}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#0F172A] border border-[#1E293B] rounded text-white disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-[#CBD5E1] rounded text-[#0F172A] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
                   >
                     <span>Next</span>
                     <ChevronRight className="w-3.5 h-3.5" />
@@ -524,15 +535,15 @@ export function SparesHubPage({
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left: Stock Class Directory (032–634) & Catalog Sheets */}
           <div className="lg:col-span-5 space-y-5">
-            <div className="bg-[#0F172A] border border-[#1E293B] rounded-lg p-5 space-y-3">
-              <div className="flex items-center gap-2">
-                <Layers className="w-4 h-4 text-[#D51920]" />
-                <h2 className="text-base font-semibold text-white">
+            <div className="portal-card">
+              <div className="card-hdr-teal px-4 py-2.5 flex items-center gap-2">
+                <Layers className="w-4 h-4 text-white" />
+                <h2 className="text-xs font-bold uppercase tracking-wider text-white">
                   Stock Classes Directory (032 – 634)
                 </h2>
               </div>
 
-              <div className="grid grid-cols-1 gap-2">
+              <div className="p-4 grid grid-cols-1 gap-2">
                 {STOCK_CLASS_DIRECTORY.map((cls) => {
                   const active = cls.code === selectedClassCode;
                   return (
@@ -542,30 +553,32 @@ export function SparesHubPage({
                       onClick={() => setSelectedClassCode(cls.code)}
                       className={`text-left p-3 rounded border transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#162235] border-[#38BDF8] text-white'
-                          : 'bg-[#0B1220] border-[#1E293B] text-[#CBD5E1] hover:border-[#334155]'
+                          ? 'bg-[#EFF6FF] border-[#003B73] text-[#0F172A]'
+                          : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#334155] hover:bg-white'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-white">
+                        <span className="text-xs font-semibold text-[#0F172A]">
                           {cls.label}
                         </span>
-                        <span className="font-mono text-[10px] text-[#38BDF8]">
+                        <span className="font-mono text-[11px] font-bold text-[#003B73]">
                           {cls.code}
                         </span>
                       </div>
-                      <p className="mt-1 text-[11px] text-[#94A3B8]">{cls.scope}</p>
+                      <p className="mt-1 text-[11px] text-[#475569]">{cls.scope}</p>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <div className="bg-[#0F172A] border border-[#1E293B] rounded-lg p-5 space-y-3">
-              <h2 className="text-base font-semibold text-white">
-                VRMP Seal, Bearing &amp; O-Ring Catalog Sheets
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="portal-card">
+              <div className="card-hdr-blue px-4 py-2.5">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-white">
+                  VRMP Seal, Bearing &amp; O-Ring Catalog Sheets
+                </h2>
+              </div>
+              <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {REFERENCE_CATALOG_SHEETS.map((sheet) => {
                   const active = sheet.id === selectedSheetId;
                   return (
@@ -575,14 +588,14 @@ export function SparesHubPage({
                       onClick={() => setSelectedSheetId(sheet.id)}
                       className={`text-left p-2.5 rounded border transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#162235] border-[#D51920] text-white'
-                          : 'bg-[#0B1220] border-[#1E293B] text-[#CBD5E1] hover:border-[#334155]'
+                          ? 'bg-[#EFF6FF] border-[#D9232E] text-[#0F172A]'
+                          : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#334155] hover:bg-white'
                       }`}
                     >
-                      <p className="font-mono text-xs font-bold text-white truncate">
+                      <p className="font-mono text-xs font-bold text-[#0F172A] truncate">
                         {sheet.sheetName}
                       </p>
-                      <p className="text-[10px] text-[#94A3B8] truncate">
+                      <p className="text-[10px] text-[#64748B] truncate">
                         {sheet.category}
                       </p>
                     </button>
@@ -594,18 +607,18 @@ export function SparesHubPage({
 
           {/* Right: Synchronized 3D Viewport + Sheet Metadata + Related Videos */}
           <div className="lg:col-span-7 space-y-5">
-            <div className="bg-[#0F172A] border border-[#1E293B] rounded-lg p-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="portal-card p-5 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-[11px] font-mono uppercase tracking-wider text-[#38BDF8]">
+                <p className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#003B73]">
                   Active Reference · {activeRefSheet.sheetName} · Class{' '}
                   {activeClassMeta.code}
                 </p>
-                <h3 className="text-lg font-semibold text-white">
+                <h3 className="text-lg font-bold text-[#0F172A]">
                   {activeClassMeta.label}
                 </h3>
-                <p className="mt-1 text-xs text-[#94A3B8]">
+                <p className="mt-1 text-xs text-[#475569]">
                   {activeRefSheet.description} Identifiers:{' '}
-                  <span className="font-mono text-white">
+                  <span className="font-mono font-semibold text-[#0F172A]">
                     {activeRefSheet.keyIdentifiers.join(' · ')}
                   </span>
                 </p>
@@ -613,7 +626,7 @@ export function SparesHubPage({
               <button
                 type="button"
                 onClick={() => onNavigate('/api-seal-plans')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#D51920] hover:bg-[#AD1117] rounded cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#D9232E] hover:bg-[#B8141E] rounded cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <Box className="w-3.5 h-3.5" />
                 <span>API 682 Seal Plans →</span>

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ShieldAlert } from 'lucide-react';
 import { Navbar } from './components/Navbar';
 import { VideoTheatreSection } from './components/VideoTheatreSection';
 import { MwpVideoCatalog } from './components/MwpVideoCatalog';
@@ -22,6 +21,10 @@ import { UnitsDirectoryPage } from './components/pages/UnitsDirectoryPage';
 import { EquipmentExplorerPage } from './components/pages/EquipmentExplorerPage';
 import { SparesHubPage } from './components/pages/SparesHubPage';
 import { Studio3DPage } from './components/pages/Studio3DPage';
+import { WorkshopSchedulePage } from './components/pages/WorkshopSchedulePage';
+import WorkshopReliabilityPage from './components/pages/WorkshopReliabilityPage';
+import { OverhaulingLibraryPage } from './components/pages/OverhaulingLibraryPage';
+import AuditTrailPage from './components/pages/AuditTrailPage';
 import type {
   MwpVideoItem,
   RotaryEquipmentSpec,
@@ -29,6 +32,7 @@ import type {
 } from './data/mwpContent';
 import type {
   AppRoute,
+  AuthSession,
   RotaryDatasetPayload,
   RotaryEquipmentRecord,
   SparePartRow,
@@ -49,6 +53,7 @@ import {
   parseAndStoreWorkbook,
   saveTagNote,
 } from './utils/sparesWorkbookStorage';
+import { setUnauthorizedHandler } from './utils/apiClient';
 import { stopVoice } from './utils/voiceNarrator';
 
 const VALID_ROUTES: AppRoute[] = [
@@ -57,6 +62,10 @@ const VALID_ROUTES: AppRoute[] = [
   '/equipment',
   '/spares',
   '/studio3d',
+  '/workshop',
+  '/reliability',
+  '/overhauling-library',
+  '/audit',
   '/mwp-videos',
   '/api-seal-plans',
   '/equipment-demos',
@@ -69,6 +78,10 @@ const LEGACY_HASH_MAP: Record<string, AppRoute> = {
   'api-seal-plans': '/api-seal-plans',
   'equipment-demos': '/equipment-demos',
   'add-videos': '/add-videos',
+  workshop: '/workshop',
+  reliability: '/reliability',
+  'overhauling-library': '/overhauling-library',
+  audit: '/audit',
 };
 
 function resolveRouteFromLocation(): { route: AppRoute; search: string } {
@@ -87,14 +100,14 @@ function resolveRouteFromLocation(): { route: AppRoute; search: string } {
 }
 
 export default function App() {
-  const prefersReducedMotion = useReducedMotion();
   const [introDone, setIntroDone] = useState(false);
   const [locationState, setLocationState] = useState(resolveRouteFromLocation);
   const [authStatus, setAuthStatus] = useState<'loading' | 'claim' | 'unlock'>(
     'loading',
   );
-  // Server-issued Bearer token held strictly in React state memory
-  const [authToken, setAuthToken] = useState<string | null>(null);
+  // Server-issued Bearer session held strictly in React state memory
+  const [authSession, setAuthSession] = useState<AuthSession | null>(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
   const [mwps, setMwps] = useState<MwpVideoItem[]>([]);
   const [safetyPillars, setSafetyPillars] = useState<SafetyPillar[]>([]);
   const [equipmentTypes, setEquipmentTypes] = useState<RotaryEquipmentSpec[]>(
@@ -115,7 +128,7 @@ export default function App() {
   const [customVideoUrls, setCustomVideoUrls] = useState<
     Record<string, string>
   >({});
-  const [dataLoading, setDataLoading] = useState(false);
+  const [dataLoading, setDataLoading] = useState(true);
   const [activeMwpId, setActiveMwpId] = useState<string>('');
   const [autoPlaySignal, setAutoPlaySignal] = useState(0);
   const [preferredViewMode, setPreferredViewMode] = useState<
@@ -179,27 +192,37 @@ export default function App() {
     checkAuthStatus();
   }, [checkAuthStatus]);
 
+  const clearClientSession = useCallback(() => {
+    stopVoice();
+    setAuthSession(null);
+    checkAuthStatus();
+  }, [checkAuthStatus]);
+
   useEffect(() => {
-    if (!authToken) return;
+    setUnauthorizedHandler(clearClientSession);
+    return () => setUnauthorizedHandler(null);
+  }, [clearClientSession]);
+
+  useEffect(() => {
     let mounted = true;
     const urlsToRevoke: string[] = [];
 
-    const loadProtectedPortalData = async () => {
+    const loadPortalData = async () => {
       setDataLoading(true);
       try {
-        const headers = { Authorization: `Bearer ${authToken}` };
+        const headers: Record<string, string> = {};
+        if (authSession?.token) {
+          headers.Authorization = `Bearer ${authSession.token}`;
+        }
         const [mwpRes, rotaryRes, storedSpares] = await Promise.all([
           fetch('/api/mwps', { headers }),
           fetch('/api/rotary-index', { headers }),
           loadStoredSpares(),
         ]);
 
-        if (mwpRes.status === 401 || rotaryRes.status === 401) {
+        if (authSession?.token && (mwpRes.status === 401 || rotaryRes.status === 401)) {
           if (mounted) {
-            setAuthToken(null);
-            setMwps([]);
-            setRotaryRecords([]);
-            await checkAuthStatus();
+            clearClientSession();
           }
           return;
         }
@@ -241,61 +264,43 @@ export default function App() {
       }
     };
 
-    loadProtectedPortalData();
+    loadPortalData();
 
     return () => {
       mounted = false;
       urlsToRevoke.forEach((u) => URL.revokeObjectURL(u));
     };
-  }, [authToken, checkAuthStatus]);
+  }, [authSession?.token, clearClientSession]);
 
-  const handleUnlocked = (token: string) => {
-    setAuthToken(token);
+  const handleUnlocked = (session: AuthSession) => {
+    setAuthSession(session);
     setAuthStatus('unlock');
   };
 
-  const handleLockPortal = () => {
-    stopVoice();
-    setAuthToken(null);
-    setMwps([]);
-    setRotaryRecords([]);
-    setSafetyPillars([]);
-    setEquipmentTypes([]);
-    setSealPlansMatrix([]);
-    setMaintenancePillars([]);
-    setActiveMwpId('');
-    checkAuthStatus();
+  const handleLockPortal = async () => {
+    const token = authSession?.token;
+    clearClientSession();
+    if (token) {
+      try {
+        await fetch('/api/auth/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch {
+        // Session already cleared client-side
+      }
+    }
   };
 
   if (!introDone) {
     return <IntroSplash onComplete={() => setIntroDone(true)} />;
   }
 
-  if (authStatus === 'loading') {
+  if (dataLoading && mwps.length === 0) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#0A111C] text-white gap-4">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#E8EEF5] text-[#003B73] gap-4">
         <HpclLogo size="lg" />
-        <p className="text-sm font-mono text-[#94A3B8]">
-          Checking HPCL Rotary Portal Security...
-        </p>
-      </div>
-    );
-  }
-
-  if (!authToken) {
-    return (
-      <PinGateScreen
-        mode={authStatus === 'claim' ? 'claim' : 'unlock'}
-        onUnlocked={handleUnlocked}
-      />
-    );
-  }
-
-  if (dataLoading || mwps.length === 0) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#0A111C] text-white gap-4">
-        <HpclLogo size="lg" />
-        <p className="text-sm font-mono text-[#94A3B8]">
+        <p className="text-sm font-mono font-semibold text-[#475569]">
           Loading HPCL Visakh Refinery Rotary Engineering Workspace...
         </p>
       </div>
@@ -325,12 +330,70 @@ export default function App() {
   };
 
   const handleOpenVideoInTheatre = (mwpId: string) => {
-    const found = mwps.find((m) => m.id === mwpId);
+    const normalized = mwpId.trim().toUpperCase();
+    const found = mwps.find(
+      (m) => m.id === mwpId || m.mwpCode.toUpperCase() === normalized,
+    );
     if (found) {
       handleSelectAndPlay(found, true);
     } else {
       navigateRoute('/mwp-videos');
     }
+  };
+
+  const handleGlobalSearch = (rawQuery: string) => {
+    const q = rawQuery.trim();
+    if (!q) return;
+    const upper = q.toUpperCase();
+    const matchedMwp = mwps.find(
+      (m) =>
+        m.mwpCode.toUpperCase() === upper ||
+        m.id.toUpperCase() === upper ||
+        (upper.startsWith('MWP') && m.mwpCode.toUpperCase().includes(upper)) ||
+        (upper.startsWith('RCFA') && m.mwpCode.toUpperCase().includes(upper)),
+    );
+    if (matchedMwp) {
+      handleSelectAndPlay(matchedMwp, true);
+      return;
+    }
+
+    if (/overhaul|dismantl|reassembl|ht motor|lt motor|training/i.test(q)) {
+      navigateRoute('/overhauling-library', `?q=${encodeURIComponent(q)}`);
+      return;
+    }
+
+    if (/mttr|mtbf|reliability|mis|breakdown|failure|operating\s*hour/i.test(q)) {
+      navigateRoute('/reliability', `?q=${encodeURIComponent(q)}`);
+      return;
+    }
+
+    if (/audit|override\s*log/i.test(q)) {
+      navigateRoute(
+        authSession?.role === 'ADMINISTRATOR' ? '/audit' : '/workshop',
+      );
+      return;
+    }
+
+    if (
+      /workshop|daily\s*schedule|3\s*pm|3pm|zone|carry\s*forward|welder|forklift/i.test(
+        q,
+      )
+    ) {
+      navigateRoute('/workshop');
+      return;
+    }
+
+    if (
+      /^\d{5,}$/.test(q) ||
+      /spare|bearing|seal|o-ring|gasket|stock|sap|maximo|class\s*\d|erto/i.test(
+        q,
+      )
+    ) {
+      navigateRoute('/spares', `?q=${encodeURIComponent(q)}`);
+      return;
+    }
+
+    navigateRoute('/equipment', `?q=${encodeURIComponent(q)}`);
   };
 
   const handleAttachVideoFile = async (itemId: string, file: File) => {
@@ -417,26 +480,60 @@ export default function App() {
     locationState.route === '/add-videos';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0A111C] text-[#F8FAFC]">
+    <div className="min-h-screen flex flex-col bg-[#E8EEF5] text-[#1E293B]">
       <Navbar
         currentRoute={locationState.route}
+        authSession={authSession}
         onNavigate={(r) => navigateRoute(r)}
         onLockPortal={handleLockPortal}
+        onOpenSignIn={() => setShowAuthModal(true)}
+        onGlobalSearch={handleGlobalSearch}
       />
 
+      {/* Live Refinery Ticker Strip */}
+      <div className="ticker-strip py-1.5 text-xs font-medium text-[#003B73]">
+        <div className="ticker-content">
+          <span className="inline-flex items-center gap-2">
+            <span className="bg-[#D9232E] text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
+              LIVE HUB
+            </span>
+            Rotary Dhanvantari Portal: Visakh Refinery Rotary Maintenance Hub —
+            5-Zone Daily Schedule (3:00 PM IST Auto-Lock), Equipment Master &amp;
+            Modifications, MTTR/MTBF Reliability &amp; MIS, and Interactive 3D
+            Overhauling Library.
+            &nbsp;&nbsp;|&nbsp;&nbsp;
+            {authSession ? (
+              <>
+                <span className="text-emerald-700 font-bold">ACTIVE SESSION:</span>{' '}
+                Emp {authSession.employeeId} (
+                {authSession.role === 'ADMINISTRATOR'
+                  ? 'Administrator'
+                  : 'Standard User'}
+                ) · Zero LTA &amp; 100% PM Compliance.
+              </>
+            ) : (
+              <>
+                <span className="text-emerald-700 font-bold">OPEN ACCESS:</span>{' '}
+                Portal Open for All Visakh Refinery Staff · Optional Admin Sign-In for Overrides &amp; Audit · Zero LTA &amp; 100% PM Compliance.
+              </>
+            )}
+          </span>
+        </div>
+      </div>
+
       {isTrainingRoute && (
-        <div className="bg-[#0B1220] border-b border-[#1E293B]">
+        <div className="bg-white border-b border-[#CBD5E1]">
           <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
             <button
               type="button"
               onClick={() => navigateRoute('/')}
-              className="inline-flex items-center gap-1.5 font-mono text-[#94A3B8] hover:text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 font-semibold text-[#003B73] hover:text-[#D9232E] cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Dashboard</span>
+              <span>Back to Portal Home</span>
             </button>
 
-            <div className="flex flex-wrap items-center gap-2 font-mono">
+            <div className="flex flex-wrap items-center gap-2">
               {(
                 [
                   ['/mwp-videos', 'MWP & RCFA Theatre'],
@@ -449,10 +546,10 @@ export default function App() {
                   key={r}
                   type="button"
                   onClick={() => navigateRoute(r)}
-                  className={`px-2.5 py-1 rounded border cursor-pointer ${
+                  className={`px-3 py-1 rounded border text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                     locationState.route === r
-                      ? 'bg-[#D51920] border-[#D51920] text-white font-semibold'
-                      : 'bg-[#0F172A] border-[#1E293B] text-[#94A3B8] hover:text-white'
+                      ? 'bg-[#003B73] border-[#003B73] text-white'
+                      : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#334155] hover:bg-[#E2E8F0]'
                   }`}
                 >
                   {label}
@@ -470,7 +567,9 @@ export default function App() {
             mwps={mwps}
             spareRows={spareRows}
             workbooks={workbooks}
+            authSession={authSession}
             onNavigate={navigateRoute}
+            onPlayMwp={handleOpenVideoInTheatre}
           />
         )}
 
@@ -495,6 +594,7 @@ export default function App() {
             spareRows={spareRows}
             hasUploadedWorkbooks={workbooks.length > 0}
             tagNotesMap={tagNotesMap}
+            authSession={authSession}
             initialTag={queryTag}
             initialUnit={queryUnit}
             initialQuery={queryText}
@@ -532,8 +632,70 @@ export default function App() {
           />
         )}
 
+        {locationState.route === '/workshop' && (
+          <WorkshopSchedulePage
+            authSession={authSession}
+            onNavigate={navigateRoute}
+          />
+        )}
+
+        {locationState.route === '/reliability' && (
+          <WorkshopReliabilityPage
+            authSession={authSession}
+            records={rotaryRecords}
+            onNavigate={navigateRoute}
+          />
+        )}
+
+        {locationState.route === '/overhauling-library' && (
+          <OverhaulingLibraryPage
+            authSession={authSession}
+            records={rotaryRecords}
+            initialQuery={queryText}
+            onNavigate={navigateRoute}
+          />
+        )}
+
+        {locationState.route === '/audit' &&
+          (authSession?.role === 'ADMINISTRATOR' ? (
+            <AuditTrailPage
+              authSession={authSession}
+              onNavigate={navigateRoute}
+            />
+          ) : (
+            <div className="mx-auto max-w-2xl px-4 py-12">
+              <div className="portal-card p-6 text-center space-y-3">
+                <ShieldAlert className="w-10 h-10 text-[#D9232E] mx-auto" />
+                <h2 className="text-lg font-extrabold text-[#003B73]">
+                  Administrator Privileges Required
+                </h2>
+                <p className="text-sm text-[#475569]">
+                  The full system Audit Log &amp; Change History is restricted to
+                  the authorized Administrator account (Employee ID{' '}
+                  <span className="font-mono font-bold">32003526</span>).
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAuthModal(true)}
+                    className="px-4 py-2 bg-[#D9232E] hover:bg-[#B8141E] text-white text-xs font-bold rounded cursor-pointer"
+                  >
+                    Sign In as Administrator
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigateRoute('/')}
+                    className="px-4 py-2 bg-[#003B73] text-white text-xs font-bold rounded cursor-pointer"
+                  >
+                    Return to Portal Home
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+
         {locationState.route === '/mwp-videos' && (
-          <div className="bg-white text-[#002247]">
+          <div className="bg-[#E8EEF5] text-[#1E293B]">
             <VideoTheatreSection
               mwps={mwps}
               activeMwp={activeMwp}
@@ -554,7 +716,7 @@ export default function App() {
         )}
 
         {locationState.route === '/api-seal-plans' && (
-          <div className="bg-white text-[#002247]">
+          <div className="bg-[#E8EEF5] text-[#1E293B]">
             <ApiSealPlansPage
               sealPlans={sealPlansMatrix}
               customVideoUrls={customVideoUrls}
@@ -564,7 +726,7 @@ export default function App() {
         )}
 
         {locationState.route === '/equipment-demos' && (
-          <div className="bg-white text-[#002247]">
+          <div className="bg-[#E8EEF5] text-[#1E293B]">
             <EquipmentDemosPage
               equipmentTypes={equipmentTypes}
               maintenancePillars={maintenancePillars}
@@ -575,47 +737,58 @@ export default function App() {
         )}
 
         {locationState.route === '/add-videos' && (
-          <div className="bg-white text-[#002247]">
+          <div className="bg-[#E8EEF5] text-[#1E293B]">
             <UploadMwpSection onAddCustomMwp={handleAddCustomMwp} />
           </div>
         )}
       </main>
 
-      {/* Shared Dark HPCL Footer across all Pages */}
-      <footer className="bg-[#060B13] text-white border-t border-[#1E293B]">
-        <div className="h-[2px] w-full bg-[#D51920]" />
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 py-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <motion.div
-              animate={
-                prefersReducedMotion
-                  ? undefined
-                  : { rotateY: [0, 14, -14, 0] }
-              }
-              transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-            >
-              <HpclLogo size="md" />
-            </motion.div>
-            <div className="space-y-0.5">
-              <p className="font-heading text-base font-bold text-white">
-                Rotary Dhanvantari
-              </p>
-              <p className="text-xs text-[#94A3B8]">
-                HPCL Visakh Refinery · Units, Rotary Bearings, Spares, 3D Studio &amp; MWP/RCFA
-              </p>
+      {/* Corporate Intranet Footer */}
+      <footer className="bg-[#002855] text-blue-100 border-t-4 border-[#D9232E] py-4 px-4 text-xs">
+        <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
+          <div className="flex items-center gap-3">
+            <HpclLogo size="md" />
+            <div>
+              <div className="font-bold text-white text-sm">
+                Rotary Dhanvantari — Digital Reliability &amp; 3D Maintenance
+                Portal
+              </div>
+              <div className="text-blue-200 mt-0.5">
+                Hindustan Petroleum Corporation Limited | Visakh Refinery —
+                Rotary Maintenance Department
+              </div>
             </div>
           </div>
 
-          <div className="space-y-0.5 sm:text-right">
-            <p className="text-xs font-semibold text-white">
-              Credits: SASI KUMAR
-            </p>
-            <p className="text-xs text-[#94A3B8] tabular-nums">
-              © {new Date().getFullYear()} Rotary Dhanvantari · HPCL Rotary Maintenance
-            </p>
+          <div className="sm:text-right">
+            <div className="font-semibold text-white">
+              Initiated &amp; Built by Mekala Sasi Kumar (Emp. No. 32003526)
+            </div>
+            <div className="text-[11px] text-blue-200 mt-0.5 tabular-nums">
+              Zero LTA · 100% PM Compliance · © {new Date().getFullYear()} HPCL
+              Visakh Refinery
+            </div>
           </div>
         </div>
       </footer>
+
+      {showAuthModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Employee / Administrator Sign In"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/70 p-4"
+        >
+          <PinGateScreen
+            mode={authStatus === 'claim' ? 'claim' : 'unlock'}
+            onUnlocked={(session) => {
+              handleUnlocked(session);
+              setShowAuthModal(false);
+            }}
+            onCancel={() => setShowAuthModal(false)}
+          />
+        </div>
+      )}
     </div>
   );
 }
