@@ -1,0 +1,37 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.390
+MWP-ROT-21, Precision Shaft Alignment (Reverse Dial Indicator & Laser Method).
+
+00:00:06.390 --> 00:00:09.170
+Pre-Checks & Soft-Foot Correction.
+
+00:00:09.170 --> 00:00:13.430
+Clean baseplate pads, verify <= 4 SS shims per foot,
+
+00:00:13.430 --> 00:00:20.880
+loosen one hold-down bolt at a time with dial gauge on foot and shim until lift <= 0.05 mm.
+
+00:00:20.880 --> 00:00:27.260
+Hold Point: Zero soft foot and pipe strain BEFORE touching coupling alignment!
+
+00:00:27.260 --> 00:00:29.540
+Sag Check & 0-90-180-270 Sweep.
+
+00:00:29.540 --> 00:00:37.700
+Zero indicator sag on solid calibration bar, clamp brackets rigidly, rotate shafts together across 4 quadrants,
+
+00:00:37.700 --> 00:00:40.350
+and verify Top+Bottom == Left+Right.
+
+00:00:40.350 --> 00:00:43.800
+Thermal Growth Target & Final Sign-Off.
+
+00:00:43.800 --> 00:00:49.380
+Apply OEM cold vertical offset for hot hydrocarbon/steam pumps,
+
+00:00:49.380 --> 00:00:56.900
+verify final parallel/angular TIR <= 0.03 mm (<= 3000 RPM) / <= 0.02 mm (> 3000 RPM).
+
+00:00:56.900 --> 00:01:04.780
+Key safety note: LOTO rack-out driver breaker during entire barring & shimming operation.

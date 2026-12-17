@@ -1,0 +1,2008 @@
+{
+  "mwp-rot-13": {
+    "id": "mwp-rot-13",
+    "group": "mwp",
+    "audioUrl": "/assets/audio/mwp/mwp-rot-13.mp3",
+    "subtitlesUrl": "/assets/subtitles/mwp/mwp-rot-13.vtt",
+    "durationSec": 44,
+    "durationLabel": "00:44",
+    "chapterTimeSecs": [
+      0,
+      18
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 6.42,
+        "text": "MWP-ROT-13, Overhaul of Radial Split Between-Bearings Pumps (API 610 BB2 / BB3 / BB5)."
+      },
+      {
+        "startSec": 6.42,
+        "endSec": 9.03,
+        "text": "Rotor Removal & Balance Drum Check."
+      },
+      {
+        "startSec": 9.03,
+        "endSec": 18.36,
+        "text": "Lift rotor strictly horizontally with nylon slings, log all inter-stage throttling bush and balance piston radial clearances."
+      },
+      {
+        "startSec": 18.36,
+        "endSec": 21.06,
+        "text": "Dynamic Balance & Axial Float Check."
+      },
+      {
+        "startSec": 21.06,
+        "endSec": 28.77,
+        "text": "Perform bump-check after rotor installation to verify total axial float matches OEM cold-setting value,"
+      },
+      {
+        "startSec": 28.77,
+        "endSec": 31.54,
+        "text": "then bolt parting plane sequentially."
+      },
+      {
+        "startSec": 31.54,
+        "endSec": 36.93,
+        "text": "Hold Point: Check both DE & NDE seal chambers concentric within 0.08 mm."
+      },
+      {
+        "startSec": 36.93,
+        "endSec": 43.82,
+        "text": "Key safety note: Use calibrated hydraulic torque wrench on high-pressure barrel cover studs."
+      }
+    ]
+  },
+  "mwp-rot-08": {
+    "id": "mwp-rot-08",
+    "group": "mwp",
+    "audioUrl": "/assets/audio/mwp/mwp-rot-08.mp3",
+    "subtitlesUrl": "/assets/subtitles/mwp/mwp-rot-08.vtt",
+    "durationSec": 46,
+    "durationLabel": "00:46",
+    "chapterTimeSecs": [
+      0,
+      20
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 5.62,
+        "text": "MWP-ROT-08, Drive-End Mechanical Seal Installation on Radial Split Pumps."
+      },
+      {
+        "startSec": 5.62,
+        "endSec": 8.62,
+        "text": "Seal Chamber Runout & Bore Cleanliness."
+      },
+      {
+        "startSec": 8.62,
+        "endSec": 20.02,
+        "text": "Measure shaft runout (<= 0.03 mm) and seal chamber face perpendicularity (<= 0.05 mm TIR) using magnetic dial indicator prior to mounting cartridge."
+      },
+      {
+        "startSec": 20.02,
+        "endSec": 21.9,
+        "text": "Cartridge Mounting & Torque."
+      },
+      {
+        "startSec": 21.9,
+        "endSec": 30.2,
+        "text": "Lubricate Viton/Kalrez O-rings lightly with silicone-compatible lube, slide cartridge smoothly onto sleeve without cocking,"
+      },
+      {
+        "startSec": 30.2,
+        "endSec": 32.42,
+        "text": "and torque gland nuts cross-wise."
+      },
+      {
+        "startSec": 32.42,
+        "endSec": 39.03,
+        "text": "Hold Point: Remove setting clips ONLY AFTER impeller axial position & coupling hub gap are locked."
+      },
+      {
+        "startSec": 39.03,
+        "endSec": 45.5,
+        "text": "Key safety note: Inspect lapped SiC/Carbon seal faces under optical flat or dry lint-free cloth."
+      }
+    ]
+  },
+  "mwp-rot-20": {
+    "id": "mwp-rot-20",
+    "group": "mwp",
+    "audioUrl": "/assets/audio/mwp/mwp-rot-20.mp3",
+    "subtitlesUrl": "/assets/subtitles/mwp/mwp-rot-20.vtt",
+    "durationSec": 46,
+    "durationLabel": "00:46",
+    "chapterTimeSecs": [
+      0,
+      18
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 5.82,
+        "text": "MWP-ROT-20, Overhauling of Back-Pressure & Condensing Steam Turbines (< 200 kW)."
+      },
+      {
+        "startSec": 5.82,
+        "endSec": 8.51,
+        "text": "Trip Mechanism & Governor Inspection."
+      },
+      {
+        "startSec": 8.51,
+        "endSec": 17.67,
+        "text": "Clean emergency overspeed trip plunger, check spring tension, verify quick-closing trip valve stem freedom (no steam galling)."
+      },
+      {
+        "startSec": 17.67,
+        "endSec": 20.44,
+        "text": "Carbon Ring Seals & Thrust Bump Check."
+      },
+      {
+        "startSec": 20.44,
+        "endSec": 27.43,
+        "text": "Fit carbon gland rings with OEM diametral butt gap, verify rotor axial clearance via dial gauge,"
+      },
+      {
+        "startSec": 27.43,
+        "endSec": 32.31,
+        "text": "and conduct uncoupled solo run overspeed trip test at 110–112% RPM."
+      },
+      {
+        "startSec": 32.31,
+        "endSec": 38.72,
+        "text": "Hold Point: Witness mandatory uncoupled overspeed trip at 110–112% before coupling pump."
+      },
+      {
+        "startSec": 38.72,
+        "endSec": 46.22,
+        "text": "Key safety note: Double-isolate inlet HP steam and exhaust headers + open casing drains before opening."
+      }
+    ]
+  },
+  "mwp-rot-06": {
+    "id": "mwp-rot-06",
+    "group": "mwp",
+    "audioUrl": "/assets/audio/mwp/mwp-rot-06.mp3",
+    "subtitlesUrl": "/assets/subtitles/mwp/mwp-rot-06.vtt",
+    "durationSec": 58,
+    "durationLabel": "00:58",
+    "chapterTimeSecs": [
+      0,
+      18,
+      36
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 5.37,
+        "text": "MWP-ROT-06, Complete Overhaul of Back Pull-Out Centrifugal Pumps (API 610 OH2)."
+      },
+      {
+        "startSec": 5.37,
+        "endSec": 7.54,
+        "text": "Spacer Pull-Out & Match Marking."
+      },
+      {
+        "startSec": 7.54,
+        "endSec": 11.68,
+        "text": "Punch match-marks on coupling hubs, casing-to-frame register,"
+      },
+      {
+        "startSec": 11.68,
+        "endSec": 17.52,
+        "text": "and remove back pull-out assembly cleanly without disturbing suction/discharge piping."
+      },
+      {
+        "startSec": 17.52,
+        "endSec": 19.93,
+        "text": "Shaft TIR & Wear Ring Clearances."
+      },
+      {
+        "startSec": 19.93,
+        "endSec": 24.96,
+        "text": "Clean shaft journals, mount between V-blocks, verify TIR <= 0.025 mm,"
+      },
+      {
+        "startSec": 24.96,
+        "endSec": 29.78,
+        "text": "and check casing/impeller wear ring clearance per API 610 Table 6."
+      },
+      {
+        "startSec": 29.78,
+        "endSec": 36.12,
+        "text": "Hold Point: Witness impeller dynamic balancing to ISO 1940 G2.5 if trimmed or repaired."
+      },
+      {
+        "startSec": 36.12,
+        "endSec": 39.05,
+        "text": "Induction Bearing Shrink Fit (110°C)."
+      },
+      {
+        "startSec": 39.05,
+        "endSec": 47.19,
+        "text": "Heat DE radial & NDE paired angular contact (BECBJ back-to-back) bearings in induction heater <= 110°C,"
+      },
+      {
+        "startSec": 47.19,
+        "endSec": 51.85,
+        "text": "slide flush against shaft shoulder, and set axial end-play."
+      },
+      {
+        "startSec": 51.85,
+        "endSec": 58.42,
+        "text": "Key safety note: Never heat rolling element bearings with open oxy-acetylene flame."
+      }
+    ]
+  },
+  "mwp-rot-02": {
+    "id": "mwp-rot-02",
+    "group": "mwp",
+    "audioUrl": "/assets/audio/mwp/mwp-rot-02.mp3",
+    "subtitlesUrl": "/assets/subtitles/mwp/mwp-rot-02.vtt",
+    "durationSec": 60,
+    "durationLabel": "01:00",
+    "chapterTimeSecs": [
+      0,
+      25,
+      41
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 5.67,
+        "text": "MWP-ROT-02, Gland Packing Replacement of Centrifugal & Reciprocating Pumps."
+      },
+      {
+        "startSec": 5.67,
+        "endSec": 7.94,
+        "text": "LOTO & Old Packing Extraction."
+      },
+      {
+        "startSec": 7.94,
+        "endSec": 17.32,
+        "text": "Confirm positive suction/discharge isolation, bleed cavity to zero pressure, extract old rings with flexible corkscrew hook,"
+      },
+      {
+        "startSec": 17.32,
+        "endSec": 19.06,
+        "text": "and clean shaft sleeve."
+      },
+      {
+        "startSec": 19.06,
+        "endSec": 25.49,
+        "text": "Hold Point: Inspect sleeve TIR <= 0.03 mm; replace sleeve if grooving exceeds 0.3 mm."
+      },
+      {
+        "startSec": 25.49,
+        "endSec": 28.02,
+        "text": "Ring Cutting & 90°/120° Stagger."
+      },
+      {
+        "startSec": 28.02,
+        "endSec": 35.9,
+        "text": "Wrap PTFE-graphite braided packing around mandrel of exact shaft sleeve OD, cut cleanly at 45° bias,"
+      },
+      {
+        "startSec": 35.9,
+        "endSec": 41.42,
+        "text": "and seat rings individually positioning lantern ring under flush port."
+      },
+      {
+        "startSec": 41.42,
+        "endSec": 43.43,
+        "text": "Controlled Leak-Off Setting."
+      },
+      {
+        "startSec": 43.43,
+        "endSec": 49.09,
+        "text": "Draw gland follower evenly, then back off nuts to finger-tight before start-up."
+      },
+      {
+        "startSec": 49.09,
+        "endSec": 54.17,
+        "text": "Adjust gradually during run-in for steady 15–40 drops/min cooling drip."
+      },
+      {
+        "startSec": 54.17,
+        "endSec": 60.05,
+        "text": "Key safety note: Electrical LOTO rack-out + positive blind/double block and bleed."
+      }
+    ]
+  },
+  "mwp-rot-21": {
+    "id": "mwp-rot-21",
+    "group": "mwp",
+    "audioUrl": "/assets/audio/mwp/mwp-rot-21.mp3",
+    "subtitlesUrl": "/assets/subtitles/mwp/mwp-rot-21.vtt",
+    "durationSec": 65,
+    "durationLabel": "01:05",
+    "chapterTimeSecs": [
+      0,
+      27,
+      40
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 6.39,
+        "text": "MWP-ROT-21, Precision Shaft Alignment (Reverse Dial Indicator & Laser Method)."
+      },
+      {
+        "startSec": 6.39,
+        "endSec": 9.17,
+        "text": "Pre-Checks & Soft-Foot Correction."
+      },
+      {
+        "startSec": 9.17,
+        "endSec": 13.43,
+        "text": "Clean baseplate pads, verify <= 4 SS shims per foot,"
+      },
+      {
+        "startSec": 13.43,
+        "endSec": 20.88,
+        "text": "loosen one hold-down bolt at a time with dial gauge on foot and shim until lift <= 0.05 mm."
+      },
+      {
+        "startSec": 20.88,
+        "endSec": 27.26,
+        "text": "Hold Point: Zero soft foot and pipe strain BEFORE touching coupling alignment!"
+      },
+      {
+        "startSec": 27.26,
+        "endSec": 29.54,
+        "text": "Sag Check & 0-90-180-270 Sweep."
+      },
+      {
+        "startSec": 29.54,
+        "endSec": 37.7,
+        "text": "Zero indicator sag on solid calibration bar, clamp brackets rigidly, rotate shafts together across 4 quadrants,"
+      },
+      {
+        "startSec": 37.7,
+        "endSec": 40.35,
+        "text": "and verify Top+Bottom == Left+Right."
+      },
+      {
+        "startSec": 40.35,
+        "endSec": 43.8,
+        "text": "Thermal Growth Target & Final Sign-Off."
+      },
+      {
+        "startSec": 43.8,
+        "endSec": 49.38,
+        "text": "Apply OEM cold vertical offset for hot hydrocarbon/steam pumps,"
+      },
+      {
+        "startSec": 49.38,
+        "endSec": 56.9,
+        "text": "verify final parallel/angular TIR <= 0.03 mm (<= 3000 RPM) / <= 0.02 mm (> 3000 RPM)."
+      },
+      {
+        "startSec": 56.9,
+        "endSec": 64.78,
+        "text": "Key safety note: LOTO rack-out driver breaker during entire barring & shimming operation."
+      }
+    ]
+  },
+  "mwp-rot-22": {
+    "id": "mwp-rot-22",
+    "group": "mwp",
+    "audioUrl": "/assets/audio/mwp/mwp-rot-22.mp3",
+    "subtitlesUrl": "/assets/subtitles/mwp/mwp-rot-22.vtt",
+    "durationSec": 32,
+    "durationLabel": "00:32",
+    "chapterTimeSecs": [
+      0,
+      15
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 5.16,
+        "text": "MWP-ROT-22, Cartridge & Pusher Mechanical Seal Assembly for Back Pull-Out Pumps."
+      },
+      {
+        "startSec": 5.16,
+        "endSec": 7.36,
+        "text": "Working Length & Sleeve Pre-Check."
+      },
+      {
+        "startSec": 7.36,
+        "endSec": 14.72,
+        "text": "Verify stuffing box depth and scribe axial working-length reference mark on sleeve before seating stationary seat."
+      },
+      {
+        "startSec": 14.72,
+        "endSec": 16.92,
+        "text": "Cartridge Clip Removal & Air Test."
+      },
+      {
+        "startSec": 16.92,
+        "endSec": 24.04,
+        "text": "Pressure-test assembled seal cavity with N2 at 1.5–2 bar with soapy water, tighten drive collar screws evenly,"
+      },
+      {
+        "startSec": 24.04,
+        "endSec": 27.79,
+        "text": "and remove orange/red spacer clips after coupling spacing."
+      },
+      {
+        "startSec": 27.79,
+        "endSec": 32.26,
+        "text": "Key safety note: Never strike carbide seal faces with metallic tools."
+      }
+    ]
+  },
+  "mwp-rot-26": {
+    "id": "mwp-rot-26",
+    "group": "mwp",
+    "audioUrl": "/assets/audio/mwp/mwp-rot-26.mp3",
+    "subtitlesUrl": "/assets/subtitles/mwp/mwp-rot-26.vtt",
+    "durationSec": 39,
+    "durationLabel": "00:39",
+    "chapterTimeSecs": [
+      0,
+      20
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 6.75,
+        "text": "MWP-ROT-26, Dynamic Balancing of Centrifugal Pump Impellers, Fans & Turbine Rotors."
+      },
+      {
+        "startSec": 6.75,
+        "endSec": 9.68,
+        "text": "Mandrel Setup & Half-Key Convention."
+      },
+      {
+        "startSec": 9.68,
+        "endSec": 19.68,
+        "text": "Fit dedicated half-key in shaft keyway, check mandrel journal runout <= 0.01 mm, and set ISO 1940 residual unbalance limit."
+      },
+      {
+        "startSec": 19.68,
+        "endSec": 22.63,
+        "text": "Dual-Plane Trim & Certificate Sign-Off."
+      },
+      {
+        "startSec": 22.63,
+        "endSec": 31.68,
+        "text": "Trim heavy spot uniformly on shroud outside edge (never notch hub fillets) until both planes read well below G2.5 limit."
+      },
+      {
+        "startSec": 31.68,
+        "endSec": 38.54,
+        "text": "Key safety note: Verify full-speed guard enclosure latched before spinning balancing drive."
+      }
+    ]
+  },
+  "mwp-rot-28": {
+    "id": "mwp-rot-28",
+    "group": "mwp",
+    "audioUrl": "/assets/audio/mwp/mwp-rot-28.mp3",
+    "subtitlesUrl": "/assets/subtitles/mwp/mwp-rot-28.vtt",
+    "durationSec": 38,
+    "durationLabel": "00:38",
+    "chapterTimeSecs": [
+      0,
+      15
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 5.06,
+        "text": "MWP-ROT-28, Overhaul of GE Frame-III Gas Turbine Load Gearbox & Journal Bearings."
+      },
+      {
+        "startSec": 5.06,
+        "endSec": 7.37,
+        "text": "Casing Split & Lube Spray Inspection."
+      },
+      {
+        "startSec": 7.37,
+        "endSec": 14.8,
+        "text": "Lift top gear case vertically on guide dowels, clear oil spray nozzles, and verify gear teeth free of pitting/spalling."
+      },
+      {
+        "startSec": 14.8,
+        "endSec": 17.47,
+        "text": "Blueing Pattern & Backlash Verification."
+      },
+      {
+        "startSec": 17.47,
+        "endSec": 21.26,
+        "text": "Roll pinion lightly against bull gear with Prussian blue;"
+      },
+      {
+        "startSec": 21.26,
+        "endSec": 26.66,
+        "text": "confirm >= 80% uniform contact across pitch line and backlash within OEM drawing."
+      },
+      {
+        "startSec": 26.66,
+        "endSec": 32.25,
+        "text": "Hold Point: Flush gearbox lube oil header until 100-mesh strainer shows zero debris."
+      },
+      {
+        "startSec": 32.25,
+        "endSec": 37.85,
+        "text": "Key safety note: Verify lube oil pumps locked out & gearbox vents open before entry."
+      }
+    ]
+  },
+  "rcfa-171-p-101a": {
+    "id": "rcfa-171-p-101a",
+    "group": "mwp",
+    "audioUrl": "/assets/audio/mwp/rcfa-171-p-101a.mp3",
+    "subtitlesUrl": "/assets/subtitles/mwp/rcfa-171-p-101a.vtt",
+    "durationSec": 56,
+    "durationLabel": "00:56",
+    "chapterTimeSecs": [
+      0,
+      25
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 8.48,
+        "text": "RCFA-171-P-101A, RCFA Case: 171-P-101A Repeated Mechanical Seal & Bearing Failure."
+      },
+      {
+        "startSec": 8.48,
+        "endSec": 12.62,
+        "text": "Failure Evidence & Seal Face Inspection."
+      },
+      {
+        "startSec": 12.62,
+        "endSec": 24.52,
+        "text": "Radial thermal heat-checking observed on SiC mating ring and heavy coke accumulation inside Plan 11 orifice nipple."
+      },
+      {
+        "startSec": 24.52,
+        "endSec": 27.65,
+        "text": "Corrective CAPA Implemented."
+      },
+      {
+        "startSec": 27.65,
+        "endSec": 39.05,
+        "text": "Flushed Plan 11 tubing, drilled orifice >= 3.2 mm, corrected piping strain below 0.04 mm (MWP-ROT-36),"
+      },
+      {
+        "startSec": 39.05,
+        "endSec": 45.64,
+        "text": "and installed back-to-back (<>) thrust pair per MWP-ROT-06."
+      },
+      {
+        "startSec": 45.64,
+        "endSec": 55.7,
+        "text": "Key safety note: Always log orifice bore ID & flush flow temperature during commissioning."
+      }
+    ]
+  },
+  "mwp-rot-38": {
+    "id": "mwp-rot-38",
+    "group": "mwp",
+    "audioUrl": "/assets/audio/mwp/mwp-rot-38.mp3",
+    "subtitlesUrl": "/assets/subtitles/mwp/mwp-rot-38.vtt",
+    "durationSec": 56,
+    "durationLabel": "00:56",
+    "chapterTimeSecs": [
+      0,
+      23
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 7.45,
+        "text": "MWP-ROT-38, Reciprocating Compressors PM Checks in DHDS & Hydrocracker Units."
+      },
+      {
+        "startSec": 7.45,
+        "endSec": 10.64,
+        "text": "Crosshead Clearance & Rod Runout."
+      },
+      {
+        "startSec": 10.64,
+        "endSec": 23.13,
+        "text": "Bar crank to TDC/BDC, log top & bottom crosshead shoe clearances, and measure horizontal/vertical piston rod runout (<= 0.03 mm)."
+      },
+      {
+        "startSec": 23.13,
+        "endSec": 26.63,
+        "text": "Suction/Discharge Valves & Rod Packing."
+      },
+      {
+        "startSec": 26.63,
+        "endSec": 34.46,
+        "text": "Check valve seats for H2S/polymer fouling, leak-test valve plates with kerosene/vacuum,"
+      },
+      {
+        "startSec": 34.46,
+        "endSec": 38.95,
+        "text": "inspect PTFE rider rings & segmented packing cups."
+      },
+      {
+        "startSec": 38.95,
+        "endSec": 46.96,
+        "text": "Hold Point: Always nitrogen-purge distance piece & crankcase before box-up in H2 service."
+      },
+      {
+        "startSec": 46.96,
+        "endSec": 56.04,
+        "text": "Key safety note: Hydrogen service LEL gas test = 0% + positive blinds installed at suction/discharge."
+      }
+    ]
+  },
+  "mwp-soot-blowers": {
+    "id": "mwp-soot-blowers",
+    "group": "mwp",
+    "audioUrl": "/assets/audio/mwp/mwp-soot-blowers.mp3",
+    "subtitlesUrl": "/assets/subtitles/mwp/mwp-soot-blowers.vtt",
+    "durationSec": 61,
+    "durationLabel": "01:01",
+    "chapterTimeSecs": [
+      0,
+      20,
+      40
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 5.74,
+        "text": "MWP-SOOT-01, Retractable & Rotary Soot Blowers Overhauling & PM Checks."
+      },
+      {
+        "startSec": 5.74,
+        "endSec": 8.9,
+        "text": "Lance Tube Straightness & Wallbox Seal."
+      },
+      {
+        "startSec": 8.9,
+        "endSec": 19.74,
+        "text": "Inspect alloy lance tube for thermal sag or nozzle erosion, verify wallbox air-seal pressure, and grease carriage rack & pinion track."
+      },
+      {
+        "startSec": 19.74,
+        "endSec": 22.74,
+        "text": "Poppet Steam Valve & Limit Switch PM."
+      },
+      {
+        "startSec": 22.74,
+        "endSec": 32.93,
+        "text": "Lap poppet valve seat against passing steam, replace braided feed-tube packing, and test forward/park limit switches manually."
+      },
+      {
+        "startSec": 32.93,
+        "endSec": 39.89,
+        "text": "Hold Point: Confirm positive home-park interlock so lance clears radiant furnace zone."
+      },
+      {
+        "startSec": 39.89,
+        "endSec": 42.39,
+        "text": "Gearbox Oil & Hand-Crank Trial."
+      },
+      {
+        "startSec": 42.39,
+        "endSec": 52.34,
+        "text": "Top up carriage bevel gearbox with ISO VG 320 EP oil, bar full travel stroke smoothly, and verify steam-opening cam timing."
+      },
+      {
+        "startSec": 52.34,
+        "endSec": 60.67,
+        "text": "Key safety note: Isolate atomizing/blowing steam root valve & bleed bonnet before opening poppet valve."
+      }
+    ]
+  },
+  "mwp-rot-36": {
+    "id": "mwp-rot-36",
+    "group": "mwp",
+    "audioUrl": "/assets/audio/mwp/mwp-rot-36.mp3",
+    "subtitlesUrl": "/assets/subtitles/mwp/mwp-rot-36.vtt",
+    "durationSec": 56,
+    "durationLabel": "00:56",
+    "chapterTimeSecs": [
+      0,
+      23
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 7.6,
+        "text": "MWP-ROT-36, Rectification of Piping Strain on Centrifugal Pumps (<= 0.05 mm Limit)."
+      },
+      {
+        "startSec": 7.6,
+        "endSec": 10.53,
+        "text": "Coupling Dial Indicator Rigging."
+      },
+      {
+        "startSec": 10.53,
+        "endSec": 22.8,
+        "text": "Mount two dial indicators at 12 o’clock and 3 o’clock on pump coupling hub (with coupling disconnected) zeroed to baseplate reference."
+      },
+      {
+        "startSec": 22.8,
+        "endSec": 26.92,
+        "text": "Flange Bolt Torque & Spring Hanger Adjustment."
+      },
+      {
+        "startSec": 26.92,
+        "endSec": 36.51,
+        "text": "Loosen and cross-torque suction & discharge flange bolts; if shaft deflection exceeds 0.05 mm (50 microns),"
+      },
+      {
+        "startSec": 36.51,
+        "endSec": 41.26,
+        "text": "adjust pipe spring hangers/supports before alignment."
+      },
+      {
+        "startSec": 41.26,
+        "endSec": 48.07,
+        "text": "Hold Point: Mandatory <= 0.05 mm coupling deflection under tightened piping!"
+      },
+      {
+        "startSec": 48.07,
+        "endSec": 56.23,
+        "text": "Key safety note: Confirm flanges drained and depressurized before cracking any flange stud."
+      }
+    ]
+  },
+  "mwp-afc-fans": {
+    "id": "mwp-afc-fans",
+    "group": "mwp",
+    "audioUrl": "/assets/audio/mwp/mwp-afc-fans.mp3",
+    "subtitlesUrl": "/assets/subtitles/mwp/mwp-afc-fans.vtt",
+    "durationSec": 77,
+    "durationLabel": "01:17",
+    "chapterTimeSecs": [
+      0,
+      24,
+      50
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 6.56,
+        "text": "MWP-AFC-01, Air Fin Cooler (AFC) Fans PM Checks, Blade Pitch & Drive Overhaul."
+      },
+      {
+        "startSec": 6.56,
+        "endSec": 9.84,
+        "text": "Belt Tension, Sheaves & Plumber Blocks."
+      },
+      {
+        "startSec": 9.84,
+        "endSec": 19.42,
+        "text": "Inspect HTD/V-belts for glazing or frayed cords, verify laser/straight-edge alignment between motor & fan sheaves,"
+      },
+      {
+        "startSec": 19.42,
+        "endSec": 23.96,
+        "text": "and check SN/SAF spherical roller pillow-block grease."
+      },
+      {
+        "startSec": 23.96,
+        "endSec": 27.46,
+        "text": "FRP Blade Pitch Angle & Tip Clearance."
+      },
+      {
+        "startSec": 27.46,
+        "endSec": 31.79,
+        "text": "Clean FRP blades, check root hub U-bolt torque,"
+      },
+      {
+        "startSec": 31.79,
+        "endSec": 41.82,
+        "text": "and set every blade pitch angle with digital protractor within ±0.2° to eliminate aerodynamic beat vibration."
+      },
+      {
+        "startSec": 41.82,
+        "endSec": 49.83,
+        "text": "Hold Point: Maintain blade tip-to-shroud radial clearance 12–18 mm uniform across 360°."
+      },
+      {
+        "startSec": 49.83,
+        "endSec": 53.82,
+        "text": "Dynamic Vibration & Amp Draw Verification."
+      },
+      {
+        "startSec": 53.82,
+        "endSec": 65.7,
+        "text": "Verify motor full-load current <= nameplate FLA after blade pitch adjustment and log fan structure vibration <= 4.5 mm/s RMS."
+      },
+      {
+        "startSec": 65.7,
+        "endSec": 76.54,
+        "text": "Key safety note: Apply both Electrical LOTO and positive mechanical anti-rotation fan lock before climbing plenum."
+      }
+    ]
+  },
+  "mwp-ht-lt-motors": {
+    "id": "mwp-ht-lt-motors",
+    "group": "mwp",
+    "audioUrl": "/assets/audio/mwp/mwp-ht-lt-motors.mp3",
+    "subtitlesUrl": "/assets/subtitles/mwp/mwp-ht-lt-motors.vtt",
+    "durationSec": 78,
+    "durationLabel": "01:18",
+    "chapterTimeSecs": [
+      0,
+      24,
+      52
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 6.65,
+        "text": "MWP-MOT-01, HT (6.6kV / 3.3kV) & LT (415V) Induction Motors Mechanical PM Checks."
+      },
+      {
+        "startSec": 6.65,
+        "endSec": 9.93,
+        "text": "Bearing Sound, Vibration & Grease Purge."
+      },
+      {
+        "startSec": 9.93,
+        "endSec": 17.24,
+        "text": "Check SPM/ultrasonic bearing noise & tri-axial vibration; open lower grease relief drain,"
+      },
+      {
+        "startSec": 17.24,
+        "endSec": 23.97,
+        "text": "purge metered lithium-complex grease on running LT motors, and check HT oil rings."
+      },
+      {
+        "startSec": 23.97,
+        "endSec": 27.04,
+        "text": "NDE Bearing Insulation & Air Gap."
+      },
+      {
+        "startSec": 27.04,
+        "endSec": 29.38,
+        "text": "On HT motors (>= 3.3 kV),"
+      },
+      {
+        "startSec": 29.38,
+        "endSec": 43.09,
+        "text": "test NDE ceramic/PEEK insulation resistance (> 10 MΩ) to prevent shaft-current bearing fluting and log 4-quadrant stator/rotor air gap within ±10%."
+      },
+      {
+        "startSec": 43.09,
+        "endSec": 51.67,
+        "text": "Hold Point: Never bridge NDE insulated housing with uninsulated RTD conduit or ground strap!"
+      },
+      {
+        "startSec": 51.67,
+        "endSec": 54.62,
+        "text": "Ex-d Flamepath & Solo Uncoupled Run."
+      },
+      {
+        "startSec": 54.62,
+        "endSec": 63.31,
+        "text": "Verify hazardous-area Ex-d spigot flamepaths free of corrosion/paint, check cooling fan cowling clearance,"
+      },
+      {
+        "startSec": 63.31,
+        "endSec": 68.72,
+        "text": "and run solo uncoupled 2-hour bearing soak before laser alignment."
+      },
+      {
+        "startSec": 68.72,
+        "endSec": 78.07,
+        "text": "Key safety note: Confirm electrical rack-out, earth switch ON, and discharge HV capacitance before terminal check."
+      }
+    ]
+  },
+  "rcfa-171-p-101f": {
+    "id": "rcfa-171-p-101f",
+    "group": "mwp",
+    "audioUrl": "/assets/audio/mwp/rcfa-171-p-101f.mp3",
+    "subtitlesUrl": "/assets/subtitles/mwp/rcfa-171-p-101f.vtt",
+    "durationSec": 43,
+    "durationLabel": "00:43",
+    "chapterTimeSecs": [
+      0,
+      21
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 7.49,
+        "text": "RCFA-171-P-101F, RCFA Case: 171-P-101F Impeller Cavitation & Wear Ring Seizure."
+      },
+      {
+        "startSec": 7.49,
+        "endSec": 9.48,
+        "text": "Cavitation Diagnosis."
+      },
+      {
+        "startSec": 9.48,
+        "endSec": 20.57,
+        "text": "Golf-ball pitting near impeller inlet vanes and 0.9 mm diametral wear ring clearance loss discovered during teardown."
+      },
+      {
+        "startSec": 20.57,
+        "endSec": 24.89,
+        "text": "Strainer Cleaning & Clearance Restoration."
+      },
+      {
+        "startSec": 24.89,
+        "endSec": 35.68,
+        "text": "Cleaned Y-strainer, restored API 610 wear ring clearance, and instituted suction DP alarm <= 0.35 kg/cm²."
+      },
+      {
+        "startSec": 35.68,
+        "endSec": 43.49,
+        "text": "Key safety note: Never run pump below minimum continuous stable flow (MCSF)."
+      }
+    ]
+  },
+  "rcfa-130pm20b": {
+    "id": "rcfa-130pm20b",
+    "group": "mwp",
+    "audioUrl": "/assets/audio/mwp/rcfa-130pm20b.mp3",
+    "subtitlesUrl": "/assets/subtitles/mwp/rcfa-130pm20b.vtt",
+    "durationSec": 41,
+    "durationLabel": "00:41",
+    "chapterTimeSecs": [
+      0,
+      18
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 6.81,
+        "text": "RCFA-130PM20B, RCFA Case: 130PM20B Gland Packing & Shaft Sleeve Scoring."
+      },
+      {
+        "startSec": 6.81,
+        "endSec": 9.08,
+        "text": "As-Found Sleeve Scoring."
+      },
+      {
+        "startSec": 9.08,
+        "endSec": 17.88,
+        "text": "Over-tightened follower starved cooling drip; lantern ring misaligned 15 mm past flush inlet."
+      },
+      {
+        "startSec": 17.88,
+        "endSec": 20.8,
+        "text": "Standard Packing Stagger CAPA."
+      },
+      {
+        "startSec": 20.8,
+        "endSec": 32.66,
+        "text": "Fitted hard-faced sleeve, aligned lantern ring directly beneath clean flush tap, and enforced MWP-ROT-02 90° ring stagger."
+      },
+      {
+        "startSec": 32.66,
+        "endSec": 40.54,
+        "text": "Key safety note: Verify zero flush-line blockage before tightening packing gland."
+      }
+    ]
+  },
+  "eq-reciprocating-compressor": {
+    "id": "eq-reciprocating-compressor",
+    "group": "demos",
+    "audioUrl": "/assets/audio/demos/eq-reciprocating-compressor.mp3",
+    "subtitlesUrl": "/assets/subtitles/demos/eq-reciprocating-compressor.vtt",
+    "durationSec": 56,
+    "durationLabel": "00:56",
+    "chapterTimeSecs": [
+      0,
+      19
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 5.79,
+        "text": "EQP-03, Reciprocating Hydrogen & Process Compressors, standard API 618."
+      },
+      {
+        "startSec": 5.79,
+        "endSec": 8.64,
+        "text": "Crank-Slider & Crosshead Alignment."
+      },
+      {
+        "startSec": 8.64,
+        "endSec": 18.99,
+        "text": "Rotary crank motion converts to purely linear crosshead stroke, keeping piston rod centered within segmented PTFE packing cups."
+      },
+      {
+        "startSec": 18.99,
+        "endSec": 21.63,
+        "text": "Suction/Discharge Plate Valves."
+      },
+      {
+        "startSec": 21.63,
+        "endSec": 33.02,
+        "text": "Spring-loaded concentric valves open on pressure differential; leaking discharge valves cause sharp rise in suction cover temperature."
+      },
+      {
+        "startSec": 33.02,
+        "endSec": 39.74,
+        "text": "Hold Point: Verify positive N2 purge on distance piece before loading cylinder."
+      },
+      {
+        "startSec": 39.74,
+        "endSec": 47.4,
+        "text": "Preventive maintenance cadence: 8,000-Hr Top-End Valve/Packing Overhaul & 24,000-Hr Major."
+      },
+      {
+        "startSec": 47.4,
+        "endSec": 56.33,
+        "text": "Critical checks: Rod Runout <= 0.03 mm, Crosshead Shoe Clearance, Valve Temperature Trend, N2 Purge Flow."
+      }
+    ]
+  },
+  "eq-soot-blowers": {
+    "id": "eq-soot-blowers",
+    "group": "demos",
+    "audioUrl": "/assets/audio/demos/eq-soot-blowers.mp3",
+    "subtitlesUrl": "/assets/subtitles/demos/eq-soot-blowers.vtt",
+    "durationSec": 54,
+    "durationLabel": "00:54",
+    "chapterTimeSecs": [
+      0,
+      20
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 6.23,
+        "text": "EQP-05, Retractable & Rotary Soot Blowers, standard OEM Boiler Std / HPCL MWP."
+      },
+      {
+        "startSec": 6.23,
+        "endSec": 8.86,
+        "text": "Carriage Drive & Helical Advance."
+      },
+      {
+        "startSec": 8.86,
+        "endSec": 19.56,
+        "text": "Electric motor drives traveling carriage along I-beam rack while simultaneously rotating the alloy lance tube inside the furnace pass."
+      },
+      {
+        "startSec": 19.56,
+        "endSec": 22.23,
+        "text": "Poppet Steam Cam & Limit Safety."
+      },
+      {
+        "startSec": 22.23,
+        "endSec": 31.92,
+        "text": "Once lance clears wallbox, cam opens poppet valve to admit dry blowing steam across twin opposed supersonic nozzles."
+      },
+      {
+        "startSec": 31.92,
+        "endSec": 39.19,
+        "text": "Hold Point: Reverse limit switch must fully retract lance to park position on overload."
+      },
+      {
+        "startSec": 39.19,
+        "endSec": 46.04,
+        "text": "Preventive maintenance cadence: Quarterly Travel, Packing & Limit Switch PM Check."
+      },
+      {
+        "startSec": 46.04,
+        "endSec": 54.48,
+        "text": "Critical checks: Lance Runout <= 3 mm, Poppet Seat Zero Passing, Wallbox Seal Air, Limit Switch Home."
+      }
+    ]
+  },
+  "eq-afc-fans": {
+    "id": "eq-afc-fans",
+    "group": "demos",
+    "audioUrl": "/assets/audio/demos/eq-afc-fans.mp3",
+    "subtitlesUrl": "/assets/subtitles/demos/eq-afc-fans.vtt",
+    "durationSec": 58,
+    "durationLabel": "00:58",
+    "chapterTimeSecs": [
+      0,
+      20
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 5.39,
+        "text": "EQP-07, Air Fin Cooler (AFC) Fans & Belt Drives, standard API 661."
+      },
+      {
+        "startSec": 5.39,
+        "endSec": 8.25,
+        "text": "Belt Drive & Pillow-Block Bearings."
+      },
+      {
+        "startSec": 8.25,
+        "endSec": 16.26,
+        "text": "Verify motor and driven sheaves co-planar within 1.5 mm, set belt tension to OEM deflection force,"
+      },
+      {
+        "startSec": 16.26,
+        "endSec": 19.77,
+        "text": "and grease fan shaft pillow-block bearings."
+      },
+      {
+        "startSec": 19.77,
+        "endSec": 22.97,
+        "text": "Digital Blade Pitch & Tip Clearance."
+      },
+      {
+        "startSec": 22.97,
+        "endSec": 33.48,
+        "text": "Level each FRP blade at identical radius station within ±0.2° to prevent aerodynamic imbalance and motor amp overload."
+      },
+      {
+        "startSec": 33.48,
+        "endSec": 40.16,
+        "text": "Hold Point: Engage mechanical fan anti-rotation lock prior to plenum entry."
+      },
+      {
+        "startSec": 40.16,
+        "endSec": 47.91,
+        "text": "Preventive maintenance cadence: Quarterly Belt Tension, Hub Torque & Pitch Angle Check."
+      },
+      {
+        "startSec": 47.91,
+        "endSec": 57.53,
+        "text": "Critical checks: Blade Pitch Tolerance ±0.2°, Tip Clearance 12–18 mm, Belt Deflection & Sheave Co-planarity."
+      }
+    ]
+  },
+  "eq-pd-screw-pump": {
+    "id": "eq-pd-screw-pump",
+    "group": "demos",
+    "audioUrl": "/assets/audio/demos/eq-pd-screw-pump.mp3",
+    "subtitlesUrl": "/assets/subtitles/demos/eq-pd-screw-pump.vtt",
+    "durationSec": 47,
+    "durationLabel": "00:47",
+    "chapterTimeSecs": [
+      0,
+      19
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 5.38,
+        "text": "EQP-09, Positive Displacement Screw & Gear Pumps, standard API 676."
+      },
+      {
+        "startSec": 5.38,
+        "endSec": 7.95,
+        "text": "Synchronized Twin-Screw Pumping."
+      },
+      {
+        "startSec": 7.95,
+        "endSec": 18.95,
+        "text": "External oil-bath timing gears synchronize male and female screws with micron running clearance so screws never touch under viscous load."
+      },
+      {
+        "startSec": 18.95,
+        "endSec": 21.76,
+        "text": "Thermal Jacket & Relief Protection."
+      },
+      {
+        "startSec": 21.76,
+        "endSec": 31.72,
+        "text": "Verify steam-tracing/jacket condensate drain clear before cold start and confirm integral PRV is free of solidified bitumen."
+      },
+      {
+        "startSec": 31.72,
+        "endSec": 38.87,
+        "text": "Preventive maintenance cadence: Half-Yearly Relief Valve Calibration & Timing Oil Change."
+      },
+      {
+        "startSec": 38.87,
+        "endSec": 46.58,
+        "text": "Critical checks: Timing Gear Backlash, Screw-to-Liner Clearance, PRV Lift Pressure Verification."
+      }
+    ]
+  },
+  "eq-fin-fan-gearbox": {
+    "id": "eq-fin-fan-gearbox",
+    "group": "demos",
+    "audioUrl": "/assets/audio/demos/eq-fin-fan-gearbox.mp3",
+    "subtitlesUrl": "/assets/subtitles/demos/eq-fin-fan-gearbox.vtt",
+    "durationSec": 50,
+    "durationLabel": "00:50",
+    "chapterTimeSecs": [
+      0,
+      20
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 6.66,
+        "text": "EQP-08, Cooling Tower Fans & Right-Angle Gearboxes, standard API 613 / CTI Std."
+      },
+      {
+        "startSec": 6.66,
+        "endSec": 9.53,
+        "text": "Floating Drive Shaft & Disc Shims."
+      },
+      {
+        "startSec": 9.53,
+        "endSec": 20.24,
+        "text": "Inspect flexible stainless disc packs for fretting or hairline cracks and verify floating shaft dynamic balance weights intact."
+      },
+      {
+        "startSec": 20.24,
+        "endSec": 23.04,
+        "text": "Bevel Gear Mesh & Lube Integrity."
+      },
+      {
+        "startSec": 23.04,
+        "endSec": 31.58,
+        "text": "Drain bottom condensate trap before oil sampling, verify magnetic drain plug clear of ferrous flakes,"
+      },
+      {
+        "startSec": 31.58,
+        "endSec": 34.63,
+        "text": "and confirm gear lash within limits."
+      },
+      {
+        "startSec": 34.63,
+        "endSec": 41.91,
+        "text": "Preventive maintenance cadence: Monthly Oil Sample & Quarterly Drive-Shaft Shim Check."
+      },
+      {
+        "startSec": 41.91,
+        "endSec": 49.61,
+        "text": "Critical checks: Gear Oil Water Content < 0.05%, Composite Shim Cracks, Gearbox Axial Play."
+      }
+    ]
+  },
+  "plan-11": {
+    "id": "plan-11",
+    "group": "seals",
+    "audioUrl": "/assets/audio/seals/plan-11.mp3",
+    "subtitlesUrl": "/assets/subtitles/seals/plan-11.vtt",
+    "durationSec": 46,
+    "durationLabel": "00:46",
+    "chapterTimeSecs": [
+      0,
+      28
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 5.16,
+        "text": "API 682 Plan 11, Single Seal — Discharge Recirculation via Orifice."
+      },
+      {
+        "startSec": 5.16,
+        "endSec": 7.63,
+        "text": "Discharge Tap & Orifice Control."
+      },
+      {
+        "startSec": 7.63,
+        "endSec": 13.25,
+        "text": "Flow routes from pump discharge flange through >= 3 mm stainless orifice,"
+      },
+      {
+        "startSec": 13.25,
+        "endSec": 19.19,
+        "text": "reducing pressure near stuffing-box pressure while ensuring cooling velocity."
+      },
+      {
+        "startSec": 19.19,
+        "endSec": 27.66,
+        "text": "Hold Point: Never install needle valve downstream of orifice—always keep orifice vertical to prevent plugging."
+      },
+      {
+        "startSec": 27.66,
+        "endSec": 29.7,
+        "text": "Seal Face Cooling & Venting."
+      },
+      {
+        "startSec": 29.7,
+        "endSec": 37.84,
+        "text": "Flush enters tangentially over primary seal faces, sweeps frictional heat back into pump volute behind impeller,"
+      },
+      {
+        "startSec": 37.84,
+        "endSec": 39.95,
+        "text": "and eliminates vapor pockets."
+      },
+      {
+        "startSec": 39.95,
+        "endSec": 45.7,
+        "text": "Application: Light-to-medium hydrocarbons, BFW, naphtha, clean process streams."
+      }
+    ]
+  },
+  "eq-lube-oil-console": {
+    "id": "eq-lube-oil-console",
+    "group": "demos",
+    "audioUrl": "/assets/audio/demos/eq-lube-oil-console.mp3",
+    "subtitlesUrl": "/assets/subtitles/demos/eq-lube-oil-console.vtt",
+    "durationSec": 50,
+    "durationLabel": "00:50",
+    "chapterTimeSecs": [
+      0,
+      20
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 4.78,
+        "text": "EQP-10, API 614 Lube & Seal Oil Consoles, standard API 614."
+      },
+      {
+        "startSec": 4.78,
+        "endSec": 7.61,
+        "text": "Redundant Pumping & Cooler Control."
+      },
+      {
+        "startSec": 7.61,
+        "endSec": 16.36,
+        "text": "Motor-driven or turbine main pump delivers oil through shell-tube coolers maintaining 43–48°C header supply;"
+      },
+      {
+        "startSec": 16.36,
+        "endSec": 19.85,
+        "text": "standby pump starts on low-pressure switch."
+      },
+      {
+        "startSec": 19.85,
+        "endSec": 22.57,
+        "text": "Duplex Changeover & Overhead Tank."
+      },
+      {
+        "startSec": 22.57,
+        "endSec": 33.16,
+        "text": "Bleed idle filter housing completely before smoothly swinging 6-way transfer valve to avoid transient pressure dips across bearings."
+      },
+      {
+        "startSec": 33.16,
+        "endSec": 41.1,
+        "text": "Preventive maintenance cadence: Weekly Standby Pump Cut-In Trial & Quarterly Oil NAS Particle Test."
+      },
+      {
+        "startSec": 41.1,
+        "endSec": 49.92,
+        "text": "Critical checks: Filter DP <= 1.0 bar, Overhead Rundown Tank Nitrogen Bladder Pre-Charge, Standby Auto-Cut-In."
+      }
+    ]
+  },
+  "eq-steam-turbine": {
+    "id": "eq-steam-turbine",
+    "group": "demos",
+    "audioUrl": "/assets/audio/demos/eq-steam-turbine.mp3",
+    "subtitlesUrl": "/assets/subtitles/demos/eq-steam-turbine.vtt",
+    "durationSec": 51,
+    "durationLabel": "00:51",
+    "chapterTimeSecs": [
+      0,
+      18
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 5.7,
+        "text": "EQP-04, Mechanical Drive Steam Turbines, standard API 611 / API 612."
+      },
+      {
+        "startSec": 5.7,
+        "endSec": 8.3,
+        "text": "Nozzle Steam Expansion & Rotor."
+      },
+      {
+        "startSec": 8.3,
+        "endSec": 18.02,
+        "text": "Governor rack meters high-pressure steam onto stationary nozzles, driving rotating Curtis velocity-compounded stage."
+      },
+      {
+        "startSec": 18.02,
+        "endSec": 20.62,
+        "text": "Overspeed Trip & Carbon Glands."
+      },
+      {
+        "startSec": 20.62,
+        "endSec": 30.43,
+        "text": "Spring-loaded eccentric bolt on shaft trips emergency stop valve instantaneously if speed reaches 110–112% rated RPM."
+      },
+      {
+        "startSec": 30.43,
+        "endSec": 36.22,
+        "text": "Hold Point: Lubricate linkage stems & check carbon gland vacuum vent."
+      },
+      {
+        "startSec": 36.22,
+        "endSec": 43.93,
+        "text": "Preventive maintenance cadence: Monthly Trip Exercising & Annual Solo Overspeed Calibration."
+      },
+      {
+        "startSec": 43.93,
+        "endSec": 51.48,
+        "text": "Critical checks: Overspeed Trip at 110–112% RPM, Carbon Ring Clearance, Thrust Bump Check."
+      }
+    ]
+  },
+  "eq-centrifugal-compressor": {
+    "id": "eq-centrifugal-compressor",
+    "group": "demos",
+    "audioUrl": "/assets/audio/demos/eq-centrifugal-compressor.mp3",
+    "subtitlesUrl": "/assets/subtitles/demos/eq-centrifugal-compressor.vtt",
+    "durationSec": 58,
+    "durationLabel": "00:58",
+    "chapterTimeSecs": [
+      0,
+      20
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 6.46,
+        "text": "EQP-02, Centrifugal Compressors (Multi-Stage Barrel), standard API 617 / API 614."
+      },
+      {
+        "startSec": 6.46,
+        "endSec": 9.57,
+        "text": "Multi-Stage Compression & Balance Drum."
+      },
+      {
+        "startSec": 9.57,
+        "endSec": 17.7,
+        "text": "Gas gains kinetic energy in shrouded impellers and converts to static pressure in diffuser diaphragms;"
+      },
+      {
+        "startSec": 17.7,
+        "endSec": 20.41,
+        "text": "balance piston offsets net thrust."
+      },
+      {
+        "startSec": 20.41,
+        "endSec": 23.03,
+        "text": "Dry Gas Seal & Tilting-Pad Care."
+      },
+      {
+        "startSec": 23.03,
+        "endSec": 34.99,
+        "text": "Filtered N2/seal gas maintains 3–5 micron hydrodynamic lift-off film while tilting-pad journal & Kingsbury thrust pads stabilize high-speed rotor."
+      },
+      {
+        "startSec": 34.99,
+        "endSec": 42.2,
+        "text": "Hold Point: Never allow lube oil pressure < trip setpoint or primary seal vent blockage."
+      },
+      {
+        "startSec": 42.2,
+        "endSec": 49.16,
+        "text": "Preventive maintenance cadence: Continuous Online MMS / Dry Gas Seal Panel Daily Log."
+      },
+      {
+        "startSec": 49.16,
+        "endSec": 57.84,
+        "text": "Critical checks: Rotor Axial Float, DGS Primary Vent Flow, Lube Oil Header Temp 43–48°C, Bently Probe Gap."
+      }
+    ]
+  },
+  "eq-centrifugal-pump": {
+    "id": "eq-centrifugal-pump",
+    "group": "demos",
+    "audioUrl": "/assets/audio/demos/eq-centrifugal-pump.mp3",
+    "subtitlesUrl": "/assets/subtitles/demos/eq-centrifugal-pump.vtt",
+    "durationSec": 79,
+    "durationLabel": "01:19",
+    "chapterTimeSecs": [
+      0,
+      29,
+      43
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 7.13,
+        "text": "EQP-01, Centrifugal Pumps (OH2 / BB2 / BB3 / VS), standard API 610 · 11th Ed.."
+      },
+      {
+        "startSec": 7.13,
+        "endSec": 9.51,
+        "text": "Suction Eye & Volute Flow."
+      },
+      {
+        "startSec": 9.51,
+        "endSec": 21.77,
+        "text": "Process fluid enters axially at low-pressure impeller eye and accelerates radially across curved vanes into expanding volute diffuser."
+      },
+      {
+        "startSec": 21.77,
+        "endSec": 28.9,
+        "text": "Hold Point: Maintain suction strainer DP <= 0.35 kg/cm² to prevent cavitation."
+      },
+      {
+        "startSec": 28.9,
+        "endSec": 31.32,
+        "text": "Axial Thrust & Bearing Load."
+      },
+      {
+        "startSec": 31.32,
+        "endSec": 43.23,
+        "text": "Back-to-back duplex angular contact bearings (73xx BECBJ) absorb residual hydraulic axial thrust while DE roller/ball carries radial load."
+      },
+      {
+        "startSec": 43.23,
+        "endSec": 46.36,
+        "text": "Seal Chamber & Coupling Train."
+      },
+      {
+        "startSec": 46.36,
+        "endSec": 59.11,
+        "text": "API 682 Plan 11/52/53A maintains clean fluid film across seal faces while spacer coupling permits Back-Pull-Out servicing."
+      },
+      {
+        "startSec": 59.11,
+        "endSec": 68.3,
+        "text": "Preventive maintenance cadence: Monthly Vibration & Daily Oiler / Seal Pot Visual Round."
+      },
+      {
+        "startSec": 68.3,
+        "endSec": 78.65,
+        "text": "Critical checks: Shaft TIR <= 0.025 mm, Soft-foot <= 0.05 mm, Bearing Temp < 85°C, Vib <= 4.5 mm/s."
+      }
+    ]
+  },
+  "eq-ht-lt-motors": {
+    "id": "eq-ht-lt-motors",
+    "group": "demos",
+    "audioUrl": "/assets/audio/demos/eq-ht-lt-motors.mp3",
+    "subtitlesUrl": "/assets/subtitles/demos/eq-ht-lt-motors.vtt",
+    "durationSec": 75,
+    "durationLabel": "01:15",
+    "chapterTimeSecs": [
+      0,
+      36
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 8.8,
+        "text": "EQP-06, HT (6.6kV / 3.3kV) & LT (415V) Induction Motors PM, standard IEC 60034 / IEEE 841."
+      },
+      {
+        "startSec": 8.8,
+        "endSec": 12.51,
+        "text": "DE & Insulated NDE Bearing Protection."
+      },
+      {
+        "startSec": 12.51,
+        "endSec": 16.32,
+        "text": "On 6.6kV / 3.3kV motors and VFD drives,"
+      },
+      {
+        "startSec": 16.32,
+        "endSec": 27.07,
+        "text": "ceramic/PEEK NDE housing insulation breaks circulating shaft-current loops that cause bearing raceway fluting."
+      },
+      {
+        "startSec": 27.07,
+        "endSec": 35.87,
+        "text": "Hold Point: Verify insulated bearing resistance > 10 MΩ before installing RTD/earth leads."
+      },
+      {
+        "startSec": 35.87,
+        "endSec": 39.58,
+        "text": "Greasing, Ex-d Flamepath & Air-Gap."
+      },
+      {
+        "startSec": 39.58,
+        "endSec": 50.59,
+        "text": "Purge metered lithium grease through bottom relief port, inspect Ex-d spigot joints with 0.05 mm feeler,"
+      },
+      {
+        "startSec": 50.59,
+        "endSec": 54.61,
+        "text": "and check solo uncoupled bearing soak."
+      },
+      {
+        "startSec": 54.61,
+        "endSec": 64.99,
+        "text": "Preventive maintenance cadence: Quarterly Grease / Oil Ring PM & Half-Yearly Bearing Health Audit."
+      },
+      {
+        "startSec": 64.99,
+        "endSec": 75.26,
+        "text": "Critical checks: NDE Insulation > 10 MΩ (HT), Air-Gap Uniformity ±10%, Tri-Axial Vib <= 2.8 mm/s."
+      }
+    ]
+  },
+  "plan-32": {
+    "id": "plan-32",
+    "group": "seals",
+    "audioUrl": "/assets/audio/seals/plan-32.mp3",
+    "subtitlesUrl": "/assets/subtitles/seals/plan-32.vtt",
+    "durationSec": 45,
+    "durationLabel": "00:45",
+    "chapterTimeSecs": [
+      0,
+      26
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 4.81,
+        "text": "API 682 Plan 32, Single Seal — Clean External Flush Injection."
+      },
+      {
+        "startSec": 4.81,
+        "endSec": 7.37,
+        "text": "Clean Flush Header & Check Valve."
+      },
+      {
+        "startSec": 7.37,
+        "endSec": 10.79,
+        "text": "Filtered, compatible flush hydrocarbon (e.g."
+      },
+      {
+        "startSec": 10.79,
+        "endSec": 18.01,
+        "text": "LCO / Gas Oil) enters via flow-control valve maintaining +1.5 bar over stuffing-box pressure."
+      },
+      {
+        "startSec": 18.01,
+        "endSec": 25.54,
+        "text": "Hold Point: Maintain Plan 32 flush pressure BEFORE opening pump suction/discharge during startup."
+      },
+      {
+        "startSec": 25.54,
+        "endSec": 28.32,
+        "text": "Throat Bushing Differential Control."
+      },
+      {
+        "startSec": 28.32,
+        "endSec": 38.75,
+        "text": "Close-clearance carbon/bronze throat bushing restricts inward flush dilution into process while keeping slurry coke out of seal cavity."
+      },
+      {
+        "startSec": 38.75,
+        "endSec": 45.17,
+        "text": "Application: FCCU Slurry Oil, Vacuum Residue, Catalyst-laden or Sour Water streams."
+      }
+    ]
+  },
+  "plan-21": {
+    "id": "plan-21",
+    "group": "seals",
+    "audioUrl": "/assets/audio/seals/plan-21.mp3",
+    "subtitlesUrl": "/assets/subtitles/seals/plan-21.vtt",
+    "durationSec": 43,
+    "durationLabel": "00:43",
+    "chapterTimeSecs": [
+      0,
+      25
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 5.43,
+        "text": "API 682 Plan 21, Single Seal — Cooled Discharge Flush via Heat Exchanger."
+      },
+      {
+        "startSec": 5.43,
+        "endSec": 7.74,
+        "text": "Orifice & Vertical Coil Cooler."
+      },
+      {
+        "startSec": 7.74,
+        "endSec": 17.42,
+        "text": "Hot discharge liquid passes orifice and drops temperature inside cooling-water-fed seal heat exchanger before reaching seal faces."
+      },
+      {
+        "startSec": 17.42,
+        "endSec": 25.01,
+        "text": "Hold Point: Keep cooling water flowing continuously even on hot standby pumps to avoid thermal coking."
+      },
+      {
+        "startSec": 25.01,
+        "endSec": 27.94,
+        "text": "Scaling & Temperature Delta Check."
+      },
+      {
+        "startSec": 27.94,
+        "endSec": 35.09,
+        "text": "Verify CW outlet <= 50°C and check seal cooler coil regularly for hardness scaling."
+      },
+      {
+        "startSec": 35.09,
+        "endSec": 42.94,
+        "text": "Application: High-temperature clean hydrocarbon pumps and Boiler Feed Water (BFW) services."
+      }
+    ]
+  },
+  "plan-23": {
+    "id": "plan-23",
+    "group": "seals",
+    "audioUrl": "/assets/audio/seals/plan-23.mp3",
+    "subtitlesUrl": "/assets/subtitles/seals/plan-23.vtt",
+    "durationSec": 43,
+    "durationLabel": "00:43",
+    "chapterTimeSecs": [
+      0,
+      26
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 5.47,
+        "text": "API 682 Plan 23, Single Seal — Closed-Loop Pumping Ring & Overhead Cooler."
+      },
+      {
+        "startSec": 5.47,
+        "endSec": 8.2,
+        "text": "Closed Thermal Syphon & Pumping Ring."
+      },
+      {
+        "startSec": 8.2,
+        "endSec": 19.58,
+        "text": "Bi-directional pumping ring pumps hot seal chamber fluid upward out top port through overhead cooler and returns chilled liquid to bottom/tangential port."
+      },
+      {
+        "startSec": 19.58,
+        "endSec": 25.93,
+        "text": "Hold Point: Always vent trapped air from highest point above cooler before pump start!"
+      },
+      {
+        "startSec": 25.93,
+        "endSec": 27.78,
+        "text": "Throat Bushing Isolation."
+      },
+      {
+        "startSec": 27.78,
+        "endSec": 37.24,
+        "text": "Close-clearance throat bushing minimizes hot process interchange from pump casing so cooling-water thermal load remains minimal."
+      },
+      {
+        "startSec": 37.24,
+        "endSec": 43.37,
+        "text": "Application: High-temperature Boiler Feed Water (BFW) and hot hydrocarbon services."
+      }
+    ]
+  },
+  "plan-52": {
+    "id": "plan-52",
+    "group": "seals",
+    "audioUrl": "/assets/audio/seals/plan-52.mp3",
+    "subtitlesUrl": "/assets/subtitles/seals/plan-52.vtt",
+    "durationSec": 45,
+    "durationLabel": "00:45",
+    "chapterTimeSecs": [
+      0,
+      27
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 5.51,
+        "text": "API 682 Plan 52, Dual Unpressurized Seal — Buffer Pot Vented to Flare."
+      },
+      {
+        "startSec": 5.51,
+        "endSec": 8.42,
+        "text": "Dual Seal & Unpressurized Buffer Pot."
+      },
+      {
+        "startSec": 8.42,
+        "endSec": 13.68,
+        "text": "Inner primary seal holds process pressure; clean buffer fluid (e.g."
+      },
+      {
+        "startSec": 13.68,
+        "endSec": 20.45,
+        "text": "white mineral oil / ISO VG 15) circulates at low flare pressure across secondary seal."
+      },
+      {
+        "startSec": 20.45,
+        "endSec": 27.37,
+        "text": "Hold Point: Rising pot pressure or rising liquid level confirms inner primary seal wear."
+      },
+      {
+        "startSec": 27.37,
+        "endSec": 29.41,
+        "text": "Flare Header Safety Check."
+      },
+      {
+        "startSec": 29.41,
+        "endSec": 38.66,
+        "text": "Verify orifice/pressure gauge on pot vent line and confirm buffer pot sight-glass level sits inside green normal band."
+      },
+      {
+        "startSec": 38.66,
+        "endSec": 45.1,
+        "text": "Application: Volatile light hydrocarbons, LPG, propylene, flashing/toxic services."
+      }
+    ]
+  },
+  "plan-53a": {
+    "id": "plan-53a",
+    "group": "seals",
+    "audioUrl": "/assets/audio/seals/plan-53a.mp3",
+    "subtitlesUrl": "/assets/subtitles/seals/plan-53a.vtt",
+    "durationSec": 47,
+    "durationLabel": "00:47",
+    "chapterTimeSecs": [
+      0,
+      26
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 5.89,
+        "text": "API 682 Plan 53A, Dual Pressurized Seal — Nitrogen-Pressurized Barrier Pot."
+      },
+      {
+        "startSec": 5.89,
+        "endSec": 8.71,
+        "text": "Positive N2 Overpressure Philosophy."
+      },
+      {
+        "startSec": 8.71,
+        "endSec": 20.01,
+        "text": "Pressurized barrier pot maintains +1.5 to 2.0 bar above stuffing-box pressure so any trace leakage flows cleanly INTO process—zero toxic escape."
+      },
+      {
+        "startSec": 20.01,
+        "endSec": 25.98,
+        "text": "Hold Point: Pressurize Plan 53A pot BEFORE opening pump suction block valve!"
+      },
+      {
+        "startSec": 25.98,
+        "endSec": 28.92,
+        "text": "Low-Level Switch & Gas Entrainment."
+      },
+      {
+        "startSec": 28.92,
+        "endSec": 40.05,
+        "text": "Monitor sight glass drop rate weekly; cap N2 pressure <= 10–15 bar max to avoid excessive dissolved nitrogen foaming in barrier oil."
+      },
+      {
+        "startSec": 40.05,
+        "endSec": 47.21,
+        "text": "Application: Zero-emission H2S/Sour, Benzene, Hot Light Hydrocarbons, Toxic services."
+      }
+    ]
+  },
+  "plan-54": {
+    "id": "plan-54",
+    "group": "seals",
+    "audioUrl": "/assets/audio/seals/plan-54.mp3",
+    "subtitlesUrl": "/assets/subtitles/seals/plan-54.vtt",
+    "durationSec": 34,
+    "durationLabel": "00:34",
+    "chapterTimeSecs": [
+      0,
+      18
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 5.76,
+        "text": "API 682 Plan 54, Dual Pressurized Seal — External Forced Barrier Circulation Skid."
+      },
+      {
+        "startSec": 5.76,
+        "endSec": 8.01,
+        "text": "External Skid Flow & Filtration."
+      },
+      {
+        "startSec": 8.01,
+        "endSec": 17.64,
+        "text": "Redundant barrier pumps push clean filtered oil through shell-tube cooler across each dual seal in parallel with flow indicator switches."
+      },
+      {
+        "startSec": 17.64,
+        "endSec": 19.12,
+        "text": "Interlock Protection."
+      },
+      {
+        "startSec": 19.12,
+        "endSec": 27.91,
+        "text": "Verify barrier pressure remains at +2.0 bar above seal chamber and check return line thermometer for abnormal seal face drag."
+      },
+      {
+        "startSec": 27.91,
+        "endSec": 33.82,
+        "text": "Application: High-speed, high-temperature or multi-pump critical hydrocarbon trains."
+      }
+    ]
+  },
+  "plan-62": {
+    "id": "plan-62",
+    "group": "seals",
+    "audioUrl": "/assets/audio/seals/plan-62.mp3",
+    "subtitlesUrl": "/assets/subtitles/seals/plan-62.vtt",
+    "durationSec": 42,
+    "durationLabel": "00:42",
+    "chapterTimeSecs": [
+      0,
+      25
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 4.93,
+        "text": "API 682 Plan 62, External Quench (Low-Pressure Steam / Nitrogen)."
+      },
+      {
+        "startSec": 4.93,
+        "endSec": 7.05,
+        "text": "Atmospheric Coke Prevention."
+      },
+      {
+        "startSec": 7.05,
+        "endSec": 17.05,
+        "text": "LP steam sweeps oxygen away from atmospheric side of hot oil seal and dissolves trace caustic/salt crystals behind throttle bushing."
+      },
+      {
+        "startSec": 17.05,
+        "endSec": 25.08,
+        "text": "Hold Point: Keep bottom quench drain trap continuously clear so steam never backs up into bearing housing!"
+      },
+      {
+        "startSec": 25.08,
+        "endSec": 27.36,
+        "text": "Quench Steam Pressure Control."
+      },
+      {
+        "startSec": 27.36,
+        "endSec": 36.14,
+        "text": "Regulate steam softly (wisp of vapor at drain) — excessive quench pressure blows water vapor past bearing lip seals."
+      },
+      {
+        "startSec": 36.14,
+        "endSec": 42.43,
+        "text": "Application: Hot Vacuum Residue, Asphalt/Bitumen, Caustic & Crystallizing Services."
+      }
+    ]
+  },
+  "plan-74": {
+    "id": "plan-74",
+    "group": "seals",
+    "audioUrl": "/assets/audio/seals/plan-74.mp3",
+    "subtitlesUrl": "/assets/subtitles/seals/plan-74.vtt",
+    "durationSec": 42,
+    "durationLabel": "00:42",
+    "chapterTimeSecs": [
+      0,
+      23
+    ],
+    "transcript": [
+      {
+        "startSec": 0,
+        "endSec": 6.75,
+        "text": "API 682 Plan 74, Dual Containment Seal — Dry Nitrogen Barrier Gas Control Panel."
+      },
+      {
+        "startSec": 6.75,
+        "endSec": 10.13,
+        "text": "N2 Conditioning & Coalescing Filtration."
+      },
+      {
+        "startSec": 10.13,
+        "endSec": 14.61,
+        "text": "Dry N2 passes 3-micron coalescer, pressure regulator,"
+      },
+      {
+        "startSec": 14.61,
+        "endSec": 22.79,
+        "text": "and high-flow check valve before maintaining 3–5 micron gas film between SiC spiral-groove faces."
+      },
+      {
+        "startSec": 22.79,
+        "endSec": 25.07,
+        "text": "Gas Consumption Monitoring."
+      },
+      {
+        "startSec": 25.07,
+        "endSec": 34.76,
+        "text": "Track rotameter flowrate daily; sudden spike indicates seal face contact or O-ring wear requiring planned shutdown."
+      },
+      {
+        "startSec": 34.76,
+        "endSec": 41.83,
+        "text": "Application: VOC-compliant light hydrocarbons, LPG, Propylene & Toxic clean streams."
+      }
+    ]
+  }
+}

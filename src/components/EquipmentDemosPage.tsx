@@ -4,6 +4,7 @@ import {
   Box,
   Captions,
   FileCheck2,
+  FileText,
   Film,
   Pause,
   Play,
@@ -57,18 +58,31 @@ export function EquipmentDemosPage({
   const [voiceOn, setVoiceOn] = useState(true);
   const [captionsOn, setCaptionsOn] = useState(true);
   const [speakingCardId, setSpeakingCardId] = useState<string | null>(null);
+  const [rightTab, setRightTab] = useState<'chapters' | 'transcript'>('chapters');
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const htmlVideoRef = useRef<HTMLVideoElement | null>(null);
+  const guidedAudioRef = useRef<HTMLAudioElement | null>(null);
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const lastSpokenKeyRef = useRef<string>('');
 
   const activeEq =
     equipmentTypes.find((e) => e.id === selectedId) ?? equipmentTypes[0];
   const uploadedVideoUrl = activeEq ? customVideoUrls[activeEq.id] : undefined;
+  const isGuidedPlayback = viewMode === '3d' || !uploadedVideoUrl;
+  const hasGuidedAudio = isGuidedPlayback && Boolean(activeEq?.audioUrl);
 
   useEffect(() => {
     stopVoice();
+    if (guidedAudioRef.current) {
+      guidedAudioRef.current.pause();
+      guidedAudioRef.current.currentTime = 0;
+    }
+    if (previewAudioRef.current) {
+      previewAudioRef.current.pause();
+      previewAudioRef.current.currentTime = 0;
+    }
     setSpeakingCardId(null);
     lastSpokenKeyRef.current = '';
     setCurrentTime(0);
@@ -77,12 +91,42 @@ export function EquipmentDemosPage({
   }, [activeEq?.id]);
 
   useEffect(() => {
-    return () => stopVoice();
+    return () => {
+      stopVoice();
+      guidedAudioRef.current?.pause();
+      previewAudioRef.current?.pause();
+    };
   }, []);
 
-  const isGuidedPlayback = viewMode === '3d' || !uploadedVideoUrl;
   useEffect(() => {
-    if (!activeEq || !isGuidedPlayback || !isPlaying) return;
+    const audio = guidedAudioRef.current;
+    if (!audio || !hasGuidedAudio) return;
+    audio.muted = !voiceOn;
+    audio.playbackRate = playbackRate;
+  }, [hasGuidedAudio, voiceOn, playbackRate, activeEq?.id]);
+
+  useEffect(() => {
+    const audio = guidedAudioRef.current;
+    if (!audio) return;
+    if (!hasGuidedAudio) {
+      audio.pause();
+      return;
+    }
+    if (isPlaying) {
+      if (previewAudioRef.current && !previewAudioRef.current.paused) {
+        previewAudioRef.current.pause();
+        setSpeakingCardId(null);
+      }
+      if (audio.paused) {
+        audio.play().catch(() => setIsPlaying(false));
+      }
+    } else if (!audio.paused) {
+      audio.pause();
+    }
+  }, [hasGuidedAudio, isPlaying, activeEq?.id]);
+
+  useEffect(() => {
+    if (!activeEq || !isGuidedPlayback || hasGuidedAudio || !isPlaying) return;
     const timer = window.setInterval(() => {
       setCurrentTime((prev) => {
         const next = prev + 0.25 * playbackRate;
@@ -95,7 +139,7 @@ export function EquipmentDemosPage({
       });
     }, 250);
     return () => window.clearInterval(timer);
-  }, [activeEq, isGuidedPlayback, isPlaying, playbackRate]);
+  }, [activeEq, isGuidedPlayback, hasGuidedAudio, isPlaying, playbackRate]);
 
   const activeChapterIndex = activeEq
     ? activeEq.demoChapters.reduce(
@@ -105,11 +149,21 @@ export function EquipmentDemosPage({
     : 0;
   const activeChapter = activeEq?.demoChapters[activeChapterIndex];
 
+  const activeCue =
+    activeEq?.transcript && activeEq.transcript.length > 0
+      ? activeEq.transcript.find(
+          (cue) => currentTime >= cue.startSec && currentTime < cue.endSec,
+        ) ||
+        (currentTime > 0
+          ? activeEq.transcript[activeEq.transcript.length - 1]
+          : activeEq.transcript[0])
+      : undefined;
+
   useEffect(() => {
-    if (!activeEq || !isGuidedPlayback || !isPlaying || !voiceOn || !activeChapter) {
-      if (!isPlaying && !speakingCardId) {
+    if (!activeEq || !isGuidedPlayback || hasGuidedAudio || !isPlaying || !voiceOn || !activeChapter) {
+      if ((hasGuidedAudio || !isPlaying) && !speakingCardId) {
         stopVoice();
-        lastSpokenKeyRef.current = '';
+        if (!isPlaying) lastSpokenKeyRef.current = '';
       }
       return;
     }
@@ -127,6 +181,7 @@ export function EquipmentDemosPage({
   }, [
     activeEq,
     isGuidedPlayback,
+    hasGuidedAudio,
     isPlaying,
     voiceOn,
     activeChapterIndex,
@@ -137,11 +192,41 @@ export function EquipmentDemosPage({
 
   if (!activeEq) return null;
 
-  const toggleVoiceBriefing = (id: string, text: string) => {
+  const handleSeek = (sec: number) => {
+    lastSpokenKeyRef.current = '';
+    const clamped = Math.max(0, Math.min(activeEq.durationSec, sec));
+    setCurrentTime(clamped);
+    if (guidedAudioRef.current && hasGuidedAudio) {
+      guidedAudioRef.current.currentTime = clamped;
+    }
+  };
+
+  const toggleVoiceBriefing = (id: string, text: string, audioUrl?: string) => {
     setIsPlaying(false);
+    if (guidedAudioRef.current && !guidedAudioRef.current.paused) {
+      guidedAudioRef.current.pause();
+    }
     if (speakingCardId === id) {
+      if (previewAudioRef.current) {
+        previewAudioRef.current.pause();
+        previewAudioRef.current.currentTime = 0;
+      }
       stopVoice();
       setSpeakingCardId(null);
+      return;
+    }
+    if (previewAudioRef.current) {
+      previewAudioRef.current.pause();
+      previewAudioRef.current.currentTime = 0;
+    }
+    stopVoice();
+    if (audioUrl && previewAudioRef.current) {
+      previewAudioRef.current.src = audioUrl;
+      previewAudioRef.current.currentTime = 0;
+      setSpeakingCardId(id);
+      previewAudioRef.current.play().catch(() => {
+        setSpeakingCardId(null);
+      });
       return;
     }
     setSpeakingCardId(id);
@@ -157,6 +242,10 @@ export function EquipmentDemosPage({
     mode?: 'animated' | '3d',
   ) => {
     stopVoice();
+    if (previewAudioRef.current) {
+      previewAudioRef.current.pause();
+      previewAudioRef.current.currentTime = 0;
+    }
     setSpeakingCardId(null);
     lastSpokenKeyRef.current = '';
     setSelectedId(eq.id);
@@ -301,6 +390,7 @@ export function EquipmentDemosPage({
                     isPlaying={isPlaying}
                     captionsOn={captionsOn}
                     activeChapter={activeChapter}
+                    captionText={activeCue?.text}
                   />
                   {!isPlaying && currentTime === 0 && (
                     <button
@@ -322,17 +412,41 @@ export function EquipmentDemosPage({
                   )}
                 </>
               )}
+              <audio
+                ref={guidedAudioRef}
+                key={activeEq.audioUrl || 'no-demo-audio'}
+                src={activeEq.audioUrl}
+                preload="auto"
+                onTimeUpdate={(e) => {
+                  if (hasGuidedAudio) {
+                    setCurrentTime(e.currentTarget.currentTime);
+                  }
+                }}
+                onPlay={() => {
+                  if (hasGuidedAudio) setIsPlaying(true);
+                }}
+                onPause={() => {
+                  if (hasGuidedAudio) setIsPlaying(false);
+                }}
+                onEnded={() => {
+                  if (hasGuidedAudio) {
+                    setIsPlaying(false);
+                    setCurrentTime(activeEq.durationSec);
+                  }
+                }}
+                className="sr-only"
+              />
             </div>
 
             {isGuidedPlayback && (
               <div className="px-4 py-3 bg-[#0F172A] border-t border-[#1E293B] space-y-2.5 text-white">
-                {viewMode === '3d' && captionsOn && activeChapter && (
+                {viewMode === '3d' && captionsOn && (activeCue || activeChapter) && (
                   <div className="px-3.5 py-2.5 bg-[#080F1A] border border-[#334155] rounded space-y-1">
                     <p className="text-xs font-bold text-white">
-                      {activeChapter.label}
+                      {activeChapter?.label || 'Synchronized Narration'}
                     </p>
                     <p className="text-xs sm:text-sm text-slate-200">
-                      {activeChapter.instruction}
+                      {activeCue?.text || activeChapter?.instruction}
                     </p>
                   </div>
                 )}
@@ -345,13 +459,10 @@ export function EquipmentDemosPage({
                     type="range"
                     min={0}
                     max={activeEq.durationSec}
-                    step={0.5}
+                    step={0.25}
                     value={currentTime}
                     aria-label="Seek equipment demo timeline"
-                    onChange={(e) => {
-                      lastSpokenKeyRef.current = '';
-                      setCurrentTime(Number(e.target.value));
-                    }}
+                    onChange={(e) => handleSeek(Number(e.target.value))}
                     className="w-full h-1.5 accent-[#D9232E] bg-white/30 rounded cursor-pointer"
                   />
                   <span className="text-xs font-mono text-slate-300 tabular-nums shrink-0">
@@ -365,11 +476,10 @@ export function EquipmentDemosPage({
                       type="button"
                       onClick={() => {
                         if (currentTime >= activeEq.durationSec) {
-                          lastSpokenKeyRef.current = '';
-                          setCurrentTime(0);
+                          handleSeek(0);
                           setIsPlaying(true);
                         } else {
-                          if (isPlaying) stopVoice();
+                          if (isPlaying && !hasGuidedAudio) stopVoice();
                           else lastSpokenKeyRef.current = '';
                           setIsPlaying((prev) => !prev);
                         }
@@ -393,9 +503,8 @@ export function EquipmentDemosPage({
                       type="button"
                       onClick={() => {
                         stopVoice();
-                        lastSpokenKeyRef.current = '';
-                        setCurrentTime(0);
                         setIsPlaying(false);
+                        handleSeek(0);
                       }}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-[#1E293B] hover:bg-[#334155] border border-white/20 rounded cursor-pointer whitespace-nowrap shrink-0"
                     >
@@ -415,13 +524,13 @@ export function EquipmentDemosPage({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {speechAvailable && (
+                    {(hasGuidedAudio || speechAvailable) && (
                       <button
                         type="button"
                         onClick={() =>
                           setVoiceOn((prev) => {
                             const next = !prev;
-                            if (!next) stopVoice();
+                            if (!next && !hasGuidedAudio) stopVoice();
                             else lastSpokenKeyRef.current = '';
                             return next;
                           })
@@ -453,49 +562,108 @@ export function EquipmentDemosPage({
               </div>
             )}
 
-            {/* Chapters inside Player (Light Card Body) */}
+            {/* Chapters & Clickable Transcript inside Player (Light Card Body) */}
             <div className="p-4 bg-[#F8FAFC] border-t border-[#E2E8F0] space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-bold uppercase tracking-wider text-[#003B73]">
-                  Demo Voice Chapters
+                  {rightTab === 'chapters' ? 'Demo Voice Chapters' : 'English Technical Transcript'}
                 </p>
-                {uploadStatus && (
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#166653]">
-                    <FileCheck2 className="w-3.5 h-3.5 text-[#166653]" />
-                    <span>{uploadStatus}</span>
-                  </span>
-                )}
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                {activeEq.demoChapters.map((ch, idx) => {
-                  const isCurr = isGuidedPlayback && idx === activeChapterIndex;
-                  return (
-                    <button
-                      key={ch.label}
-                      type="button"
-                      onClick={() => {
-                        lastSpokenKeyRef.current = '';
-                        setCurrentTime(ch.timeSec);
-                        setIsPlaying(true);
-                      }}
-                      className={`text-left px-2.5 py-1.5 rounded text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer border ${
-                        isCurr
-                          ? 'bg-[#D9232E] border-[#D9232E] text-white font-semibold'
-                          : 'bg-white border-[#CBD5E1] text-[#334155] hover:border-[#003B73]'
-                      }`}
-                    >
-                      <span className="truncate">{ch.label}</span>
-                      <span
-                        className={`font-mono text-[11px] tabular-nums shrink-0 ${
-                          isCurr ? 'text-white' : 'text-[#64748B]'
+                <div className="flex items-center gap-2">
+                  {uploadStatus && (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#166653]">
+                      <FileCheck2 className="w-3.5 h-3.5 text-[#166653]" />
+                      <span>{uploadStatus}</span>
+                    </span>
+                  )}
+                  {activeEq.transcript && activeEq.transcript.length > 0 && (
+                    <div className="inline-flex items-center p-0.5 bg-white border border-[#CBD5E1] rounded">
+                      <button
+                        type="button"
+                        onClick={() => setRightTab('chapters')}
+                        className={`px-2 py-0.5 text-[11px] font-bold rounded cursor-pointer ${
+                          rightTab === 'chapters'
+                            ? 'bg-[#003B73] text-white'
+                            : 'text-[#475569] hover:text-[#003B73]'
                         }`}
                       >
-                        {formatTime(ch.timeSec)}
-                      </span>
-                    </button>
-                  );
-                })}
+                        Chapters
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRightTab('transcript')}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded cursor-pointer ${
+                          rightTab === 'transcript'
+                            ? 'bg-[#D9232E] text-white'
+                            : 'text-[#475569] hover:text-[#003B73]'
+                        }`}
+                      >
+                        <FileText className="w-3 h-3" />
+                        <span>Transcript</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
+
+              {rightTab === 'transcript' && activeEq.transcript && activeEq.transcript.length > 0 ? (
+                <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                  {activeEq.transcript.map((cue) => {
+                    const isActiveCue =
+                      activeCue?.startSec === cue.startSec &&
+                      activeCue?.text === cue.text;
+                    return (
+                      <button
+                        key={`${cue.startSec}-${cue.text.slice(0, 14)}`}
+                        type="button"
+                        onClick={() => {
+                          handleSeek(cue.startSec);
+                          setIsPlaying(true);
+                        }}
+                        className={`w-full text-left px-2.5 py-1.5 rounded text-xs flex items-start gap-2 transition-colors cursor-pointer border ${
+                          isActiveCue
+                            ? 'bg-[#EFF6FF] border-[#003B73] text-[#0F172A] font-medium'
+                            : 'bg-white border-[#CBD5E1] text-[#334155] hover:border-[#003B73]'
+                        }`}
+                      >
+                        <span className="font-mono text-[10px] font-bold text-[#003B73] bg-white border border-[#BFDBFE] px-1.5 py-0.5 rounded shrink-0 tabular-nums mt-0.5">
+                          {formatTime(cue.startSec)}
+                        </span>
+                        <span className="leading-relaxed">{cue.text}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {activeEq.demoChapters.map((ch, idx) => {
+                    const isCurr = isGuidedPlayback && idx === activeChapterIndex;
+                    return (
+                      <button
+                        key={ch.label}
+                        type="button"
+                        onClick={() => {
+                          handleSeek(ch.timeSec);
+                          setIsPlaying(true);
+                        }}
+                        className={`text-left px-2.5 py-1.5 rounded text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer border ${
+                          isCurr
+                            ? 'bg-[#D9232E] border-[#D9232E] text-white font-semibold'
+                            : 'bg-white border-[#CBD5E1] text-[#334155] hover:border-[#003B73]'
+                        }`}
+                      >
+                        <span className="truncate">{ch.label}</span>
+                        <span
+                          className={`font-mono text-[11px] tabular-nums shrink-0 ${
+                            isCurr ? 'text-white' : 'text-[#64748B]'
+                          }`}
+                        >
+                          {formatTime(ch.timeSec)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 
@@ -529,11 +697,11 @@ export function EquipmentDemosPage({
                   <h2 className="text-lg sm:text-xl font-extrabold text-[#003B73] leading-snug">
                     {activeEq.name}
                   </h2>
-                  {speechAvailable && (
+                  {(activeEq.audioUrl || speechAvailable) && (
                     <button
                       type="button"
                       onClick={() =>
-                        toggleVoiceBriefing(activeEq.id, activeEq.voiceSummary)
+                        toggleVoiceBriefing(activeEq.id, activeEq.voiceSummary, activeEq.audioUrl)
                       }
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded shrink-0 cursor-pointer whitespace-nowrap transition-colors ${
                         speakingCardId === activeEq.id
@@ -678,11 +846,11 @@ export function EquipmentDemosPage({
                       <span>Play Demo</span>
                     </button>
 
-                    {speechAvailable && (
+                    {(eq.audioUrl || speechAvailable) && (
                       <button
                         type="button"
                         onClick={() =>
-                          toggleVoiceBriefing(`card-${eq.id}`, eq.voiceSummary)
+                          toggleVoiceBriefing(`card-${eq.id}`, eq.voiceSummary, eq.audioUrl)
                         }
                         className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                           isReading
@@ -767,6 +935,13 @@ export function EquipmentDemosPage({
           </div>
         </div>
       </section>
+      <audio
+        ref={previewAudioRef}
+        preload="none"
+        onEnded={() => setSpeakingCardId(null)}
+        onPause={() => setSpeakingCardId(null)}
+        className="sr-only"
+      />
     </div>
   );
 }

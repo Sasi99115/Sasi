@@ -7,7 +7,7 @@ import type {
   RotaryEquipmentRecord,
   SparePartRow,
 } from '../../types/rotary';
-import { matchRelatedVideos } from '../../data/sparesCatalogMeta';
+import { formatRecordUnitLabel, matchRelatedVideos } from '../../data/sparesCatalogMeta';
 import type { CustomTagNote } from '../../utils/sparesWorkbookStorage';
 import { Rotary3DStudioViewport } from '../Rotary3DStudioViewport';
 import { TechnicalMatterPanel } from '../TechnicalMatterPanel';
@@ -143,7 +143,7 @@ export function Studio3DPage({
                       }
                       className="hover:text-white underline-offset-2 hover:underline cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      Unit {activeRecord.unitCode}
+                      {formatRecordUnitLabel(activeRecord.unitCode, activeRecord.secondaryUnitCode)}
                     </button>
                   </>
                 )}
@@ -224,7 +224,7 @@ export function Studio3DPage({
                         {m.eqptNo}
                       </span>
                       <span className="text-xs text-[#1E293B] flex-1 truncate">
-                        {m.service} ({m.make} {m.model})
+                        {m.service || 'Service not listed in source Index PDF'} ({m.make} {m.model})
                       </span>
                       <span className="text-[11px] font-mono text-[#64748B] tabular-nums shrink-0">
                         {m.speed || '—'}

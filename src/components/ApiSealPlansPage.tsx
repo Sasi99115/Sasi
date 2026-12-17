@@ -4,6 +4,7 @@ import {
   Box,
   Captions,
   FileCheck2,
+  FileText,
   Film,
   Pause,
   Play,
@@ -53,15 +54,19 @@ export function ApiSealPlansPage({
   const [playbackRate, setPlaybackRate] = useState<1 | 1.5>(1);
   const [voiceOn, setVoiceOn] = useState(true);
   const [captionsOn, setCaptionsOn] = useState(true);
+  const [rightTab, setRightTab] = useState<'chapters' | 'transcript'>('chapters');
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const htmlVideoRef = useRef<HTMLVideoElement | null>(null);
+  const guidedAudioRef = useRef<HTMLAudioElement | null>(null);
   const lastSpokenKeyRef = useRef<string>('');
 
   const activePlan =
     sealPlans.find((p) => p.id === selectedId) ?? sealPlans[0];
   const uploadedVideoUrl = activePlan ? customVideoUrls[activePlan.id] : undefined;
+  const isGuidedPlayback = viewMode === '3d' || !uploadedVideoUrl;
+  const hasGuidedAudio = isGuidedPlayback && Boolean(activePlan?.audioUrl);
 
   useEffect(() => {
     if (initialPlanId && sealPlans.some((p) => p.id === initialPlanId)) {
@@ -71,6 +76,10 @@ export function ApiSealPlansPage({
 
   useEffect(() => {
     stopVoice();
+    if (guidedAudioRef.current) {
+      guidedAudioRef.current.pause();
+      guidedAudioRef.current.currentTime = 0;
+    }
     lastSpokenKeyRef.current = '';
     setCurrentTime(0);
     setIsPlaying(false);
@@ -78,12 +87,37 @@ export function ApiSealPlansPage({
   }, [activePlan?.id]);
 
   useEffect(() => {
-    return () => stopVoice();
+    return () => {
+      stopVoice();
+      guidedAudioRef.current?.pause();
+    };
   }, []);
 
-  const isGuidedPlayback = viewMode === '3d' || !uploadedVideoUrl;
   useEffect(() => {
-    if (!activePlan || !isGuidedPlayback || !isPlaying) return;
+    const audio = guidedAudioRef.current;
+    if (!audio || !hasGuidedAudio) return;
+    audio.muted = !voiceOn;
+    audio.playbackRate = playbackRate;
+  }, [hasGuidedAudio, voiceOn, playbackRate, activePlan?.id]);
+
+  useEffect(() => {
+    const audio = guidedAudioRef.current;
+    if (!audio) return;
+    if (!hasGuidedAudio) {
+      audio.pause();
+      return;
+    }
+    if (isPlaying) {
+      if (audio.paused) {
+        audio.play().catch(() => setIsPlaying(false));
+      }
+    } else if (!audio.paused) {
+      audio.pause();
+    }
+  }, [hasGuidedAudio, isPlaying, activePlan?.id]);
+
+  useEffect(() => {
+    if (!activePlan || !isGuidedPlayback || hasGuidedAudio || !isPlaying) return;
     const timer = window.setInterval(() => {
       setCurrentTime((prev) => {
         const next = prev + 0.25 * playbackRate;
@@ -96,7 +130,7 @@ export function ApiSealPlansPage({
       });
     }, 250);
     return () => window.clearInterval(timer);
-  }, [activePlan, isGuidedPlayback, isPlaying, playbackRate]);
+  }, [activePlan, isGuidedPlayback, hasGuidedAudio, isPlaying, playbackRate]);
 
   const activeChapterIndex = activePlan
     ? activePlan.chapters.reduce(
@@ -106,9 +140,19 @@ export function ApiSealPlansPage({
     : 0;
   const activeChapter = activePlan?.chapters[activeChapterIndex];
 
+  const activeCue =
+    activePlan?.transcript && activePlan.transcript.length > 0
+      ? activePlan.transcript.find(
+          (cue) => currentTime >= cue.startSec && currentTime < cue.endSec,
+        ) ||
+        (currentTime > 0
+          ? activePlan.transcript[activePlan.transcript.length - 1]
+          : activePlan.transcript[0])
+      : undefined;
+
   useEffect(() => {
-    if (!activePlan || !isGuidedPlayback || !isPlaying || !voiceOn || !activeChapter) {
-      if (!isPlaying || !voiceOn) {
+    if (!activePlan || !isGuidedPlayback || hasGuidedAudio || !isPlaying || !voiceOn || !activeChapter) {
+      if (hasGuidedAudio || !isPlaying || !voiceOn) {
         stopVoice();
         if (!isPlaying) lastSpokenKeyRef.current = '';
       }
@@ -127,6 +171,7 @@ export function ApiSealPlansPage({
   }, [
     activePlan,
     isGuidedPlayback,
+    hasGuidedAudio,
     isPlaying,
     voiceOn,
     activeChapterIndex,
@@ -140,6 +185,15 @@ export function ApiSealPlansPage({
     filter === 'all'
       ? sealPlans
       : sealPlans.filter((p) => p.arrangementGroup === filter);
+
+  const handleSeek = (sec: number) => {
+    lastSpokenKeyRef.current = '';
+    const clamped = Math.max(0, Math.min(activePlan.durationSec, sec));
+    setCurrentTime(clamped);
+    if (guidedAudioRef.current && hasGuidedAudio) {
+      guidedAudioRef.current.currentTime = clamped;
+    }
+  };
 
   const handleSelectPlan = (
     plan: SealPlanEntry,
@@ -266,6 +320,7 @@ export function ApiSealPlansPage({
                     isPlaying={isPlaying}
                     captionsOn={captionsOn}
                     activeChapter={activeChapter}
+                    captionText={activeCue?.text}
                   />
                   {!isPlaying && currentTime === 0 && (
                     <button
@@ -287,17 +342,41 @@ export function ApiSealPlansPage({
                   )}
                 </>
               )}
+              <audio
+                ref={guidedAudioRef}
+                key={activePlan.audioUrl || 'no-seal-audio'}
+                src={activePlan.audioUrl}
+                preload="auto"
+                onTimeUpdate={(e) => {
+                  if (hasGuidedAudio) {
+                    setCurrentTime(e.currentTarget.currentTime);
+                  }
+                }}
+                onPlay={() => {
+                  if (hasGuidedAudio) setIsPlaying(true);
+                }}
+                onPause={() => {
+                  if (hasGuidedAudio) setIsPlaying(false);
+                }}
+                onEnded={() => {
+                  if (hasGuidedAudio) {
+                    setIsPlaying(false);
+                    setCurrentTime(activePlan.durationSec);
+                  }
+                }}
+                className="sr-only"
+              />
             </div>
 
             {isGuidedPlayback && (
               <div className="px-4 py-3 bg-[#0F172A] border-t border-[#1E293B] space-y-2.5 text-white">
-                {viewMode === '3d' && captionsOn && activeChapter && (
+                {viewMode === '3d' && captionsOn && (activeCue || activeChapter) && (
                   <div className="px-3.5 py-2.5 bg-[#080F1A] border border-[#334155] rounded space-y-1">
                     <p className="text-xs font-bold text-white">
-                      {activeChapter.label}
+                      {activeChapter?.label || 'Synchronized Narration'}
                     </p>
                     <p className="text-xs sm:text-sm text-slate-200">
-                      {activeChapter.instruction}
+                      {activeCue?.text || activeChapter?.instruction}
                     </p>
                   </div>
                 )}
@@ -310,13 +389,10 @@ export function ApiSealPlansPage({
                     type="range"
                     min={0}
                     max={activePlan.durationSec}
-                    step={0.5}
+                    step={0.25}
                     value={currentTime}
                     aria-label="Seek seal plan timeline"
-                    onChange={(e) => {
-                      lastSpokenKeyRef.current = '';
-                      setCurrentTime(Number(e.target.value));
-                    }}
+                    onChange={(e) => handleSeek(Number(e.target.value))}
                     className="w-full h-1.5 accent-[#D9232E] bg-white/30 rounded cursor-pointer"
                   />
                   <span className="text-xs font-mono text-slate-300 tabular-nums shrink-0">
@@ -330,11 +406,10 @@ export function ApiSealPlansPage({
                       type="button"
                       onClick={() => {
                         if (currentTime >= activePlan.durationSec) {
-                          lastSpokenKeyRef.current = '';
-                          setCurrentTime(0);
+                          handleSeek(0);
                           setIsPlaying(true);
                         } else {
-                          if (isPlaying) stopVoice();
+                          if (isPlaying && !hasGuidedAudio) stopVoice();
                           else lastSpokenKeyRef.current = '';
                           setIsPlaying((prev) => !prev);
                         }
@@ -358,9 +433,8 @@ export function ApiSealPlansPage({
                       type="button"
                       onClick={() => {
                         stopVoice();
-                        lastSpokenKeyRef.current = '';
-                        setCurrentTime(0);
                         setIsPlaying(false);
+                        handleSeek(0);
                       }}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-[#1E293B] hover:bg-[#334155] border border-white/20 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
@@ -380,13 +454,13 @@ export function ApiSealPlansPage({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {speechAvailable && (
+                    {(hasGuidedAudio || speechAvailable) && (
                       <button
                         type="button"
                         onClick={() =>
                           setVoiceOn((prev) => {
                             const next = !prev;
-                            if (!next) stopVoice();
+                            if (!next && !hasGuidedAudio) stopVoice();
                             else lastSpokenKeyRef.current = '';
                             return next;
                           })
@@ -530,39 +604,98 @@ export function ApiSealPlansPage({
             </div>
 
             <div className="mt-auto border-t border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#003B73]">
-                {activePlan.plan} Voiceover Chapters
-              </p>
-              <div className="space-y-1.5">
-                {activePlan.chapters.map((ch, idx) => {
-                  const isCurr = isGuidedPlayback && idx === activeChapterIndex;
-                  return (
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#003B73]">
+                  {rightTab === 'chapters' ? `${activePlan.plan} Voiceover Chapters` : 'English Transcript'}
+                </p>
+                {activePlan.transcript && activePlan.transcript.length > 0 && (
+                  <div className="inline-flex items-center p-0.5 bg-white border border-[#CBD5E1] rounded">
                     <button
-                      key={ch.label}
                       type="button"
-                      onClick={() => {
-                        lastSpokenKeyRef.current = '';
-                        setCurrentTime(ch.timeSec);
-                        setIsPlaying(true);
-                      }}
-                      className={`w-full text-left px-2.5 py-1.5 rounded text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer border ${
-                        isCurr
-                          ? 'bg-[#D9232E] border-[#D9232E] text-white font-semibold'
-                          : 'bg-white border-[#CBD5E1] text-[#334155] hover:border-[#003B73]'
+                      onClick={() => setRightTab('chapters')}
+                      className={`px-2 py-0.5 text-[11px] font-bold rounded cursor-pointer ${
+                        rightTab === 'chapters'
+                          ? 'bg-[#003B73] text-white'
+                          : 'text-[#475569] hover:text-[#003B73]'
                       }`}
                     >
-                      <span className="truncate">{ch.label}</span>
-                      <span
-                        className={`font-mono text-[11px] tabular-nums shrink-0 ${
-                          isCurr ? 'text-white' : 'text-[#64748B]'
+                      Chapters
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRightTab('transcript')}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded cursor-pointer ${
+                        rightTab === 'transcript'
+                          ? 'bg-[#D9232E] text-white'
+                          : 'text-[#475569] hover:text-[#003B73]'
+                      }`}
+                    >
+                      <FileText className="w-3 h-3" />
+                      <span>Transcript</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {rightTab === 'transcript' && activePlan.transcript && activePlan.transcript.length > 0 ? (
+                <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                  {activePlan.transcript.map((cue) => {
+                    const isActiveCue =
+                      activeCue?.startSec === cue.startSec &&
+                      activeCue?.text === cue.text;
+                    return (
+                      <button
+                        key={`${cue.startSec}-${cue.text.slice(0, 14)}`}
+                        type="button"
+                        onClick={() => {
+                          handleSeek(cue.startSec);
+                          setIsPlaying(true);
+                        }}
+                        className={`w-full text-left px-2.5 py-1.5 rounded text-xs flex items-start gap-2 transition-colors cursor-pointer border ${
+                          isActiveCue
+                            ? 'bg-[#EFF6FF] border-[#003B73] text-[#0F172A] font-medium'
+                            : 'bg-white border-[#CBD5E1] text-[#334155] hover:border-[#003B73]'
                         }`}
                       >
-                        {formatTime(ch.timeSec)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                        <span className="font-mono text-[10px] font-bold text-[#003B73] bg-white border border-[#BFDBFE] px-1.5 py-0.5 rounded shrink-0 tabular-nums mt-0.5">
+                          {formatTime(cue.startSec)}
+                        </span>
+                        <span className="leading-relaxed">{cue.text}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {activePlan.chapters.map((ch, idx) => {
+                    const isCurr = isGuidedPlayback && idx === activeChapterIndex;
+                    return (
+                      <button
+                        key={ch.label}
+                        type="button"
+                        onClick={() => {
+                          handleSeek(ch.timeSec);
+                          setIsPlaying(true);
+                        }}
+                        className={`w-full text-left px-2.5 py-1.5 rounded text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer border ${
+                          isCurr
+                            ? 'bg-[#D9232E] border-[#D9232E] text-white font-semibold'
+                            : 'bg-white border-[#CBD5E1] text-[#334155] hover:border-[#003B73]'
+                        }`}
+                      >
+                        <span className="truncate">{ch.label}</span>
+                        <span
+                          className={`font-mono text-[11px] tabular-nums shrink-0 ${
+                            isCurr ? 'text-white' : 'text-[#64748B]'
+                          }`}
+                        >
+                          {formatTime(ch.timeSec)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -630,7 +763,7 @@ export function ApiSealPlansPage({
                       <span className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-[#080F1A]/90 border border-white/25 text-[11px] font-mono text-white tabular-nums">
                         {customVideoUrls[plan.id]
                           ? 'MP4 Loaded'
-                          : `Animated + Voice · 00:${plan.durationSec}`}
+                          : `Animated + Voice · ${formatTime(plan.durationSec)}`}
                       </span>
                     </div>
 

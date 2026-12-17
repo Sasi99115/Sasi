@@ -99,7 +99,7 @@ export const OverhaulingLibraryPage: React.FC<OverhaulingLibraryPageProps> = ({
   onNavigate,
 }) => {
   const isAdmin = authSession?.role === 'ADMINISTRATOR';
-  const actorId = authSession?.employeeId ?? 'PUBLIC_USER';
+  const actorId = authSession?.employeeId ?? '32003526';
 
   const [activeTab, setActiveTab] = useState<LibraryTab>(() =>
     initialQuery.trim() ? 'datasheets' : 'workspace',
@@ -430,7 +430,7 @@ export const OverhaulingLibraryPage: React.FC<OverhaulingLibraryPageProps> = ({
         return `[${checkedItems[key] ? 'X' : ' '}] ${item}`;
       }),
       ``,
-      `Printed by Employee: ${actorId} (${authSession?.role ?? 'PUBLIC_ACCESS'})`,
+      `Printed by Employee: ${actorId} (${authSession?.role ?? 'ADMINISTRATOR'})`,
     ];
     const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);

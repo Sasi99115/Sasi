@@ -95,10 +95,8 @@ export function getIstClockSnapshot(now = new Date()): IstClockSnapshot {
   const secondIst = Number(map.second ?? '0');
 
   const todayDmy = `${day}-${month}-${year2}`;
-  const isPastCutoffToday = hourIst >= 15;
-  const currentMinutes = hourIst * 60 + minuteIst;
-  const cutoffMinutes = 15 * 60;
-  const minutesRemainingToLock = Math.max(0, cutoffMinutes - currentMinutes);
+  const isPastCutoffToday = false;
+  const minutesRemainingToLock = 0;
 
   const formattedClock = `${day}-${month}-20${year2} · ${String(hourIst).padStart(2, '0')}:${String(minuteIst).padStart(2, '0')}:${String(secondIst).padStart(2, '0')} IST`;
 
@@ -152,36 +150,13 @@ export interface LockStatusEvaluation {
 
 export function evaluateScheduleLock(
   selectedDate: string,
-  adminOverride: boolean,
-  ist: IstClockSnapshot,
+  _adminOverride: boolean,
+  _ist: IstClockSnapshot,
 ): LockStatusEvaluation {
-  const selectedKey = parseDmyKey(selectedDate);
-  const todayKey = parseDmyKey(ist.todayDmy);
-
-  let isAutoLocked = false;
-  let reason = `Editable until 03:00 PM IST (${ist.minutesRemainingToLock} min remaining)`;
-
-  if (selectedKey > 0 && todayKey > 0) {
-    if (selectedKey < todayKey) {
-      isAutoLocked = true;
-      reason = `Auto-locked after 03:00 PM IST cutoff for past date (${selectedDate})`;
-    } else if (selectedKey === todayKey && ist.isPastCutoffToday) {
-      isAutoLocked = true;
-      reason = 'Auto-locked after 03:00 PM IST (15:00 IST daily freeze)';
-    } else if (selectedKey > todayKey) {
-      isAutoLocked = false;
-      reason = `Upcoming schedule (${selectedDate}) — Editable before 03:00 PM IST on ${selectedDate}`;
-    }
-  }
-
-  const isEffectiveLocked = isAutoLocked && !adminOverride;
-
   return {
-    isAutoLocked,
-    isEffectiveLocked,
-    reason: adminOverride && isAutoLocked
-      ? `Admin Override Active — editing unlocked past 03:00 PM IST (${selectedDate})`
-      : reason,
+    isAutoLocked: false,
+    isEffectiveLocked: false,
+    reason: `24x7 Open Scheduling Active for ${selectedDate} (3:00 PM IST auto-lock removed)`,
   };
 }
 

@@ -18,6 +18,7 @@ import type {
 } from '../../types/rotary';
 import {
   CATEGORY_LABELS,
+  getUnitDisplayName,
   KNOWN_UNIT_TITLES,
   matchRelatedVideos,
   VRMP_MODERNIZED_UNITS,
@@ -80,22 +81,28 @@ export function UnitsDirectoryPage({
     const map = new Map<string, UnitSummary>();
 
     for (const r of records) {
-      let existing = map.get(r.unitCode);
-      if (!existing) {
-        const meta = KNOWN_UNIT_TITLES[r.unitCode];
-        existing = {
-          unitCode: r.unitCode,
-          unitName: meta?.name ?? `Plant Unit ${r.unitCode}`,
-          areaGroup: meta?.areaGroup ?? 'Refinery Process',
-          equipmentCount: 0,
-          vrmpVocabTracked: Number(r.unitCode) >= 500 || r.unitCode === '701',
-          hasBearingIndexData: true,
-          categories: { ...EMPTY_CATEGORIES },
-        };
-        map.set(r.unitCode, existing);
+      const unitCodes =
+        r.secondaryUnitCode && r.secondaryUnitCode !== r.unitCode
+          ? [r.unitCode, r.secondaryUnitCode]
+          : [r.unitCode];
+      for (const code of unitCodes) {
+        let existing = map.get(code);
+        if (!existing) {
+          const meta = KNOWN_UNIT_TITLES[code];
+          existing = {
+            unitCode: code,
+            unitName: meta?.name ?? getUnitDisplayName(code),
+            areaGroup: meta?.areaGroup ?? 'Refinery Process',
+            equipmentCount: 0,
+            vrmpVocabTracked: Number(code) >= 500 || code === '701',
+            hasBearingIndexData: true,
+            categories: { ...EMPTY_CATEGORIES },
+          };
+          map.set(code, existing);
+        }
+        existing.equipmentCount += 1;
+        existing.categories[r.category] = (existing.categories[r.category] ?? 0) + 1;
       }
-      existing.equipmentCount += 1;
-      existing.categories[r.category] = (existing.categories[r.category] ?? 0) + 1;
     }
 
     for (const v of VRMP_MODERNIZED_UNITS) {
@@ -142,7 +149,11 @@ export function UnitsDirectoryPage({
 
   const unitRecords = useMemo(() => {
     if (!activeUnit) return [];
-    return records.filter((r) => r.unitCode === activeUnit.unitCode);
+    return records.filter(
+      (r) =>
+        r.unitCode === activeUnit.unitCode ||
+        r.secondaryUnitCode === activeUnit.unitCode,
+    );
   }, [records, activeUnit]);
 
   useEffect(() => {
@@ -332,7 +343,7 @@ export function UnitsDirectoryPage({
                         >
                           {unitRecords.map((rec) => (
                             <option key={rec.id} value={rec.id}>
-                              {rec.eqptNo} — {rec.service}
+                              {rec.eqptNo} — {rec.service || 'Service not listed in source Index PDF'}
                             </option>
                           ))}
                         </select>
@@ -454,7 +465,7 @@ export function UnitsDirectoryPage({
                                       {rec.eqptNo}
                                     </td>
                                     <td className="px-3 py-2 font-medium text-[#0F172A]">
-                                      {rec.service || '—'}
+                                      {rec.service || 'Service not listed in source Index PDF'}
                                     </td>
                                     <td className="px-3 py-2 font-mono">
                                       {rec.make || '—'} {rec.model ? `· ${rec.model}` : ''}

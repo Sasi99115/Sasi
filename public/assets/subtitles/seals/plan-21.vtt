@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.430
+API 682 Plan 21, Single Seal — Cooled Discharge Flush via Heat Exchanger.
+
+00:00:05.430 --> 00:00:07.740
+Orifice & Vertical Coil Cooler.
+
+00:00:07.740 --> 00:00:17.420
+Hot discharge liquid passes orifice and drops temperature inside cooling-water-fed seal heat exchanger before reaching seal faces.
+
+00:00:17.420 --> 00:00:25.010
+Hold Point: Keep cooling water flowing continuously even on hot standby pumps to avoid thermal coking.
+
+00:00:25.010 --> 00:00:27.940
+Scaling & Temperature Delta Check.
+
+00:00:27.940 --> 00:00:35.090
+Verify CW outlet <= 50°C and check seal cooler coil regularly for hardness scaling.
+
+00:00:35.090 --> 00:00:42.940
+Application: High-temperature clean hydrocarbon pumps and Boiler Feed Water (BFW) services.

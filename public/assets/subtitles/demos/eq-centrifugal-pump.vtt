@@ -1,0 +1,31 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.130
+EQP-01, Centrifugal Pumps (OH2 / BB2 / BB3 / VS), standard API 610 · 11th Ed..
+
+00:00:07.130 --> 00:00:09.510
+Suction Eye & Volute Flow.
+
+00:00:09.510 --> 00:00:21.770
+Process fluid enters axially at low-pressure impeller eye and accelerates radially across curved vanes into expanding volute diffuser.
+
+00:00:21.770 --> 00:00:28.900
+Hold Point: Maintain suction strainer DP <= 0.35 kg/cm² to prevent cavitation.
+
+00:00:28.900 --> 00:00:31.320
+Axial Thrust & Bearing Load.
+
+00:00:31.320 --> 00:00:43.230
+Back-to-back duplex angular contact bearings (73xx BECBJ) absorb residual hydraulic axial thrust while DE roller/ball carries radial load.
+
+00:00:43.230 --> 00:00:46.360
+Seal Chamber & Coupling Train.
+
+00:00:46.360 --> 00:00:59.110
+API 682 Plan 11/52/53A maintains clean fluid film across seal faces while spacer coupling permits Back-Pull-Out servicing.
+
+00:00:59.110 --> 00:01:08.300
+Preventive maintenance cadence: Monthly Vibration & Daily Oiler / Seal Pot Visual Round.
+
+00:01:08.300 --> 00:01:18.650
+Critical checks: Shaft TIR <= 0.025 mm, Soft-foot <= 0.05 mm, Bearing Temp < 85°C, Vib <= 4.5 mm/s.

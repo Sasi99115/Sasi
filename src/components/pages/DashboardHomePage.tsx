@@ -763,19 +763,10 @@ export function DashboardHomePage({
 
           <div className="flex flex-wrap items-center gap-2">
             {summary && (
-              <span
-                className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded tabular-nums whitespace-nowrap shrink-0 ${
-                  summary.cutoff.isPastCutoffToday
-                    ? 'bg-red-700/90 text-white border border-red-400/50'
-                    : 'bg-emerald-700/90 text-white border border-emerald-400/50'
-                }`}
-              >
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded tabular-nums whitespace-nowrap shrink-0 bg-emerald-700/90 text-white border border-emerald-400/50">
                 <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>
-                  IST {summary.cutoff.currentIstTime} · Cutoff {summary.cutoff.cutoffLabel}{' '}
-                  {summary.cutoff.isPastCutoffToday
-                    ? '(Today Locked)'
-                    : `(${summary.cutoff.minutesRemainingToday}m left)`}
+                  IST {summary.cutoff.currentIstTime} · 24x7 Open Scheduling
                 </span>
               </span>
             )}
@@ -830,13 +821,13 @@ export function DashboardHomePage({
           </div>
         ) : summary ? (
           <div className="p-3.5 grid grid-cols-1 lg:grid-cols-3 gap-3.5">
-            {/* Column 1: 5-Zone Schedule & 3:00 PM IST Lock */}
+            {/* Column 1: 6-Zone 24x7 Schedule */}
             <div className="border border-slate-200 rounded p-3 bg-slate-50 flex flex-col justify-between gap-3">
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#003B73]">
                     <CalendarClock className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Daily 5-Zone Schedule</span>
+                    <span>Daily 6-Zone Schedule</span>
                   </div>
                   <span className="text-[11px] font-bold text-slate-600 tabular-nums">
                     Today: {summary.scheduleSummary.total} Jobs · Tomorrow:{' '}
@@ -879,7 +870,7 @@ export function DashboardHomePage({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-5 gap-1.5">
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                   {summary.zonesStatus.map((z) => (
                     <div
                       key={z.zone}
@@ -914,7 +905,7 @@ export function DashboardHomePage({
                   onClick={() => onNavigate('/workshop')}
                   className="text-xs font-bold text-white bg-[#0284C7] hover:bg-[#0369A1] px-2.5 py-1 rounded whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  Open 5-Zone Schedule →
+                  Open 6-Zone Schedule →
                 </button>
               </div>
             </div>
@@ -1054,7 +1045,7 @@ export function DashboardHomePage({
                 <span className="text-[11px] font-medium text-slate-600 truncate">
                   {authSession
                     ? `Employee ${authSession.employeeId} (${authSession.role})`
-                    : 'Open Public Access'}
+                    : 'Administrator 32003526'}
                 </span>
                 <button
                   type="button"
@@ -1232,10 +1223,10 @@ export function DashboardHomePage({
               <div className="border border-sky-200 rounded p-3 bg-sky-50/70 flex flex-col justify-between gap-2">
                 <div>
                   <div className="text-xs font-extrabold text-[#003B73]">
-                    Daily Job Schedule &amp; Workshop Status (3:00 PM IST Lock · 5 Zones)
+                    Daily Job Schedule &amp; Workshop Status (24x7 Open · 6 Zones)
                   </div>
                   <p className="text-xs text-slate-600 mt-1">
-                    Manage 5-zone daily schedules, welder/forklift jobs, workshop overhaul KPIs, Northshed dispatch tracker, open-job carryover, and admin override audit log.
+                    Manage 6-zone daily schedules (Zone 1–4, VRMP &amp; RUF), Planned/Unplanned New/Continued tracking, Forklift &amp; Welder resource dashboard, Unassigned import queue, and workshop overhaul logs.
                   </p>
                 </div>
                 <button
@@ -1243,7 +1234,7 @@ export function DashboardHomePage({
                   onClick={() => onNavigate('/workshop')}
                   className="self-start text-xs font-bold text-white bg-[#0284C7] hover:bg-[#0369A1] px-3 py-1.5 rounded whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  Open 5-Zone Schedule →
+                  Open 6-Zone Schedule →
                 </button>
               </div>
 
@@ -1290,7 +1281,7 @@ export function DashboardHomePage({
                       IST Governance &amp; Modification Audit Trail (Admin)
                     </div>
                     <p className="text-xs text-slate-700 mt-1">
-                      Review all employee login events, spare/equipment modification approvals, 3:00 PM lock overrides, and reliability report exports.
+                      Review all login events, spare/equipment modification approvals, schedule actions, and reliability report exports.
                     </p>
                   </div>
                   <button

@@ -178,7 +178,7 @@ export default function AuditTrailPage({ authSession, onNavigate }: AuditTrailPa
             <p className="text-xs text-slate-700 leading-relaxed">
               The System Audit Trail is strictly restricted to Administrator sessions (authenticated Employee ID{' '}
               <code className="font-mono font-bold">32003526</code>). Your current session (
-              <code className="font-mono font-bold">{authSession?.employeeId ?? 'PUBLIC_USER'}</code>) does not have Administrator
+              <code className="font-mono font-bold">{authSession?.employeeId ?? 'UNAUTHENTICATED'}</code>) does not have Administrator
               privileges and cannot view, alter, or delete audit history records.
             </p>
             <div>

@@ -1,0 +1,31 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:08.800
+EQP-06, HT (6.6kV / 3.3kV) & LT (415V) Induction Motors PM, standard IEC 60034 / IEEE 841.
+
+00:00:08.800 --> 00:00:12.510
+DE & Insulated NDE Bearing Protection.
+
+00:00:12.510 --> 00:00:16.320
+On 6.6kV / 3.3kV motors and VFD drives,
+
+00:00:16.320 --> 00:00:27.070
+ceramic/PEEK NDE housing insulation breaks circulating shaft-current loops that cause bearing raceway fluting.
+
+00:00:27.070 --> 00:00:35.870
+Hold Point: Verify insulated bearing resistance > 10 MΩ before installing RTD/earth leads.
+
+00:00:35.870 --> 00:00:39.580
+Greasing, Ex-d Flamepath & Air-Gap.
+
+00:00:39.580 --> 00:00:50.590
+Purge metered lithium grease through bottom relief port, inspect Ex-d spigot joints with 0.05 mm feeler,
+
+00:00:50.590 --> 00:00:54.610
+and check solo uncoupled bearing soak.
+
+00:00:54.610 --> 00:01:04.990
+Preventive maintenance cadence: Quarterly Grease / Oil Ring PM & Half-Yearly Bearing Health Audit.
+
+00:01:04.990 --> 00:01:15.260
+Critical checks: NDE Insulation > 10 MΩ (HT), Air-Gap Uniformity ±10%, Tri-Axial Vib <= 2.8 mm/s.

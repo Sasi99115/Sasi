@@ -4,6 +4,7 @@ import {
   Box,
   Captions,
   FileCheck2,
+  FileText,
   Film,
   Lock,
   Pause,
@@ -71,17 +72,26 @@ export function VideoTheatreSection({
   const [captionsOn, setCaptionsOn] = useState(true);
   const [voiceOn, setVoiceOn] = useState(true);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [rightTab, setRightTab] = useState<'chapters' | 'transcript'>('chapters');
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
 
   const speechAvailable = isSpeechSupported();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const htmlVideoRef = useRef<HTMLVideoElement | null>(null);
+  const guidedAudioRef = useRef<HTMLAudioElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const lastSpokenKeyRef = useRef<string>('');
 
-  // Reset timeline and stop active voice when switching modules
+  const isGuidedPlayback = viewMode === '3d' || !activeMwp.videoUrl;
+  const hasGuidedAudio = isGuidedPlayback && Boolean(activeMwp.audioUrl);
+
+  // Reset timeline and stop active voice/audio when switching modules
   useEffect(() => {
     stopVoice();
+    if (guidedAudioRef.current) {
+      guidedAudioRef.current.pause();
+      guidedAudioRef.current.currentTime = 0;
+    }
     setIsSpeaking(false);
     lastSpokenKeyRef.current = '';
     setCurrentTime(0);
@@ -111,21 +121,62 @@ export function VideoTheatreSection({
         lastSpokenKeyRef.current = '';
         setCurrentTime(0);
         setIsPlaying(true);
+        if (guidedAudioRef.current && activeMwp.audioUrl) {
+          guidedAudioRef.current.currentTime = 0;
+          guidedAudioRef.current.play().catch(() => {});
+        }
       }
     }
-  }, [autoPlaySignal, activeMwp.videoUrl, activeMwp.moduleType, preferredViewMode]);
+  }, [autoPlaySignal, activeMwp.videoUrl, activeMwp.audioUrl, activeMwp.moduleType, preferredViewMode]);
 
-  // Cleanup voice on unmount
+  // Cleanup voice & audio on unmount
   useEffect(() => {
     return () => {
       stopVoice();
+      guidedAudioRef.current?.pause();
     };
   }, []);
 
-  // Advance interactive timeline in both animated Video mode and 3D + Voice mode
-  const isGuidedPlayback = viewMode === '3d' || !activeMwp.videoUrl;
+  // Keep guided <audio> volume, mute, playbackRate, and play/pause synced
   useEffect(() => {
-    if (!isGuidedPlayback || !isPlaying) return;
+    const audio = guidedAudioRef.current;
+    if (!audio || !hasGuidedAudio) return;
+    audio.muted = !voiceOn;
+    audio.playbackRate = playbackRate;
+  }, [hasGuidedAudio, voiceOn, playbackRate, activeMwp.id]);
+
+  useEffect(() => {
+    const audio = guidedAudioRef.current;
+    if (!audio) return;
+    if (!hasGuidedAudio) {
+      audio.pause();
+      return;
+    }
+    if (isPlaying) {
+      if (audio.paused) {
+        audio.play().catch(() => {
+          setIsPlaying(false);
+        });
+      }
+    } else if (!audio.paused) {
+      audio.pause();
+    }
+  }, [hasGuidedAudio, isPlaying, activeMwp.id]);
+
+  // Sync HTML5 video text track & rate when MP4 is active
+  useEffect(() => {
+    const video = htmlVideoRef.current;
+    if (!video) return;
+    video.playbackRate = playbackRate;
+    const tracks = video.textTracks;
+    if (tracks && tracks.length > 0) {
+      tracks[0].mode = captionsOn ? 'showing' : 'hidden';
+    }
+  }, [captionsOn, playbackRate, activeMwp.videoUrl, viewMode]);
+
+  // Advance interactive timeline only when guided playback has no <audio> element (e.g. custom MWP)
+  useEffect(() => {
+    if (!isGuidedPlayback || hasGuidedAudio || !isPlaying) return;
 
     const interval = window.setInterval(() => {
       setCurrentTime((prev) => {
@@ -141,19 +192,29 @@ export function VideoTheatreSection({
     }, 250);
 
     return () => window.clearInterval(interval);
-  }, [isGuidedPlayback, activeMwp.durationSec, isPlaying, playbackRate]);
+  }, [isGuidedPlayback, hasGuidedAudio, activeMwp.durationSec, isPlaying, playbackRate]);
 
   const activeChapterIndex = activeMwp.chapters.reduce((acc, ch, idx) => {
     return currentTime >= ch.timeSec ? idx : acc;
   }, 0);
   const activeChapter = activeMwp.chapters[activeChapterIndex];
 
-  // Synchronized Web Speech API Voice Narration per Chapter
+  const activeCue =
+    activeMwp.transcript && activeMwp.transcript.length > 0
+      ? activeMwp.transcript.find(
+          (cue) => currentTime >= cue.startSec && currentTime < cue.endSec,
+        ) ||
+        (currentTime > 0
+          ? activeMwp.transcript[activeMwp.transcript.length - 1]
+          : activeMwp.transcript[0])
+      : undefined;
+
+  // Fallback Web Speech API Narration ONLY when module lacks pre-generated MP3 audio
   useEffect(() => {
-    if (!isGuidedPlayback || !isPlaying || !voiceOn || !activeChapter) {
-      if (!isPlaying || !voiceOn) {
+    if (!isGuidedPlayback || hasGuidedAudio || !isPlaying || !voiceOn || !activeChapter) {
+      if (hasGuidedAudio || !isPlaying || !voiceOn) {
         stopVoice();
-        setIsSpeaking(false);
+        if (!hasGuidedAudio) setIsSpeaking(false);
         if (!isPlaying) {
           lastSpokenKeyRef.current = '';
         }
@@ -176,6 +237,7 @@ export function VideoTheatreSection({
     });
   }, [
     isGuidedPlayback,
+    hasGuidedAudio,
     isPlaying,
     voiceOn,
     activeMwp.id,
@@ -267,7 +329,7 @@ export function VideoTheatreSection({
       ctx.fill();
       ctx.restore();
 
-      if (captionsOn && activeChapter) {
+      if (captionsOn && (activeChapter || activeCue)) {
         ctx.fillStyle = 'rgba(8, 15, 26, 0.92)';
         ctx.fillRect(28, height - 156, width - 56, 128);
         ctx.strokeStyle = '#FFFFFF';
@@ -279,11 +341,12 @@ export function VideoTheatreSection({
 
         ctx.fillStyle = '#FFFFFF';
         ctx.font = '700 15px "Plus Jakarta Sans", sans-serif';
-        ctx.fillText(activeChapter.label, 48, height - 122);
+        ctx.fillText(activeChapter?.label || 'Synchronized Narration', 48, height - 122);
 
         ctx.fillStyle = '#E2E8F0';
         ctx.font = '400 16px "Plus Jakarta Sans", sans-serif';
-        const words = activeChapter.instruction.split(' ');
+        const captionLine = activeCue?.text || activeChapter?.instruction || '';
+        const words = captionLine.split(' ');
         let line = '';
         let y = height - 92;
         const maxWidth = width - 96;
@@ -316,7 +379,17 @@ export function VideoTheatreSection({
     isPlaying,
     captionsOn,
     activeChapter,
+    activeCue,
   ]);
+
+  const handleSeek = (timeSec: number) => {
+    lastSpokenKeyRef.current = '';
+    const clamped = Math.max(0, Math.min(activeMwp.durationSec, timeSec));
+    setCurrentTime(clamped);
+    if (guidedAudioRef.current && hasGuidedAudio) {
+      guidedAudioRef.current.currentTime = clamped;
+    }
+  };
 
   const handleJumpToChapter = (timeSec: number) => {
     lastSpokenKeyRef.current = '';
@@ -324,7 +397,7 @@ export function VideoTheatreSection({
       htmlVideoRef.current.currentTime = timeSec;
       htmlVideoRef.current.play().catch(() => {});
     } else {
-      setCurrentTime(timeSec);
+      handleSeek(timeSec);
       setIsPlaying(true);
     }
   };
@@ -465,12 +538,28 @@ export function VideoTheatreSection({
                   controls
                   playsInline
                   preload="metadata"
+                  onLoadedMetadata={(e) => {
+                    const tracks = e.currentTarget.textTracks;
+                    if (tracks && tracks.length > 0) {
+                      tracks[0].mode = captionsOn ? 'showing' : 'hidden';
+                    }
+                  }}
                   onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
                   onPlay={() => setIsPlaying(true)}
                   onPause={() => setIsPlaying(false)}
                   onEnded={() => setIsPlaying(false)}
                   className="w-full h-full object-contain bg-[#080F1A]"
-                />
+                >
+                  {activeMwp.subtitlesUrl && (
+                    <track
+                      kind="subtitles"
+                      srcLang="en"
+                      label="English Technical Captions"
+                      src={activeMwp.subtitlesUrl}
+                      default
+                    />
+                  )}
+                </video>
               ) : (
                 <>
                   <canvas
@@ -499,23 +588,75 @@ export function VideoTheatreSection({
                   )}
                 </>
               )}
+              <audio
+                ref={guidedAudioRef}
+                key={activeMwp.audioUrl || 'no-audio'}
+                src={activeMwp.audioUrl}
+                preload="auto"
+                onTimeUpdate={(e) => {
+                  if (hasGuidedAudio) {
+                    setCurrentTime(e.currentTarget.currentTime);
+                  }
+                }}
+                onPlay={() => {
+                  if (hasGuidedAudio) {
+                    setIsSpeaking(true);
+                    setIsPlaying(true);
+                  }
+                }}
+                onPause={() => {
+                  if (hasGuidedAudio) {
+                    setIsSpeaking(false);
+                    setIsPlaying(false);
+                  }
+                }}
+                onEnded={() => {
+                  if (hasGuidedAudio) {
+                    setIsSpeaking(false);
+                    setIsPlaying(false);
+                    setCurrentTime(activeMwp.durationSec);
+                  }
+                }}
+                className="sr-only"
+              />
             </div>
+
+            {/* Live Subtitle Caption Strip for Native MP4 Mode */}
+            {!isGuidedPlayback && captionsOn && (activeCue || activeChapter) && (
+              <div className="px-4 py-2.5 bg-[#0F172A] border-t border-[#1E293B] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-red-300 font-bold mr-2">
+                    CC · {activeChapter?.label || 'Narration'}
+                  </span>
+                  <span className="text-xs sm:text-sm text-slate-100 leading-relaxed">
+                    {activeCue?.text || activeChapter?.instruction}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCaptionsOn(false)}
+                  className="px-2 py-1 text-[11px] font-semibold text-slate-200 bg-[#1E293B] hover:bg-[#334155] border border-white/20 rounded shrink-0 cursor-pointer"
+                >
+                  Hide CC
+                </button>
+              </div>
+            )}
 
             {/* Compact Dark Transport & Voice Controls */}
             {isGuidedPlayback && (
               <div className="px-4 py-3 bg-[#0F172A] border-t border-[#1E293B] space-y-2.5 text-white">
-                {viewMode === '3d' && captionsOn && activeChapter && (
+                {viewMode === '3d' && captionsOn && (activeCue || activeChapter) && (
                   <div className="px-3.5 py-2.5 bg-[#080F1A] border border-[#334155] rounded space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-white">
-                        {activeChapter.label}
+                        {activeChapter?.label || 'Synchronized Narration'}
                       </span>
                       <span className="text-[11px] font-mono text-slate-300">
-                        {isSpeaking ? 'Voice Narrating' : '3D Step Caption'}
+                        {isSpeaking && voiceOn ? 'English Voiceover Active' : '3D Step Caption'}
                       </span>
                     </div>
                     <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                      {activeChapter.instruction}
+                      {activeCue?.text || activeChapter?.instruction}
                     </p>
                   </div>
                 )}
@@ -528,13 +669,10 @@ export function VideoTheatreSection({
                     type="range"
                     min={0}
                     max={activeMwp.durationSec}
-                    step={0.5}
+                    step={0.25}
                     value={currentTime}
                     aria-label="Seek module timeline"
-                    onChange={(e) => {
-                      lastSpokenKeyRef.current = '';
-                      setCurrentTime(Number(e.target.value));
-                    }}
+                    onChange={(e) => handleSeek(Number(e.target.value))}
                     className="w-full h-1.5 accent-[#D9232E] bg-white/30 rounded cursor-pointer"
                   />
                   <span className="text-xs font-mono text-slate-300 tabular-nums shrink-0">
@@ -548,11 +686,10 @@ export function VideoTheatreSection({
                       type="button"
                       onClick={() => {
                         if (currentTime >= activeMwp.durationSec) {
-                          lastSpokenKeyRef.current = '';
-                          setCurrentTime(0);
+                          handleSeek(0);
                           setIsPlaying(true);
                         } else {
-                          if (isPlaying) {
+                          if (isPlaying && !hasGuidedAudio) {
                             stopVoice();
                             setIsSpeaking(false);
                           } else {
@@ -585,9 +722,8 @@ export function VideoTheatreSection({
                       onClick={() => {
                         stopVoice();
                         setIsSpeaking(false);
-                        lastSpokenKeyRef.current = '';
-                        setCurrentTime(0);
                         setIsPlaying(false);
+                        handleSeek(0);
                       }}
                       aria-label="Restart module"
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-[#1E293B] hover:bg-[#334155] border border-white/20 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
@@ -612,13 +748,13 @@ export function VideoTheatreSection({
                       {Math.round(progressPercent)}%
                     </span>
 
-                    {speechAvailable && (
+                    {(hasGuidedAudio || speechAvailable) && (
                       <button
                         type="button"
                         onClick={() => {
                           setVoiceOn((prev) => {
                             const next = !prev;
-                            if (!next) {
+                            if (!next && !hasGuidedAudio) {
                               stopVoice();
                               setIsSpeaking(false);
                             } else {
@@ -772,39 +908,96 @@ export function VideoTheatreSection({
               })}
             </div>
 
-            {/* Active Module Voice Chapters */}
+            {/* Active Module Voice Chapters & Clickable Transcript */}
             <div className="mt-auto border-t border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5">
-              <p className="text-xs font-bold uppercase tracking-wider text-[#003B73]">
-                Voice Guided Chapters
-              </p>
-              <div className="space-y-1.5 max-h-[260px] overflow-y-auto pr-1">
-                {activeMwp.chapters.map((ch, idx) => {
-                  const isCurrent =
-                    (isGuidedPlayback || Boolean(activeMwp.videoUrl)) &&
-                    idx === activeChapterIndex;
-                  return (
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#003B73]">
+                  {rightTab === 'chapters' ? 'Voice Guided Chapters' : 'English Transcript'}
+                </p>
+                {activeMwp.transcript && activeMwp.transcript.length > 0 && (
+                  <div className="inline-flex items-center p-0.5 bg-white border border-[#CBD5E1] rounded">
                     <button
-                      key={ch.label}
                       type="button"
-                      onClick={() => handleJumpToChapter(ch.timeSec)}
-                      className={`w-full text-left px-2.5 py-1.5 rounded text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer border ${
-                        isCurrent
-                          ? 'bg-[#D9232E] border-[#D9232E] text-white font-semibold'
-                          : 'bg-white border-[#CBD5E1] text-[#334155] hover:border-[#003B73]'
+                      onClick={() => setRightTab('chapters')}
+                      className={`px-2 py-0.5 text-[11px] font-bold rounded cursor-pointer transition-colors ${
+                        rightTab === 'chapters'
+                          ? 'bg-[#003B73] text-white'
+                          : 'text-[#475569] hover:text-[#003B73]'
                       }`}
                     >
-                      <span className="truncate">{ch.label}</span>
-                      <span
-                        className={`font-mono text-[11px] tabular-nums shrink-0 ${
-                          isCurrent ? 'text-white' : 'text-[#64748B]'
+                      Chapters
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRightTab('transcript')}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded cursor-pointer transition-colors ${
+                        rightTab === 'transcript'
+                          ? 'bg-[#D9232E] text-white'
+                          : 'text-[#475569] hover:text-[#003B73]'
+                      }`}
+                    >
+                      <FileText className="w-3 h-3" aria-hidden="true" />
+                      <span>Transcript</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {rightTab === 'transcript' && activeMwp.transcript && activeMwp.transcript.length > 0 ? (
+                <div className="space-y-1.5 max-h-[260px] overflow-y-auto pr-1">
+                  {activeMwp.transcript.map((cue) => {
+                    const isActiveCue =
+                      activeCue?.startSec === cue.startSec &&
+                      activeCue?.text === cue.text;
+                    return (
+                      <button
+                        key={`${cue.startSec}-${cue.text.slice(0, 16)}`}
+                        type="button"
+                        onClick={() => handleJumpToChapter(cue.startSec)}
+                        className={`w-full text-left px-2.5 py-2 rounded text-xs flex items-start gap-2 transition-colors cursor-pointer border ${
+                          isActiveCue
+                            ? 'bg-[#EFF6FF] border-[#003B73] text-[#0F172A] font-medium'
+                            : 'bg-white border-[#CBD5E1] text-[#334155] hover:border-[#003B73]'
                         }`}
                       >
-                        {formatTime(ch.timeSec)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                        <span className="font-mono text-[10px] font-bold text-[#003B73] bg-white border border-[#BFDBFE] px-1.5 py-0.5 rounded shrink-0 tabular-nums mt-0.5">
+                          {formatTime(cue.startSec)}
+                        </span>
+                        <span className="leading-relaxed">{cue.text}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="space-y-1.5 max-h-[260px] overflow-y-auto pr-1">
+                  {activeMwp.chapters.map((ch, idx) => {
+                    const isCurrent =
+                      (isGuidedPlayback || Boolean(activeMwp.videoUrl)) &&
+                      idx === activeChapterIndex;
+                    return (
+                      <button
+                        key={ch.label}
+                        type="button"
+                        onClick={() => handleJumpToChapter(ch.timeSec)}
+                        className={`w-full text-left px-2.5 py-1.5 rounded text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer border ${
+                          isCurrent
+                            ? 'bg-[#D9232E] border-[#D9232E] text-white font-semibold'
+                            : 'bg-white border-[#CBD5E1] text-[#334155] hover:border-[#003B73]'
+                        }`}
+                      >
+                        <span className="truncate">{ch.label}</span>
+                        <span
+                          className={`font-mono text-[11px] tabular-nums shrink-0 ${
+                            isCurrent ? 'text-white' : 'text-[#64748B]'
+                          }`}
+                        >
+                          {formatTime(ch.timeSec)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </div>

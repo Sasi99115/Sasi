@@ -6,7 +6,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Database,
+  Download,
+  ExternalLink,
   FileSpreadsheet,
+  FileText,
   Layers,
   Search,
   Trash2,
@@ -24,6 +27,7 @@ import type {
 } from '../../types/rotary';
 import {
   matchRelatedVideos,
+  OFFICIAL_HPCL_DOCUMENTS,
   REFERENCE_CATALOG_SHEETS,
   STOCK_CLASS_DIRECTORY,
   WORKBOOK_SCHEMAS,
@@ -98,7 +102,7 @@ export function SparesHubPage({
 }: SparesHubPageProps) {
   const [searchText, setSearchText] = useState(initialQuery || '');
   const [selectedClassCode, setSelectedClassCode] = useState<string>('034');
-  const [selectedSheetId, setSelectedSheetId] = useState<string>('ebipl-seal');
+  const [selectedSheetId, setSelectedSheetId] = useState<string>('vrmp-vocab');
   const [sheetFilterActive, setSheetFilterActive] = useState(false);
   const [pageIdx, setPageIdx] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
@@ -350,6 +354,57 @@ export function SparesHubPage({
                       {schema.keyColumns.slice(0, 4).join(', ')}
                     </span>
                   </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Official Attached HPCL Visakh Refinery Reference PDFs */}
+        <section className="portal-card">
+          <div className="card-hdr-teal px-4 py-2.5 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <FileText className="w-4 h-4 text-white" />
+              <h2 className="text-xs font-bold uppercase tracking-wider text-white">
+                Official Attached HPCL Reference Documents ({OFFICIAL_HPCL_DOCUMENTS.length})
+              </h2>
+            </div>
+            <span className="text-[11px] font-mono text-emerald-100">
+              Verified Source PDFs
+            </span>
+          </div>
+          <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4 bg-white">
+            {OFFICIAL_HPCL_DOCUMENTS.map((doc) => (
+              <div
+                key={doc.id}
+                className="border border-[#CBD5E1] rounded bg-[#F8FAFC] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="space-y-1 min-w-0">
+                  <h3 className="text-sm font-bold text-[#0F172A]">
+                    {doc.title}
+                  </h3>
+                  <p className="text-xs text-[#475569] leading-snug">
+                    {doc.subtitle}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <a
+                    href={doc.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#003B73] hover:bg-[#002855] rounded whitespace-nowrap"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>View PDF</span>
+                  </a>
+                  <a
+                    href={doc.url}
+                    download={doc.fileName}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#003B73] bg-white hover:bg-[#EFF6FF] border border-[#CBD5E1] rounded whitespace-nowrap"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download</span>
+                  </a>
                 </div>
               </div>
             ))}

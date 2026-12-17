@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import type { RotaryEquipmentRecord, SparePartRow } from '../types/rotary';
 import type { CustomTagNote } from '../utils/sparesWorkbookStorage';
+import { formatRecordUnitLabel } from '../data/sparesCatalogMeta';
 
 interface TechnicalMatterPanelProps {
   record: RotaryEquipmentRecord;
@@ -61,10 +62,10 @@ export function TechnicalMatterPanel({
         <div className="card-hdr-blue px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-white">
           <div className="min-w-0">
             <p className="text-[11px] font-mono uppercase tracking-wider text-white/80">
-              Index File Rotary.pdf · Page {record.page} · Unit {record.unitCode}
+              {record.page > 0 ? `Index File Rotary.pdf · Page ${record.page}` : (record.sourceDocument || 'VR_VOCAB.csv')} · {formatRecordUnitLabel(record.unitCode, record.secondaryUnitCode)}
             </p>
             <h3 className="text-base sm:text-lg font-bold tracking-tight">
-              {record.eqptNo} — {fmt(record.service)}
+              {record.eqptNo} — {record.service?.trim() ? fmt(record.service) : 'Service not listed in source Index PDF'}
             </h3>
           </div>
 
@@ -100,7 +101,7 @@ export function TechnicalMatterPanel({
               ['Voltage', fmt(record.volts)],
               ['Driver Bearing (DE)', fmt(record.driverBrgDe)],
               ['Driver Bearing (NDE)', fmt(record.driverBrgNde)],
-              ['Type Code / Class', `${record.typeCode} · ${record.category}`],
+              ['Type Code / Serial No', `${record.typeCode} · ${fmt(record.serialNo) !== '—' ? `S/N ${fmt(record.serialNo)}` : record.category}`],
             ].map(([label, value]) => (
               <div
                 key={label}

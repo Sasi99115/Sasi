@@ -1,0 +1,34 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.560
+MWP-AFC-01, Air Fin Cooler (AFC) Fans PM Checks, Blade Pitch & Drive Overhaul.
+
+00:00:06.560 --> 00:00:09.840
+Belt Tension, Sheaves & Plumber Blocks.
+
+00:00:09.840 --> 00:00:19.420
+Inspect HTD/V-belts for glazing or frayed cords, verify laser/straight-edge alignment between motor & fan sheaves,
+
+00:00:19.420 --> 00:00:23.960
+and check SN/SAF spherical roller pillow-block grease.
+
+00:00:23.960 --> 00:00:27.460
+FRP Blade Pitch Angle & Tip Clearance.
+
+00:00:27.460 --> 00:00:31.790
+Clean FRP blades, check root hub U-bolt torque,
+
+00:00:31.790 --> 00:00:41.820
+and set every blade pitch angle with digital protractor within ±0.2° to eliminate aerodynamic beat vibration.
+
+00:00:41.820 --> 00:00:49.830
+Hold Point: Maintain blade tip-to-shroud radial clearance 12–18 mm uniform across 360°.
+
+00:00:49.830 --> 00:00:53.820
+Dynamic Vibration & Amp Draw Verification.
+
+00:00:53.820 --> 00:01:05.700
+Verify motor full-load current <= nameplate FLA after blade pitch adjustment and log fan structure vibration <= 4.5 mm/s RMS.
+
+00:01:05.700 --> 00:01:16.540
+Key safety note: Apply both Electrical LOTO and positive mechanical anti-rotation fan lock before climbing plenum.

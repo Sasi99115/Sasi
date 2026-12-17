@@ -1,14 +1,13 @@
 import { FormEvent, useState } from 'react';
-import { Lock, LogIn, Menu, Search, ShieldCheck, X } from 'lucide-react';
+import { Lock, Menu, Search, ShieldCheck, X } from 'lucide-react';
 import { HpclLogo } from './HpclLogo';
 import type { AppRoute, AuthSession } from '../types/rotary';
 
 interface NavbarProps {
   currentRoute: AppRoute;
-  authSession: AuthSession | null;
+  authSession: AuthSession;
   onNavigate: (route: AppRoute) => void;
   onLockPortal: () => void;
-  onOpenSignIn: () => void;
   onGlobalSearch: (query: string) => void;
 }
 
@@ -25,6 +24,7 @@ const BASE_NAV_ITEMS: { label: string; route: AppRoute }[] = [
   { label: 'API 682 Seals', route: '/api-seal-plans' },
   { label: 'Equipment Demos', route: '/equipment-demos' },
   { label: 'Add Video', route: '/add-videos' },
+  { label: 'Audit Log', route: '/audit' },
 ];
 
 export function Navbar({
@@ -32,17 +32,13 @@ export function Navbar({
   authSession,
   onNavigate,
   onLockPortal,
-  onOpenSignIn,
   onGlobalSearch,
 }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [fontScale, setFontScale] = useState<number>(1);
 
-  const isAdmin = authSession?.role === 'ADMINISTRATOR';
-  const navItems = isAdmin
-    ? [...BASE_NAV_ITEMS, { label: 'Audit Log', route: '/audit' as AppRoute }]
-    : BASE_NAV_ITEMS;
+  const navItems = BASE_NAV_ITEMS;
 
   const handleSelect = (route: AppRoute) => {
     setMobileOpen(false);
@@ -152,27 +148,15 @@ export function Navbar({
               </button>
             </div>
 
-            {authSession ? (
-              <button
-                type="button"
-                onClick={onLockPortal}
-                title="Sign Out of Rotary Portal Session"
-                className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-semibold text-blue-100 hover:text-white hover:bg-blue-900/60 border border-blue-400/30 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Sign Out</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onOpenSignIn}
-                title="Optional Employee / Administrator Sign In"
-                className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-semibold text-blue-100 hover:text-white hover:bg-blue-900/60 border border-blue-400/30 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Sign In / Admin</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={onLockPortal}
+              title="Sign Out of Rotary Portal Session"
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-semibold text-blue-100 hover:text-white hover:bg-blue-900/60 border border-blue-400/30 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Sign Out</span>
+            </button>
 
             <div className="myhpcl-right-badge hidden sm:flex items-center gap-2 pl-6 pr-4 py-2 text-white self-stretch">
               <div className="text-right md:text-left">
@@ -227,24 +211,10 @@ export function Navbar({
           </div>
 
           <div className="flex items-center gap-1.5 py-1 shrink-0">
-            {authSession ? (
-              <span
-                className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded whitespace-nowrap shrink-0 tabular-nums border ${
-                  isAdmin
-                    ? 'bg-[#003B73] text-white border-[#002855]'
-                    : 'bg-white text-[#003B73] border-slate-300'
-                }`}
-              >
-                {isAdmin && <ShieldCheck className="w-3 h-3 text-emerald-300" />}
-                <span>
-                  Emp: {authSession.employeeId} · {isAdmin ? 'ADMIN' : 'USER'}
-                </span>
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded whitespace-nowrap shrink-0 border bg-emerald-50 text-emerald-800 border-emerald-300">
-                Open Access · Public
-              </span>
-            )}
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded whitespace-nowrap shrink-0 tabular-nums border bg-[#003B73] text-white border-[#002855]">
+              <ShieldCheck className="w-3 h-3 text-emerald-300" />
+              <span>Emp: {authSession.employeeId} · ADMIN</span>
+            </span>
           </div>
         </div>
       </nav>
@@ -253,9 +223,7 @@ export function Navbar({
       {mobileOpen && (
         <div className="md:hidden bg-white border-b border-slate-300 px-3 py-2.5 shadow-md space-y-1">
           <div className="px-3 py-1.5 text-[11px] font-mono font-bold text-[#003B73] bg-slate-100 rounded mb-1 tabular-nums">
-            {authSession
-              ? `Signed in: ${authSession.employeeId} (${isAdmin ? 'ADMINISTRATOR' : 'STANDARD USER'})`
-              : 'Open Public Access (No Login Required)'}
+            {`Signed in: ${authSession.employeeId} (ADMINISTRATOR)`}
           </div>
           {navItems.map((item) => {
             const isActive = currentRoute === item.route;
@@ -274,31 +242,17 @@ export function Navbar({
               </button>
             );
           })}
-          {authSession ? (
-            <button
-              type="button"
-              onClick={() => {
-                setMobileOpen(false);
-                onLockPortal();
-              }}
-              className="w-full text-left px-3 py-2 rounded text-xs font-semibold text-[#D9232E] hover:bg-red-50 flex items-center gap-2 cursor-pointer"
-            >
-              <Lock className="w-3.5 h-3.5" />
-              <span>Sign Out</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setMobileOpen(false);
-                onOpenSignIn();
-              }}
-              className="w-full text-left px-3 py-2 rounded text-xs font-semibold text-[#003B73] hover:bg-blue-50 flex items-center gap-2 cursor-pointer"
-            >
-              <LogIn className="w-3.5 h-3.5" />
-              <span>Sign In / Admin</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              onLockPortal();
+            }}
+            className="w-full text-left px-3 py-2 rounded text-xs font-semibold text-[#D9232E] hover:bg-red-50 flex items-center gap-2 cursor-pointer"
+          >
+            <Lock className="w-3.5 h-3.5" />
+            <span>Sign Out</span>
+          </button>
         </div>
       )}
     </div>

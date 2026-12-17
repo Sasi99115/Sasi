@@ -39,6 +39,8 @@ import type {
 } from '../../types/rotary';
 import {
   CATEGORY_LABELS,
+  formatRecordUnitLabel,
+  getUnitDisplayName,
   KNOWN_UNIT_TITLES,
   matchRelatedVideos,
   VRMP_MODERNIZED_UNITS,
@@ -97,7 +99,7 @@ export function EquipmentExplorerPage({
   onOpenVideoInTheatre,
 }: EquipmentExplorerPageProps) {
   const isAdmin = authSession?.role === 'ADMINISTRATOR';
-  const actorId = authSession?.employeeId ?? 'PUBLIC_USER';
+  const actorId = authSession?.employeeId ?? '32003526';
 
   const [searchText, setSearchText] = useState(initialQuery);
   const [unitFilter, setUnitFilter] = useState(initialUnit || 'ALL');
@@ -299,15 +301,15 @@ export function EquipmentExplorerPage({
         params = {};
       }
     }
-    const unitMeta = KNOWN_UNIT_TITLES[activeRecord.unitCode];
+    const unitName = getUnitDisplayName(activeRecord.unitCode);
     setExtForm({
-      unit_area: ext?.unit_area || unitMeta?.name || `Unit ${activeRecord.unitCode}`,
-      description: ext?.description || activeRecord.service,
+      unit_area: ext?.unit_area || unitName,
+      description: ext?.description || activeRecord.service || 'Service not listed in source Index PDF',
       category: ext?.category || CATEGORY_LABELS[activeRecord.category],
       make_oem: ext?.make_oem || activeRecord.make,
       model: ext?.model || activeRecord.model,
-      serial_no: ext?.serial_no || '',
-      location: ext?.location || `Plant Unit ${activeRecord.unitCode}`,
+      serial_no: ext?.serial_no || activeRecord.serialNo || '',
+      location: ext?.location || formatRecordUnitLabel(activeRecord.unitCode, activeRecord.secondaryUnitCode),
       criticality: ext?.criticality || 'STANDARD',
       sap_eqpt_no: ext?.sap_eqpt_no || '',
       installation_date: ext?.installation_date || '',
@@ -764,7 +766,7 @@ export function EquipmentExplorerPage({
               <option value="ALL">All Units ({unitOptions.length})</option>
               {unitOptions.map((u) => (
                 <option key={u} value={u}>
-                  Unit {u} — {KNOWN_UNIT_TITLES[u]?.name ?? 'Process Unit'}
+                  Unit {u} — {getUnitDisplayName(u)}
                 </option>
               ))}
             </select>
@@ -883,11 +885,11 @@ export function EquipmentExplorerPage({
                           {rec.eqptNo}
                         </span>
                         <span className="rounded border border-[#CBD5E1] bg-[#F1F5F9] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#334155]">
-                          Unit {rec.unitCode}
+                          Unit {rec.unitCode}{rec.secondaryUnitCode ? `/${rec.secondaryUnitCode}` : ''}
                         </span>
                       </div>
                       <p className="line-clamp-1 text-xs font-semibold text-[#1E293B]">
-                        {rec.service}
+                        {rec.service || 'Service not listed in source Index PDF'}
                       </p>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#64748B]">
                         <span>{rec.make}</span>
@@ -943,7 +945,9 @@ export function EquipmentExplorerPage({
                     <span className="rounded bg-white/15 px-2 py-0.5 font-mono text-xs font-bold">
                       {activeRecord.eqptNo}
                     </span>
-                    <span className="text-sm font-bold">{activeRecord.service}</span>
+                    <span className="text-sm font-bold">
+                      {activeRecord.service || 'Service not listed in source Index PDF'}
+                    </span>
                     <span className="rounded border border-white/25 px-1.5 py-0.5 text-[10px] font-semibold">
                       {CATEGORY_LABELS[activeRecord.category]}
                     </span>
@@ -1069,9 +1073,9 @@ export function EquipmentExplorerPage({
                           ['Equipment Tag', activeRecord.eqptNo],
                           [
                             'Unit',
-                            `${activeRecord.unitCode} — ${KNOWN_UNIT_TITLES[activeRecord.unitCode]?.name ?? 'Process Unit'}`,
+                            formatRecordUnitLabel(activeRecord.unitCode, activeRecord.secondaryUnitCode),
                           ],
-                          ['Service', activeRecord.service],
+                          ['Service', activeRecord.service || 'Service not listed in source Index PDF'],
                           ['OEM / Make', activeRecord.make],
                           ['Model', activeRecord.model],
                           ['Driven Bearing DE', activeRecord.drnBrgDe],
@@ -1083,7 +1087,12 @@ export function EquipmentExplorerPage({
                           ['Voltage Rating', activeRecord.volts],
                           ['Driver Bearing DE', activeRecord.driverBrgDe],
                           ['Driver Bearing NDE', activeRecord.driverBrgNde],
-                          ['Index Source Page', `Page ${activeRecord.page}`],
+                          [
+                            'Source / Serial',
+                            activeRecord.page > 0
+                              ? `PDF Page ${activeRecord.page}${activeRecord.serialNo ? ` · S/N ${activeRecord.serialNo}` : ''}`
+                              : `${activeRecord.sourceDocument || 'VR_VOCAB.csv'}${activeRecord.serialNo ? ` · S/N ${activeRecord.serialNo}` : ''}`,
+                          ],
                         ].map(([label, val]) => (
                           <div
                             key={label}
@@ -1112,7 +1121,7 @@ export function EquipmentExplorerPage({
 
                       <RelatedVideosPanel
                         videos={relatedVideos}
-                        contextLabel={`${activeRecord.eqptNo} · ${activeRecord.service}`}
+                        contextLabel={`${activeRecord.eqptNo} · ${activeRecord.service || 'Rotary Equipment'}`}
                         customVideoUrl={tagNotesMap[activeRecord.eqptNo]?.customVideoUrl}
                         customVideoTitle={tagNotesMap[activeRecord.eqptNo]?.customVideoTitle}
                         onOpenInTheatre={onOpenVideoInTheatre}
@@ -2140,7 +2149,7 @@ export function EquipmentExplorerPage({
                   HPCL Visakh Refinery — Rotary Maintenance Department
                 </div>
                 <h2 className="text-lg font-extrabold text-[#003B73]">
-                  Equipment Dossier: {activeRecord.eqptNo} — {activeRecord.service}
+                  Equipment Dossier: {activeRecord.eqptNo} — {activeRecord.service || 'Service not listed in source Index PDF'}
                 </h2>
               </div>
 

@@ -48,6 +48,8 @@ export interface RotaryEquipmentRecord {
   volts: string;
   driverBrgDe: string;
   driverBrgNde: string;
+  serialNo?: string;
+  sourceDocument?: string;
   rpmNumeric: number | null;
   kwNumeric: number | null;
   completeness: EquipmentCompleteness;
@@ -240,7 +242,7 @@ export interface WorkshopState {
 export interface AuthSession {
   token: string;
   employeeId: string;
-  role: 'ADMINISTRATOR' | 'STANDARD_USER';
+  role: 'ADMINISTRATOR';
   expiresAt: number;
 }
 
@@ -489,7 +491,11 @@ export interface ReliabilityReportPayload {
   systemObservations: string[];
 }
 
-export type ZoneKey = 'ZONE_1' | 'ZONE_2' | 'ZONE_3' | 'VRMP' | 'RUF';
+export type ZoneKey = 'ZONE_1' | 'ZONE_2' | 'ZONE_3' | 'ZONE_4' | 'VRMP' | 'RUF';
+export type ScheduleZoneValue = ZoneKey | 'UNASSIGNED';
+export type ResourceRequirement = 'YES' | 'NO' | 'NOT SPECIFIED';
+export type ScheduleJobCategory = 'PLANNED' | 'UNPLANNED' | 'UNCLASSIFIED';
+export type ScheduleJobType = 'NEW' | 'CONTINUED';
 
 export interface ZoneSchemaCol {
   key: string;
@@ -501,9 +507,22 @@ export interface ZoneSchemaCol {
 
 export interface ZoneJobRow {
   id: number;
-  zone: ZoneKey;
+  job_uid: string | null;
+  zone: ScheduleZoneValue;
   schedule_date: string;
   status: string;
+  unit_name: string;
+  work_order_no: string;
+  job_description: string;
+  progress_remarks: string;
+  contractor: string;
+  job_category: ScheduleJobCategory;
+  job_type: ScheduleJobType;
+  is_ongoing_pending: number;
+  forklift_required: ResourceRequirement;
+  welder_required: ResourceRequirement;
+  pending_moved_at: string | null;
+  pending_restored_at: string | null;
   row_data_json: string;
   lock_state: 'DRAFT' | 'SUBMITTED' | 'LOCKED' | 'OVERRIDDEN';
   locked_at: string | null;
@@ -515,13 +534,55 @@ export interface ZoneJobRow {
   updated_at: string;
 }
 
+export interface ZoneResourceBreakdown {
+  zone: ZoneKey;
+  totalJobs: number;
+  forkliftRequiredCount: number;
+  welderRequiredCount: number;
+  awaitingForkliftConfirmation: number;
+  awaitingWelderConfirmation: number;
+}
+
+export interface ResourceDashboardMetrics {
+  combinedForkliftJobs: number;
+  combinedWeldingJobs: number;
+  awaitingForkliftConfirmation: number;
+  awaitingWelderConfirmation: number;
+  unassignedAwaitingAllocation: number;
+  zoneBreakdown: ZoneResourceBreakdown[];
+}
+
+export interface ScheduleUnitItem {
+  id: number;
+  unit_name: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface ScheduleImportBatch {
+  id: number;
+  batch_key: string;
+  schedule_date: string;
+  planned_imported: number;
+  pending_imported: number;
+  duplicates_skipped: number;
+  errors_json: string | null;
+  imported_by: string;
+  imported_at: string;
+}
+
 export interface ZoneSummaryItem {
   zone: ZoneKey;
   date: string;
   totalJobs: number;
+  plannedJobs: number;
+  unplannedJobs: number;
+  ongoingPendingJobs: number;
   completedJobs: number;
   ongoingJobs: number;
   pendingJobs: number;
+  forkliftJobs: number;
+  welderJobs: number;
   isLocked: boolean;
   lockState: string;
 }

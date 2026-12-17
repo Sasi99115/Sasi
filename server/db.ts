@@ -492,37 +492,601 @@ export function saveBase64Upload(params: {
 function seedDefaults() {
   const now = new Date().toISOString();
 
-  // Seed default independent schemas for ZONE_2 and RUF if not present
-  const existingZone2 = db.prepare('SELECT zone FROM zone_schemas WHERE zone = ?').get('ZONE_2');
-  if (!existingZone2) {
-    const z2Cols = [
-      { key: 'unit', label: 'Unit / Area', type: 'text', required: true },
-      { key: 'woNo', label: 'WO / Permit Ref', type: 'text', required: false },
-      { key: 'eqptTag', label: 'Equipment Tag', type: 'text', required: true },
-      { key: 'jobScope', label: 'Zone-2 Maintenance Scope', type: 'text', required: true },
-      { key: 'agency', label: 'Contractor / Crew', type: 'text', required: false },
-      { key: 'craneForklift', label: 'Forklift / Crane', type: 'text', required: false },
-      { key: 'remarks', label: 'Shift Handover Remarks', type: 'text', required: false },
-    ];
-    db.prepare(
-      'INSERT INTO zone_schemas (zone, columns_json, updated_by, updated_at) VALUES (?, ?, ?, ?)',
-    ).run('ZONE_2', JSON.stringify(z2Cols), 'SYSTEM_SEED', now);
+  // ---------------- SAFE BACKWARD-COMPATIBLE DAILY SCHEDULE MIGRATIONS ----------------
+  const hasBackup = db
+    .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='zone_schedules_backup_pre_v2'")
+    .get();
+  if (!hasBackup) {
+    db.exec('CREATE TABLE zone_schedules_backup_pre_v2 AS SELECT * FROM zone_schedules');
   }
 
-  const existingRuf = db.prepare('SELECT zone FROM zone_schemas WHERE zone = ?').get('RUF');
-  if (!existingRuf) {
-    const rufCols = [
-      { key: 'unit', label: 'RUF Unit / Train', type: 'text', required: true },
-      { key: 'eqptTag', label: 'Equipment / Tag', type: 'text', required: true },
-      { key: 'woRef', label: 'Work Order / Notification', type: 'text', required: false },
-      { key: 'jobDescription', label: 'RUF Job Execution Details', type: 'text', required: true },
-      { key: 'isolationPermit', label: 'Isolation / PTW Ref', type: 'text', required: false },
-      { key: 'contractor', label: 'Executing Agency', type: 'text', required: false },
-      { key: 'remarks', label: 'Target & Remarks', type: 'text', required: false },
+  const existingCols = new Set(
+    (
+      db.prepare('PRAGMA table_info(zone_schedules)').all() as Array<{ name: string }>
+    ).map((c) => c.name),
+  );
+
+  const alterations: Array<[string, string]> = [
+    ['job_uid', 'TEXT'],
+    ['unit_name', "TEXT NOT NULL DEFAULT ''"],
+    ['work_order_no', "TEXT NOT NULL DEFAULT ''"],
+    ['job_description', "TEXT NOT NULL DEFAULT ''"],
+    ['progress_remarks', "TEXT NOT NULL DEFAULT ''"],
+    ['contractor', "TEXT NOT NULL DEFAULT ''"],
+    ['job_category', "TEXT NOT NULL DEFAULT 'UNCLASSIFIED'"],
+    ['job_type', "TEXT NOT NULL DEFAULT 'NEW'"],
+    ['is_ongoing_pending', 'INTEGER NOT NULL DEFAULT 0'],
+    ['forklift_required', "TEXT NOT NULL DEFAULT 'NOT SPECIFIED'"],
+    ['welder_required', "TEXT NOT NULL DEFAULT 'NOT SPECIFIED'"],
+    ['pending_moved_at', 'TEXT'],
+    ['pending_restored_at', 'TEXT'],
+  ];
+
+  for (const [colName, colDef] of alterations) {
+    if (!existingCols.has(colName)) {
+      db.exec(`ALTER TABLE zone_schedules ADD COLUMN ${colName} ${colDef}`);
+    }
+  }
+
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_zone_job_uid ON zone_schedules(job_uid) WHERE job_uid IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_zone_cat_date ON zone_schedules(schedule_date, zone, is_ongoing_pending, job_category);
+
+    CREATE TABLE IF NOT EXISTS schedule_units (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      unit_name TEXT NOT NULL UNIQUE,
+      created_by TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS schedule_import_batches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      batch_key TEXT NOT NULL UNIQUE,
+      schedule_date TEXT NOT NULL,
+      planned_imported INTEGER NOT NULL DEFAULT 0,
+      pending_imported INTEGER NOT NULL DEFAULT 0,
+      duplicates_skipped INTEGER NOT NULL DEFAULT 0,
+      errors_json TEXT,
+      imported_by TEXT NOT NULL,
+      imported_at TEXT NOT NULL
+    );
+  `);
+
+  // Backfill any pre-existing legacy rows safely without overwriting resource choices or history
+  const legacyRows = db
+    .prepare(
+      `SELECT id, job_uid, status, unit_name, work_order_no, job_description, progress_remarks, contractor, row_data_json, forklift_required, welder_required
+       FROM zone_schedules
+       WHERE job_uid IS NULL OR (job_description = '' AND row_data_json != '{}')`,
+    )
+    .all() as Array<{
+    id: number;
+    job_uid: string | null;
+    status: string;
+    unit_name: string;
+    work_order_no: string;
+    job_description: string;
+    progress_remarks: string;
+    contractor: string;
+    row_data_json: string;
+    forklift_required: string;
+    welder_required: string;
+  }>;
+
+  const updateLegacy = db.prepare(
+    `UPDATE zone_schedules
+     SET job_uid = COALESCE(job_uid, ?),
+         unit_name = CASE WHEN unit_name = '' THEN ? ELSE unit_name END,
+         work_order_no = CASE WHEN work_order_no = '' THEN ? ELSE work_order_no END,
+         job_description = CASE WHEN job_description = '' THEN ? ELSE job_description END,
+         progress_remarks = CASE WHEN progress_remarks = '' THEN ? ELSE progress_remarks END,
+         contractor = CASE WHEN contractor = '' THEN ? ELSE contractor END,
+         forklift_required = CASE WHEN forklift_required IN ('YES', 'NO', 'NOT SPECIFIED') THEN forklift_required ELSE 'NOT SPECIFIED' END,
+         welder_required = CASE WHEN welder_required IN ('YES', 'NO', 'NOT SPECIFIED') THEN welder_required ELSE 'NOT SPECIFIED' END
+     WHERE id = ?`,
+  );
+
+  for (const r of legacyRows) {
+    let parsed: Record<string, string> = {};
+    try {
+      parsed = JSON.parse(r.row_data_json || '{}') as Record<string, string>;
+    } catch {
+      parsed = {};
+    }
+    const unitVal = String(parsed.unit || parsed.unit_name || '').trim();
+    const woVal = String(parsed.woNo || parsed.woRef || parsed.work_order_no || '').trim();
+    const tagPart = String(parsed.eqptTag || '').trim();
+    const scopePart = String(parsed.jobScope || parsed.jobDescription || parsed.job_description || '').trim();
+    const descVal = tagPart && scopePart ? `${tagPart} - ${scopePart}` : scopePart || tagPart;
+    const remVal = String(parsed.remarks || parsed.progress_remarks || '').trim();
+    const contractorVal = String(parsed.agency || parsed.contractor || '').trim();
+    updateLegacy.run(
+      `LEGACY-${r.id}`,
+      unitVal,
+      woVal,
+      descVal,
+      remVal,
+      contractorVal,
+      r.id,
+    );
+  }
+
+  // Seed default custom schedule schema across ALL 6 zones (ZONE_1, ZONE_2, ZONE_3, ZONE_4, VRMP, RUF)
+  const buildZoneScheduleCols = (scopeLabel: string) => [
+    { key: 'unit', label: 'Unit / Area', type: 'text', required: true },
+    { key: 'woNo', label: 'WO / Permit Ref', type: 'text', required: false },
+    { key: 'eqptTag', label: 'Equipment Tag', type: 'text', required: true },
+    { key: 'jobScope', label: scopeLabel, type: 'text', required: true },
+    { key: 'agency', label: 'Contractor / Crew', type: 'text', required: false },
+    { key: 'craneForklift', label: 'Forklift / Crane', type: 'text', required: false },
+    { key: 'remarks', label: 'Shift Handover Remarks', type: 'text', required: false },
+  ];
+
+  const zoneSeedSpecs: Array<{ zone: string; scopeLabel: string }> = [
+    { zone: 'ZONE_1', scopeLabel: 'Zone-1 Maintenance Scope' },
+    { zone: 'ZONE_2', scopeLabel: 'Zone-2 Maintenance Scope' },
+    { zone: 'ZONE_3', scopeLabel: 'Zone-3 Maintenance Scope' },
+    { zone: 'ZONE_4', scopeLabel: 'Zone-4 Maintenance Scope' },
+    { zone: 'VRMP', scopeLabel: 'VRMP Maintenance Scope' },
+    { zone: 'RUF', scopeLabel: 'RUF Maintenance Scope' },
+  ];
+
+  for (const spec of zoneSeedSpecs) {
+    const existing = db
+      .prepare('SELECT zone, updated_by FROM zone_schemas WHERE zone = ?')
+      .get(spec.zone) as { zone: string; updated_by: string } | undefined;
+
+    if (!existing) {
+      db.prepare(
+        'INSERT INTO zone_schemas (zone, columns_json, updated_by, updated_at) VALUES (?, ?, ?, ?)',
+      ).run(spec.zone, JSON.stringify(buildZoneScheduleCols(spec.scopeLabel)), 'SYSTEM_SEED', now);
+    } else if (existing.updated_by === 'SYSTEM_SEED' && spec.zone !== 'ZONE_2') {
+      db.prepare(
+        'UPDATE zone_schemas SET columns_json = ?, updated_at = ? WHERE zone = ?',
+      ).run(JSON.stringify(buildZoneScheduleCols(spec.scopeLabel)), now, spec.zone);
+    }
+  }
+
+  // Seed existing unit names from supplied schedule data (no invented HPCL unit names)
+  const suppliedUnitNames = [
+    'IETP',
+    'IBCW',
+    'ETP1',
+    'ETP-1',
+    'PPI',
+    'WWTP',
+    'OCT',
+    'TPH',
+    'SFU',
+    'NCO',
+    'SWRO',
+    'GTG-4',
+    'GTG-5',
+    'IBH-09',
+    'ATP',
+    'CPP',
+    'PTU',
+    'HLPH',
+  ];
+  const insertUnitStmt = db.prepare(
+    'INSERT OR IGNORE INTO schedule_units (unit_name, created_by, created_at) VALUES (?, ?, ?)',
+  );
+  for (const unitName of suppliedUnitNames) {
+    insertUnitStmt.run(unitName, 'SYSTEM_IMPORT', now);
+  }
+
+  // Idempotent Initial Import for Schedule Date 18-12-2026 (2026-12-18): 16 Planned + 13 Ongoing Pending = 29 UNASSIGNED
+  const INITIAL_BATCH_KEY = 'INITIAL_IMPORT_2026_12_18';
+  const existingBatch = db
+    .prepare('SELECT id FROM schedule_import_batches WHERE batch_key = ?')
+    .get(INITIAL_BATCH_KEY);
+
+  if (!existingBatch) {
+    interface StagedImportRecord {
+      jobUid: string;
+      unit: string;
+      job: string;
+      remarks: string;
+      contractor: string;
+      category: 'PLANNED' | 'UNCLASSIFIED';
+      type: 'NEW' | 'CONTINUED';
+      isOngoingPending: number;
+      status: string;
+    }
+
+    const stagedRecords: StagedImportRecord[] = [
+      // 16 PLANNED JOBS (Unassigned)
+      {
+        jobUid: 'IMPORT-PLANNED-01',
+        unit: 'IETP',
+        job: '616PM107B- Pump Assembly',
+        remarks: 'Sleeve fabrication thru M/s Hanuman',
+        contractor: 'JSEW',
+        category: 'PLANNED',
+        type: 'CONTINUED',
+        isOngoingPending: 0,
+        status: 'ONGOING',
+      },
+      {
+        jobUid: 'IMPORT-PLANNED-02',
+        unit: 'IBCW',
+        job: '172PM6D- Allignment correction as per EED',
+        remarks: 'Pipe strain issue, suction n discharge flange to be opened by Onsite',
+        contractor: 'JSEW',
+        category: 'PLANNED',
+        type: 'CONTINUED',
+        isOngoingPending: 0,
+        status: 'ONGOING',
+      },
+      {
+        jobUid: 'IMPORT-PLANNED-03',
+        unit: 'ETP1',
+        job: '66PM101B Pump assembly',
+        remarks: 'Assembly i/p (6 stages)',
+        contractor: 'JSEW',
+        category: 'PLANNED',
+        type: 'CONTINUED',
+        isOngoingPending: 0,
+        status: 'ONGOING',
+      },
+      {
+        jobUid: 'IMPORT-PLANNED-04',
+        unit: 'PPI',
+        job: '24/140PT201A Turbine Rotor Inspection',
+        remarks: 'No Batch',
+        contractor: 'JSEW',
+        category: 'PLANNED',
+        type: 'CONTINUED',
+        isOngoingPending: 0,
+        status: 'ONGOING',
+      },
+      {
+        jobUid: 'IMPORT-PLANNED-05',
+        unit: 'WWTP',
+        job: '190P02A Pump installation & 2B motor to be shifted to 2A',
+        remarks: 'flange makeup to be done',
+        contractor: 'JSEW',
+        category: 'PLANNED',
+        type: 'CONTINUED',
+        isOngoingPending: 0,
+        status: 'ONGOING',
+      },
+      {
+        jobUid: 'IMPORT-PLANNED-06',
+        unit: 'OCT',
+        job: '295XM01D - CT fan PM Checks',
+        remarks: 'In Progress, oil seal n PT sleeve reqd',
+        contractor: 'JSEW',
+        category: 'PLANNED',
+        type: 'CONTINUED',
+        isOngoingPending: 0,
+        status: 'ONGOING',
+      },
+      {
+        jobUid: 'IMPORT-PLANNED-07',
+        unit: 'TPH',
+        job: '120P20A - Pump Removal (seal leak)',
+        remarks: 'Pump installation done, alignment pending',
+        contractor: 'JSEW',
+        category: 'PLANNED',
+        type: 'CONTINUED',
+        isOngoingPending: 0,
+        status: 'ONGOING',
+      },
+      {
+        jobUid: 'IMPORT-PLANNED-08',
+        unit: 'SFU',
+        job: '703P101 - Pump shifting and installation',
+        remarks: 'Pump installation done, unplugging pending',
+        contractor: 'JSEW',
+        category: 'PLANNED',
+        type: 'CONTINUED',
+        isOngoingPending: 0,
+        status: 'ONGOING',
+      },
+      {
+        jobUid: 'IMPORT-PLANNED-09',
+        unit: 'NCO',
+        job: '5A/B & 6A/B Soot blower Overhauling',
+        remarks: 'Batch not available',
+        contractor: 'SIPL',
+        category: 'PLANNED',
+        type: 'CONTINUED',
+        isOngoingPending: 0,
+        status: 'ONGOING',
+      },
+      {
+        jobUid: 'IMPORT-PLANNED-10',
+        unit: 'SWRO',
+        job: '296P03B- Base frame replacement',
+        remarks: 'Chipping i/p, level to be down by 50 mm, rough alignment i/p at workshop',
+        contractor: 'JSEW',
+        category: 'PLANNED',
+        type: 'CONTINUED',
+        isOngoingPending: 0,
+        status: 'ONGOING',
+      },
+      {
+        jobUid: 'IMPORT-PLANNED-11',
+        unit: 'GTG-4',
+        job: '08KM56D- AFC Fan PM check',
+        remarks: '',
+        contractor: 'SSEW',
+        category: 'PLANNED',
+        type: 'CONTINUED',
+        isOngoingPending: 0,
+        status: 'ONGOING',
+      },
+      {
+        jobUid: 'IMPORT-PLANNED-12',
+        unit: 'GTG-5',
+        job: '08KM105D- AFC Fan PM check',
+        remarks: '',
+        contractor: 'SSEW',
+        category: 'PLANNED',
+        type: 'CONTINUED',
+        isOngoingPending: 0,
+        status: 'ONGOING',
+      },
+      {
+        jobUid: 'IMPORT-PLANNED-13',
+        unit: 'IBH-09',
+        job: 'Both FD fans suction dampers free up',
+        remarks: '',
+        contractor: 'JSEW',
+        category: 'PLANNED',
+        type: 'NEW',
+        isOngoingPending: 0,
+        status: 'NEW',
+      },
+      {
+        jobUid: 'IMPORT-PLANNED-14',
+        unit: 'TPH',
+        job: 'Tk-6B motor shifting to workshop for Electrical repairs',
+        remarks: '',
+        contractor: 'JSEW',
+        category: 'PLANNED',
+        type: 'NEW',
+        isOngoingPending: 0,
+        status: 'NEW',
+      },
+      {
+        jobUid: 'IMPORT-PLANNED-15',
+        unit: 'ATP',
+        job: '100P1B- Impeller cleaning',
+        remarks: '',
+        contractor: 'JSEW',
+        category: 'PLANNED',
+        type: 'NEW',
+        isOngoingPending: 0,
+        status: 'NEW',
+      },
+      {
+        jobUid: 'IMPORT-PLANNED-16',
+        unit: 'ATP',
+        job: '751P2020A- Pump assembly',
+        remarks: '',
+        contractor: 'JSEW',
+        category: 'PLANNED',
+        type: 'NEW',
+        isOngoingPending: 0,
+        status: 'NEW',
+      },
+      // 13 ONGOING PENDING JOBS (Unassigned, Not Classified – Awaiting Confirmation)
+      {
+        jobUid: 'IMPORT-PENDING-01',
+        unit: 'TPH',
+        job: '21GM04 : Motor dismantling',
+        remarks: 'Under electrical repair',
+        contractor: 'JSEW',
+        category: 'UNCLASSIFIED',
+        type: 'CONTINUED',
+        isOngoingPending: 1,
+        status: 'PENDING',
+      },
+      {
+        jobUid: 'IMPORT-PENDING-02',
+        unit: 'ETP-1',
+        job: '66PM101B Motor overhauling',
+        remarks: 'Under electrical repair',
+        contractor: 'JSEW',
+        category: 'UNCLASSIFIED',
+        type: 'CONTINUED',
+        isOngoingPending: 1,
+        status: 'PENDING',
+      },
+      {
+        jobUid: 'IMPORT-PENDING-03',
+        unit: 'CPP',
+        job: 'GTG-3 & GTG-4 08PM52B Motor removal as per Electrical advice',
+        remarks: 'electrical issue',
+        contractor: 'JSEW',
+        category: 'UNCLASSIFIED',
+        type: 'CONTINUED',
+        isOngoingPending: 1,
+        status: 'PENDING',
+      },
+      {
+        jobUid: 'IMPORT-PENDING-04',
+        unit: 'PTU',
+        job: '85XM2002A: trial Run',
+        remarks: 'electrical issue',
+        contractor: 'JSEW',
+        category: 'UNCLASSIFIED',
+        type: 'CONTINUED',
+        isOngoingPending: 1,
+        status: 'PENDING',
+      },
+      {
+        jobUid: 'IMPORT-PENDING-05',
+        unit: 'IETP',
+        job: '82PM01B submersible pump overhauling (Electrical issue)',
+        remarks: 'Spares required',
+        contractor: 'JSEW',
+        category: 'UNCLASSIFIED',
+        type: 'CONTINUED',
+        isOngoingPending: 1,
+        status: 'PENDING',
+      },
+      {
+        jobUid: 'IMPORT-PENDING-06',
+        unit: 'IETP',
+        job: '616LZCM101C Gear box overhauling',
+        remarks: 'Awaiting Material',
+        contractor: 'SIPL',
+        category: 'UNCLASSIFIED',
+        type: 'CONTINUED',
+        isOngoingPending: 1,
+        status: 'PENDING',
+      },
+      {
+        jobUid: 'IMPORT-PENDING-07',
+        unit: 'IETP',
+        job: '616MXM104A Gear box and motor ovehauling',
+        remarks: 'Awaiting Material',
+        contractor: 'JSEW',
+        category: 'UNCLASSIFIED',
+        type: 'CONTINUED',
+        isOngoingPending: 1,
+        status: 'PENDING',
+      },
+      {
+        jobUid: 'IMPORT-PENDING-08',
+        unit: 'TPH',
+        job: 'Tk-157 124A West Mixer motor overhauling',
+        remarks: 'Stator at electrical',
+        contractor: 'JSEW',
+        category: 'UNCLASSIFIED',
+        type: 'CONTINUED',
+        isOngoingPending: 1,
+        status: 'PENDING',
+      },
+      {
+        jobUid: 'IMPORT-PENDING-09',
+        unit: 'TPH',
+        job: '120PM20B Spare motor dismantling',
+        remarks: 'Stator at electrical',
+        contractor: 'JSEW',
+        category: 'UNCLASSIFIED',
+        type: 'CONTINUED',
+        isOngoingPending: 1,
+        status: 'PENDING',
+      },
+      {
+        jobUid: 'IMPORT-PENDING-10',
+        unit: 'TPH',
+        job: 'TANK 16B Mixer removal for overhauling',
+        remarks: 'Tank entry to be provided by Operations',
+        contractor: 'JSEW',
+        category: 'UNCLASSIFIED',
+        type: 'CONTINUED',
+        isOngoingPending: 1,
+        status: 'PENDING',
+      },
+      {
+        jobUid: 'IMPORT-PENDING-11',
+        unit: 'HLPH',
+        job: '26GM01 Motor rewinding',
+        remarks: 'Sent for repair by electrical',
+        contractor: 'JSEW',
+        category: 'UNCLASSIFIED',
+        type: 'CONTINUED',
+        isOngoingPending: 1,
+        status: 'PENDING',
+      },
+      {
+        jobUid: 'IMPORT-PENDING-12',
+        unit: 'IETP',
+        job: '616PM202B Pump overhauling',
+        remarks: 'Shaft fabrication i/p at Gajalaxmi Workshop',
+        contractor: 'SIPL',
+        category: 'UNCLASSIFIED',
+        type: 'CONTINUED',
+        isOngoingPending: 1,
+        status: 'PENDING',
+      },
+      {
+        jobUid: 'IMPORT-PENDING-13',
+        unit: 'ATP',
+        job: 'TANK 101C M2 Mixer belts checking and replacment',
+        remarks: 'Material not available',
+        contractor: 'SIPL',
+        category: 'UNCLASSIFIED',
+        type: 'CONTINUED',
+        isOngoingPending: 1,
+        status: 'PENDING',
+      },
     ];
-    db.prepare(
-      'INSERT INTO zone_schemas (zone, columns_json, updated_by, updated_at) VALUES (?, ?, ?, ?)',
-    ).run('RUF', JSON.stringify(rufCols), 'SYSTEM_SEED', now);
+
+    const checkExistingUid = db.prepare('SELECT id FROM zone_schedules WHERE job_uid = ?');
+    const insertJobStmt = db.prepare(
+      `INSERT INTO zone_schedules
+        (job_uid, zone, schedule_date, status, unit_name, work_order_no, job_description, progress_remarks, contractor, job_category, job_type, is_ongoing_pending, forklift_required, welder_required, row_data_json, lock_state, created_by, created_at, updated_by, updated_at)
+       VALUES (?, 'UNASSIGNED', '2026-12-18', ?, ?, '', ?, ?, ?, ?, ?, ?, 'NOT SPECIFIED', 'NOT SPECIFIED', ?, 'DRAFT', 'SYSTEM_IMPORT', ?, 'SYSTEM_IMPORT', ?)`,
+    );
+
+    let plannedImported = 0;
+    let pendingImported = 0;
+    let duplicatesSkipped = 0;
+    const importErrors: string[] = [];
+
+    db.exec('BEGIN');
+    try {
+      for (const item of stagedRecords) {
+        if (!item.unit || !item.job) {
+          importErrors.push(`Skipped invalid record ${item.jobUid}: missing unit or job description.`);
+          continue;
+        }
+        const exists = checkExistingUid.get(item.jobUid);
+        if (exists) {
+          duplicatesSkipped += 1;
+          continue;
+        }
+        const rowDataJson = JSON.stringify({
+          unit: item.unit,
+          woNo: '',
+          jobScope: item.job,
+          agency: item.contractor,
+          remarks: item.remarks,
+        });
+        insertJobStmt.run(
+          item.jobUid,
+          item.status,
+          item.unit,
+          item.job,
+          item.remarks,
+          item.contractor,
+          item.category,
+          item.type,
+          item.isOngoingPending,
+          rowDataJson,
+          now,
+          now,
+        );
+        if (item.isOngoingPending === 1) {
+          pendingImported += 1;
+        } else {
+          plannedImported += 1;
+        }
+      }
+
+      db.prepare(
+        `INSERT INTO schedule_import_batches
+          (batch_key, schedule_date, planned_imported, pending_imported, duplicates_skipped, errors_json, imported_by, imported_at)
+         VALUES (?, '2026-12-18', ?, ?, ?, ?, 'SYSTEM_IMPORT', ?)`,
+      ).run(
+        INITIAL_BATCH_KEY,
+        plannedImported,
+        pendingImported,
+        duplicatesSkipped,
+        JSON.stringify(importErrors),
+        now,
+      );
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
   }
 
   // Seed the 6 legitimate external engineering resources specified in Section 8

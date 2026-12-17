@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ShieldAlert } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { Navbar } from './components/Navbar';
 import { VideoTheatreSection } from './components/VideoTheatreSection';
 import { MwpVideoCatalog } from './components/MwpVideoCatalog';
@@ -102,12 +102,8 @@ function resolveRouteFromLocation(): { route: AppRoute; search: string } {
 export default function App() {
   const [introDone, setIntroDone] = useState(false);
   const [locationState, setLocationState] = useState(resolveRouteFromLocation);
-  const [authStatus, setAuthStatus] = useState<'loading' | 'claim' | 'unlock'>(
-    'loading',
-  );
   // Server-issued Bearer session held strictly in React state memory
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
-  const [showAuthModal, setShowAuthModal] = useState(false);
   const [mwps, setMwps] = useState<MwpVideoItem[]>([]);
   const [safetyPillars, setSafetyPillars] = useState<SafetyPillar[]>([]);
   const [equipmentTypes, setEquipmentTypes] = useState<RotaryEquipmentSpec[]>(
@@ -178,25 +174,10 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const checkAuthStatus = useCallback(async () => {
-    try {
-      const res = await fetch('/api/auth/status');
-      const data = (await res.json()) as { configured?: boolean };
-      setAuthStatus(data.configured ? 'unlock' : 'claim');
-    } catch {
-      setAuthStatus('unlock');
-    }
-  }, []);
-
-  useEffect(() => {
-    checkAuthStatus();
-  }, [checkAuthStatus]);
-
   const clearClientSession = useCallback(() => {
     stopVoice();
     setAuthSession(null);
-    checkAuthStatus();
-  }, [checkAuthStatus]);
+  }, []);
 
   useEffect(() => {
     setUnauthorizedHandler(clearClientSession);
@@ -208,19 +189,25 @@ export default function App() {
     const urlsToRevoke: string[] = [];
 
     const loadPortalData = async () => {
+      if (!authSession?.token) {
+        if (mounted) {
+          setDataLoading(false);
+        }
+        return;
+      }
+
       setDataLoading(true);
       try {
-        const headers: Record<string, string> = {};
-        if (authSession?.token) {
-          headers.Authorization = `Bearer ${authSession.token}`;
-        }
+        const headers: Record<string, string> = {
+          Authorization: `Bearer ${authSession.token}`,
+        };
         const [mwpRes, rotaryRes, storedSpares] = await Promise.all([
           fetch('/api/mwps', { headers }),
           fetch('/api/rotary-index', { headers }),
           loadStoredSpares(),
         ]);
 
-        if (authSession?.token && (mwpRes.status === 401 || rotaryRes.status === 401)) {
+        if (mwpRes.status === 401 || rotaryRes.status === 401) {
           if (mounted) {
             clearClientSession();
           }
@@ -274,7 +261,6 @@ export default function App() {
 
   const handleUnlocked = (session: AuthSession) => {
     setAuthSession(session);
-    setAuthStatus('unlock');
   };
 
   const handleLockPortal = async () => {
@@ -294,6 +280,10 @@ export default function App() {
 
   if (!introDone) {
     return <IntroSplash onComplete={() => setIntroDone(true)} />;
+  }
+
+  if (!authSession) {
+    return <PinGateScreen onUnlocked={handleUnlocked} />;
   }
 
   if (dataLoading && mwps.length === 0) {
@@ -368,14 +358,12 @@ export default function App() {
     }
 
     if (/audit|override\s*log/i.test(q)) {
-      navigateRoute(
-        authSession?.role === 'ADMINISTRATOR' ? '/audit' : '/workshop',
-      );
+      navigateRoute('/audit');
       return;
     }
 
     if (
-      /workshop|daily\s*schedule|3\s*pm|3pm|zone|carry\s*forward|welder|forklift/i.test(
+      /workshop|daily\s*schedule|schedule|zone|carry\s*forward|welder|forklift/i.test(
         q,
       )
     ) {
@@ -486,7 +474,6 @@ export default function App() {
         authSession={authSession}
         onNavigate={(r) => navigateRoute(r)}
         onLockPortal={handleLockPortal}
-        onOpenSignIn={() => setShowAuthModal(true)}
         onGlobalSearch={handleGlobalSearch}
       />
 
@@ -498,25 +485,12 @@ export default function App() {
               LIVE HUB
             </span>
             Rotary Dhanvantari Portal: Visakh Refinery Rotary Maintenance Hub —
-            5-Zone Daily Schedule (3:00 PM IST Auto-Lock), Equipment Master &amp;
+            6-Zone Daily Schedule (24x7 Open Scheduling), Equipment Master &amp;
             Modifications, MTTR/MTBF Reliability &amp; MIS, and Interactive 3D
             Overhauling Library.
             &nbsp;&nbsp;|&nbsp;&nbsp;
-            {authSession ? (
-              <>
-                <span className="text-emerald-700 font-bold">ACTIVE SESSION:</span>{' '}
-                Emp {authSession.employeeId} (
-                {authSession.role === 'ADMINISTRATOR'
-                  ? 'Administrator'
-                  : 'Standard User'}
-                ) · Zero LTA &amp; 100% PM Compliance.
-              </>
-            ) : (
-              <>
-                <span className="text-emerald-700 font-bold">OPEN ACCESS:</span>{' '}
-                Portal Open for All Visakh Refinery Staff · Optional Admin Sign-In for Overrides &amp; Audit · Zero LTA &amp; 100% PM Compliance.
-              </>
-            )}
+            <span className="text-emerald-700 font-bold">ADMINISTRATOR SESSION:</span>{' '}
+            Emp {authSession.employeeId} (Administrator · Full Portal Access) · Zero LTA &amp; 100% PM Compliance.
           </span>
         </div>
       </div>
@@ -656,43 +630,12 @@ export default function App() {
           />
         )}
 
-        {locationState.route === '/audit' &&
-          (authSession?.role === 'ADMINISTRATOR' ? (
-            <AuditTrailPage
-              authSession={authSession}
-              onNavigate={navigateRoute}
-            />
-          ) : (
-            <div className="mx-auto max-w-2xl px-4 py-12">
-              <div className="portal-card p-6 text-center space-y-3">
-                <ShieldAlert className="w-10 h-10 text-[#D9232E] mx-auto" />
-                <h2 className="text-lg font-extrabold text-[#003B73]">
-                  Administrator Privileges Required
-                </h2>
-                <p className="text-sm text-[#475569]">
-                  The full system Audit Log &amp; Change History is restricted to
-                  the authorized Administrator account (Employee ID{' '}
-                  <span className="font-mono font-bold">32003526</span>).
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowAuthModal(true)}
-                    className="px-4 py-2 bg-[#D9232E] hover:bg-[#B8141E] text-white text-xs font-bold rounded cursor-pointer"
-                  >
-                    Sign In as Administrator
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigateRoute('/')}
-                    className="px-4 py-2 bg-[#003B73] text-white text-xs font-bold rounded cursor-pointer"
-                  >
-                    Return to Portal Home
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
+        {locationState.route === '/audit' && (
+          <AuditTrailPage
+            authSession={authSession}
+            onNavigate={navigateRoute}
+          />
+        )}
 
         {locationState.route === '/mwp-videos' && (
           <div className="bg-[#E8EEF5] text-[#1E293B]">
@@ -771,24 +714,6 @@ export default function App() {
           </div>
         </div>
       </footer>
-
-      {showAuthModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Employee / Administrator Sign In"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/70 p-4"
-        >
-          <PinGateScreen
-            mode={authStatus === 'claim' ? 'claim' : 'unlock'}
-            onUnlocked={(session) => {
-              handleUnlocked(session);
-              setShowAuthModal(false);
-            }}
-            onCancel={() => setShowAuthModal(false)}
-          />
-        </div>
-      )}
     </div>
   );
 }

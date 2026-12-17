@@ -15,6 +15,7 @@ interface AnimatedEngineeringCanvasProps {
   isPlaying: boolean;
   captionsOn: boolean;
   activeChapter?: MwpVideoChapter;
+  captionText?: string;
 }
 
 function drawFlowDots(
@@ -92,6 +93,7 @@ export function AnimatedEngineeringCanvas({
   isPlaying,
   captionsOn,
   activeChapter,
+  captionText,
 }: AnimatedEngineeringCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const animPhaseRef = useRef(0);
@@ -238,7 +240,7 @@ export function AnimatedEngineeringCanvas({
       }
 
       // 3. Captions Overlay Footer
-      if (captionsOn && activeChapter) {
+      if (captionsOn && (activeChapter || captionText)) {
         ctx.fillStyle = 'rgba(0, 24, 51, 0.96)';
         ctx.fillRect(26, h - 166, w - 52, 140);
         ctx.strokeStyle = '#1A4B84';
@@ -250,11 +252,12 @@ export function AnimatedEngineeringCanvas({
 
         ctx.fillStyle = '#FFFFFF';
         ctx.font = '700 15px "Plus Jakarta Sans", sans-serif';
-        ctx.fillText(activeChapter.label, 46, h - 134);
+        ctx.fillText(activeChapter?.label || 'Synchronized Narration', 46, h - 134);
 
         ctx.fillStyle = '#E6EEF8';
         ctx.font = '400 16px "Plus Jakarta Sans", sans-serif';
-        const words = activeChapter.instruction.split(' ');
+        const displayLine = captionText || activeChapter?.instruction || '';
+        const words = displayLine.split(' ');
         let line = '';
         let y = h - 102;
         const maxWidth = w - 92;
@@ -287,6 +290,7 @@ export function AnimatedEngineeringCanvas({
     isPlaying,
     captionsOn,
     activeChapter,
+    captionText,
   ]);
 
   return (

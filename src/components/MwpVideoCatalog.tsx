@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   Box,
   ClipboardCheck,
+  FileText,
   Play,
   Search,
   Trash2,
@@ -46,6 +47,11 @@ const MODULE_BADGE: Record<ModuleKind, string> = {
   SOP: 'SOP',
 };
 
+function formatCueTime(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
 export function MwpVideoCatalog({
   mwps,
   activeMwpId,
@@ -58,6 +64,7 @@ export function MwpVideoCatalog({
   const [query, setQuery] = useState('');
   const [checklistMwp, setChecklistMwp] = useState<MwpVideoItem | null>(null);
   const [speakingModal, setSpeakingModal] = useState(false);
+  const modalAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const normalizedQuery = query.trim().toLowerCase();
   const filteredMwps = mwps.filter((item) => {
@@ -74,16 +81,38 @@ export function MwpVideoCatalog({
     );
   });
 
-  const closeChecklist = () => {
+  useEffect(() => {
+    return () => {
+      modalAudioRef.current?.pause();
+      stopVoice();
+    };
+  }, []);
+
+  const stopModalAudio = () => {
+    if (modalAudioRef.current) {
+      modalAudioRef.current.pause();
+      modalAudioRef.current.currentTime = 0;
+    }
     stopVoice();
     setSpeakingModal(false);
+  };
+
+  const closeChecklist = () => {
+    stopModalAudio();
     setChecklistMwp(null);
   };
 
   const toggleSpeakChecklist = (item: MwpVideoItem) => {
     if (speakingModal) {
-      stopVoice();
-      setSpeakingModal(false);
+      stopModalAudio();
+      return;
+    }
+    if (item.audioUrl && modalAudioRef.current) {
+      modalAudioRef.current.src = item.audioUrl;
+      modalAudioRef.current.currentTime = 0;
+      modalAudioRef.current.play().then(() => setSpeakingModal(true)).catch(() => {
+        setSpeakingModal(false);
+      });
       return;
     }
     const text = `${item.mwpCode}, ${item.title}. Summary: ${item.summary}. Safety checklist: ${item.safetyChecklist.join('. ')}.`;
@@ -252,7 +281,7 @@ export function MwpVideoCatalog({
                           {MODULE_BADGE[item.moduleType]}
                         </span>
                         <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-[#003B73]/95 border border-white/25 text-[11px] font-mono text-white tabular-nums">
-                          {item.videoUrl ? 'MP4 Video' : item.durationLabel}
+                          {item.videoUrl ? `MP4 · ${item.durationLabel}` : item.durationLabel}
                         </span>
                       </div>
 
@@ -421,8 +450,30 @@ export function MwpVideoCatalog({
                   </div>
                 </div>
 
+                {checklistMwp.transcript && checklistMwp.transcript.length > 0 && (
+                  <div className="pt-4 border-t border-[#CBD5E1]">
+                    <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#003B73] mb-2.5">
+                      <FileText className="w-3.5 h-3.5 text-[#D9232E]" aria-hidden="true" />
+                      <span>Synchronized English Technical Transcript</span>
+                    </p>
+                    <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                      {checklistMwp.transcript.map((cue) => (
+                        <div
+                          key={`${cue.startSec}-${cue.text.slice(0, 16)}`}
+                          className="p-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded text-xs text-[#334155] flex items-start gap-2"
+                        >
+                          <span className="font-mono text-[10px] font-bold text-[#003B73] bg-[#EFF6FF] px-1.5 py-0.5 rounded shrink-0 tabular-nums">
+                            {formatCueTime(cue.startSec)}
+                          </span>
+                          <span className="leading-relaxed">{cue.text}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-                  {isSpeechSupported() ? (
+                  {(checklistMwp.audioUrl || isSpeechSupported()) ? (
                     <button
                       type="button"
                       onClick={() => toggleSpeakChecklist(checklistMwp)}
@@ -433,7 +484,13 @@ export function MwpVideoCatalog({
                       ) : (
                         <Volume2 className="w-4 h-4 text-[#003B73]" aria-hidden="true" />
                       )}
-                      <span>{speakingModal ? 'Stop Voice' : 'Listen Checklist'}</span>
+                      <span>
+                        {speakingModal
+                          ? 'Stop Voice-Over'
+                          : checklistMwp.audioUrl
+                            ? 'Listen Voice-Over'
+                            : 'Listen Checklist'}
+                      </span>
                     </button>
                   ) : (
                     <span />
@@ -466,6 +523,13 @@ export function MwpVideoCatalog({
           </motion.div>
         )}
       </AnimatePresence>
+      <audio
+        ref={modalAudioRef}
+        preload="none"
+        onEnded={() => setSpeakingModal(false)}
+        onPause={() => setSpeakingModal(false)}
+        className="sr-only"
+      />
     </section>
   );
 }

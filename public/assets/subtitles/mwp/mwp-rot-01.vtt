@@ -1,0 +1,43 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:15.500
+Welcome to the training module on preventive maintenance checking of rotary equipment at HPCL Visakh Refinery, maintenance department, covering document number MWP-ROT-01, revision 2.
+
+00:00:15.500 --> 00:00:30.000
+The purpose of this procedure is to standardize preventive maintenance checks across rotary machinery. It is applicable to all rotary equipment operating inside Visakh Refinery.
+
+00:00:30.000 --> 00:00:48.500
+Before executing the job, responsibilities are clearly divided. Operations issues the authorized cold work permit. The maintenance engineer raises the cold work permit first, enforces applicable PPE usage, and delivers a suitable PPE talk.
+
+00:00:48.500 --> 00:01:01.000
+The maintenance technician tracks lube oil stock levels, maintains sufficient lube oil in pumps, and ensures seal levels and pressures match the equipment data sheet.
+
+00:01:01.000 --> 00:01:16.500
+Make sure you have a valid cold work permit along with general PPE before starting. Keep regular mechanical maintenance hand tools ready, along with approved cleaning solvents and banian cloth for cleaning.
+
+00:01:16.500 --> 00:01:29.500
+Part 1 covers preventive maintenance checks for running rotary equipment, including lubrication, cooling water, seal flushing, and live condition monitoring.
+
+00:01:29.500 --> 00:01:50.000
+Inspect the physical condition of the lubricating oil checking its color, smell, temperature, water traces, sediments, and foreign contamination. If the oil condition is okay, top it up with matching oil type and grade, and immediately fix any loose, missing, or damaged lube oil bottles.
+
+00:01:50.000 --> 00:02:02.500
+If the oil condition is bad, flush the housing until clean, fresh oil drains out, refill with fresh matching grade oil, and escalate the issue to the concerned engineer.
+
+00:02:02.500 --> 00:02:29.500
+For bearing cooling water and seal flushing lines, follow a three-step flow check. First, measure temperature difference using a temperature gun and open outlet drains to verify flow. Second, if flow is low or absent, check that all line valves are open and mildly tap or hammer the pipelines. Third, escalate immediately to the job engineer if flow still does not resume.
+
+00:02:29.500 --> 00:02:51.500
+During live inspection, check bearing temperatures and listen for abnormal equipment noise, seal or gland leaks, and unusual coupling sounds, reporting any abnormalities immediately. Also maintain unit housekeeping by cleaning pumps, motors, blowers, fans, and carrying out minor paintwork.
+
+00:02:51.500 --> 00:03:07.500
+For standby rotary equipment, check lubricating oil condition only with operation's permission and without opening coupling guards. For offsite tank mixers, free up the propeller shaft and motor, and pull up the gland if required.
+
+00:03:07.500 --> 00:03:22.000
+Clean seal flushing strainers as instructed, clean all motor fan guards, verify guard fixings and foundation bolt tightness, and clear base plates and drain passages up to the sewers.
+
+00:03:22.000 --> 00:03:40.500
+For standby seal systems, inspect the seal pot level under API Plan 52 and top up with fresh buffer fluid as directed. Under API Plan 53, check the seal pot pressure and pressurize it using a hand pump if pressure is low.
+
+00:03:40.500 --> 00:04:00.500
+For critical rotary equipment such as WGC and MAB in FCCU-2 and GTGs in CPP, keep lube oil centrifuges online either for filling or recirculation. During the daytime, check running centrifuges every two hours to confirm steady oil flow into the system.

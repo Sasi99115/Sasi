@@ -45,6 +45,7 @@ import {
   type UploadPayload,
 } from '../../utils/apiClient';
 import { getIstClockSnapshot, triggerTextDownload } from '../../utils/workshopStorage';
+import { getUnitDisplayName } from '../../data/sparesCatalogMeta';
 import Reliability3DChartCanvas, { type Reliability3DBarItem } from '../Reliability3DChartCanvas';
 
 interface WorkshopReliabilityPageProps {
@@ -210,7 +211,7 @@ export default function WorkshopReliabilityPage({
   const [execLoading, setExecLoading] = useState(false);
 
   const isAdmin = authSession?.role === 'ADMINISTRATOR';
-  const actorId = authSession?.employeeId ?? 'PUBLIC_USER';
+  const actorId = authSession?.employeeId ?? '32003526';
 
   const unitOptions = useMemo(() => {
     const set = new Set<string>();
@@ -964,7 +965,7 @@ export default function WorkshopReliabilityPage({
                 <option value="ALL">All Units</option>
                 {unitOptions.map((u) => (
                   <option key={u} value={u}>
-                    Unit {u}
+                    Unit {u} — {getUnitDisplayName(u)}
                   </option>
                 ))}
               </select>

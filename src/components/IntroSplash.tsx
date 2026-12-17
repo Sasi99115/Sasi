@@ -44,7 +44,7 @@ export function IntroSplash({ onComplete }: IntroSplashProps) {
         style={{ transformStyle: 'preserve-3d' }}
         className="flex flex-col items-center text-center max-w-md space-y-8 bg-white border border-[#CBD5E1] rounded-md px-10 py-10 shadow-xl"
       >
-        {/* 3D Animated Capital "S" Crest Emblem */}
+        {/* 3D Animated "RD" Rotary Dhanvantari Crest Emblem */}
         <motion.div
           initial={
             prefersReducedMotion
@@ -112,43 +112,43 @@ export function IntroSplash({ onComplete }: IntroSplashProps) {
             viewBox="0 0 140 140"
             fill="none"
             role="img"
-            aria-label="3D Animated Capital S Emblem"
+            aria-label="3D Animated Rotary Dhanvantari Emblem"
             className="drop-shadow-lg"
           >
             <circle cx="70" cy="70" r="65" stroke="#003B73" strokeWidth="2.5" />
             <circle cx="70" cy="70" r="57" fill="#003B73" stroke="#D9232E" strokeWidth="3.5" />
             <circle cx="70" cy="70" r="50" stroke="#FFFFFF" strokeOpacity="0.4" strokeWidth="1" />
 
-            {/* Layered 3D depth shadow behind S */}
+            {/* Layered 3D depth shadow behind RD */}
             <text
-              x="73"
-              y="98"
+              x="72.5"
+              y="88"
               textAnchor="middle"
               fill="#D9232E"
-              fontSize="78"
-              fontWeight="700"
+              fontSize="52"
+              fontWeight="800"
               fontStyle="italic"
               fontFamily="Plus Jakarta Sans, sans-serif"
             >
-              S
+              RD
             </text>
 
-            {/* Primary White Capital S */}
+            {/* Primary White RD Monogram */}
             <text
               x="70"
-              y="95"
+              y="85.5"
               textAnchor="middle"
               fill="#FFFFFF"
-              fontSize="78"
-              fontWeight="700"
+              fontSize="52"
+              fontWeight="800"
               fontStyle="italic"
               fontFamily="Plus Jakarta Sans, sans-serif"
             >
-              S
+              RD
             </text>
 
             <path
-              d="M 44 106 Q 70 113 96 106"
+              d="M 44 104 Q 70 111 96 104"
               stroke="#D9232E"
               strokeWidth="3.5"
               strokeLinecap="round"
@@ -156,7 +156,7 @@ export function IntroSplash({ onComplete }: IntroSplashProps) {
           </svg>
         </motion.div>
 
-        {/* 3D Perspective Reveal for "Created by Sasi" */}
+        {/* 3D Perspective Reveal for Rotary Dhanvantari */}
         <motion.div
           initial={
             prefersReducedMotion
@@ -167,17 +167,17 @@ export function IntroSplash({ onComplete }: IntroSplashProps) {
           transition={{ duration: 0.7, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
           className="space-y-3"
         >
-          <p className="text-xs font-mono font-bold uppercase tracking-[0.22em] text-[#D9232E]">
-            Rotary Dhanvantari · HPCL MWPs
+          <p className="text-xs font-mono font-bold uppercase tracking-[0.2em] text-[#D9232E]">
+            HPCL Visakh Refinery · Rotary Maintenance
           </p>
 
           <h1
             className="font-sans font-extrabold text-3xl sm:text-4xl tracking-tight text-[#003B73] leading-tight"
             style={{ textWrap: 'balance' }}
           >
-            Created by{' '}
+            Rotary{' '}
             <span className="text-[#003B73] underline decoration-[#D9232E] decoration-2 underline-offset-8">
-              Sasi
+              Dhanvantari
             </span>
           </h1>
 

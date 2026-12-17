@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,8 +24,6 @@ import {
 import {
   ALL_ZONES,
   getCutoffInfo,
-  isDateLockedByPolicy,
-  lockExpiredZoneSchedules,
   startDailyLockScheduler,
 } from './server/scheduler.ts';
 
@@ -36,6 +35,9 @@ const SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
 const RATE_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const MAX_ATTEMPTS_PER_WINDOW = 12;
 const ADMIN_EMPLOYEE_ID = '32003526';
+const DEFAULT_PIN_SCRYPT_SALT = '0acef209aff57b55dc0bfd8b36003e38';
+const DEFAULT_PIN_SCRYPT_HASH =
+  '5ebcb6c144eb3189825d2723641920db7987d91cdcd434887aee38e852bf499d4b727822c2de491495f561dd26cb8b7cb7b7f29abc8488daca4cb2ae48197b57';
 
 const SESSION_SECRET =
   process.env.SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
@@ -43,7 +45,7 @@ const SESSION_SECRET =
 export interface AuthContext {
   sessionId: string | null;
   employeeId: string;
-  role: 'ADMINISTRATOR' | 'STANDARD_USER';
+  role: 'ADMINISTRATOR';
   expiresAt: number;
 }
 
@@ -94,33 +96,6 @@ function clearRateLimit(ip: string): void {
   authAttemptsByIp.delete(ip);
 }
 
-function getEnvPassword(): string | null {
-  const pin = process.env.PORTAL_ACCESS_PIN?.trim();
-  return pin && pin.length > 0 ? pin : null;
-}
-
-function getClaimedPasswordRecord(): { saltHex: string; hashHex: string } | null {
-  const row = db
-    .prepare('SELECT value_json FROM app_settings WHERE key = ?')
-    .get('shared_portal_password') as { value_json?: string } | undefined;
-  if (!row?.value_json) return null;
-  try {
-    const parsed = JSON.parse(row.value_json) as { saltHex?: string; hashHex?: string };
-    if (parsed.saltHex && parsed.hashHex) {
-      return { saltHex: parsed.saltHex, hashHex: parsed.hashHex };
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function verifySecretConstantTime(candidate: string, expected: string): boolean {
-  const candidateDigest = crypto.createHash('sha256').update(candidate).digest();
-  const expectedDigest = crypto.createHash('sha256').update(expected).digest();
-  return crypto.timingSafeEqual(candidateDigest, expectedDigest);
-}
-
 function verifyScryptSecret(
   candidate: string,
   record: { saltHex: string; hashHex: string },
@@ -131,8 +106,8 @@ function verifyScryptSecret(
   return crypto.timingSafeEqual(derived, expected);
 }
 
-function deriveRole(employeeId: string): 'ADMINISTRATOR' | 'STANDARD_USER' {
-  return employeeId === ADMIN_EMPLOYEE_ID ? 'ADMINISTRATOR' : 'STANDARD_USER';
+function deriveRole(_employeeId: string): 'ADMINISTRATOR' {
+  return 'ADMINISTRATOR';
 }
 
 function normalizeEmployeeId(raw: unknown): string {
@@ -146,7 +121,7 @@ function isValidEmployeeId(employeeId: string): boolean {
 function createServerSession(employeeId: string): {
   token: string;
   sessionId: string;
-  role: 'ADMINISTRATOR' | 'STANDARD_USER';
+  role: 'ADMINISTRATOR';
   expiresAt: number;
 } {
   const sessionId = crypto.randomUUID();
@@ -214,7 +189,7 @@ function verifySessionToken(token: string): AuthContext | null {
         }
       | undefined;
 
-    if (!row || row.revoked_at !== null || Date.now() >= row.expires_at) {
+    if (!row || row.revoked_at !== null || Date.now() >= row.expires_at || row.employee_id !== ADMIN_EMPLOYEE_ID) {
       return null;
     }
 
@@ -232,7 +207,7 @@ function verifySessionToken(token: string): AuthContext | null {
 function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    res.status(401).json({ error: 'Employee ID & password session required.' });
+    res.status(401).json({ error: 'Administrator session required. Please sign in.' });
     return;
   }
   const token = authHeader.slice('Bearer '.length).trim();
@@ -245,35 +220,12 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): voi
   next();
 }
 
-function optionalAuth(req: AuthedRequest, _res: Response, next: NextFunction): void {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    const token = authHeader.slice('Bearer '.length).trim();
-    const ctx = verifySessionToken(token);
-    if (ctx) {
-      req.auth = ctx;
-    }
-  }
-  next();
-}
-
-function getActor(req: AuthedRequest): AuthContext {
-  return (
-    req.auth ?? {
-      sessionId: null,
-      employeeId: 'PUBLIC_USER',
-      role: 'STANDARD_USER',
-      expiresAt: 0,
-    }
-  );
-}
-
 function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction): void {
   if (!req.auth) {
     res.status(401).json({ error: 'Authentication required.' });
     return;
   }
-  if (req.auth.role !== 'ADMINISTRATOR') {
+  if (req.auth.employeeId !== ADMIN_EMPLOYEE_ID || req.auth.role !== 'ADMINISTRATOR') {
     res.status(403).json({
       error: `Administrator privileges (Employee ID ${ADMIN_EMPLOYEE_ID}) required for this action.`,
     });
@@ -301,75 +253,12 @@ async function startServer() {
 
   // ---------------- AUTHENTICATION & SESSION ----------------
   app.get('/api/auth/status', (_req: Request, res: Response) => {
-    const envPw = getEnvPassword();
-    if (envPw) {
-      res.json({ configured: true, source: 'env' });
-      return;
-    }
-    const claimed = getClaimedPasswordRecord();
-    if (claimed) {
-      res.json({ configured: true, source: 'claimed' });
-      return;
-    }
-    res.json({ configured: false, source: 'unclaimed' });
+    res.json({ configured: true, singleAdminOnly: true });
   });
 
-  app.post('/api/auth/claim', (req: Request, res: Response) => {
-    const envPw = getEnvPassword();
-    const existingClaim = getClaimedPasswordRecord();
-    if (envPw || existingClaim) {
-      res.status(409).json({
-        error: 'Portal shared password is already configured. Please sign in.',
-      });
-      return;
-    }
-
-    const employeeId = normalizeEmployeeId(req.body?.employeeId);
-    if (!isValidEmployeeId(employeeId)) {
-      res.status(400).json({
-        error: 'Enter a valid Employee ID (2–32 alphanumeric characters).',
-      });
-      return;
-    }
-
-    const rawSecret =
-      typeof req.body?.password === 'string'
-        ? req.body.password.trim()
-        : typeof req.body?.pin === 'string'
-          ? req.body.pin.trim()
-          : '';
-
-    if (rawSecret.length < 4 || rawSecret.length > 64) {
-      res.status(400).json({
-        error: 'Shared password must be between 4 and 64 characters.',
-      });
-      return;
-    }
-
-    const saltHex = crypto.randomBytes(16).toString('hex');
-    const hashHex = crypto.scryptSync(rawSecret, saltHex, 64).toString('hex');
-    db.prepare(
-      `INSERT INTO app_settings (key, value_json, updated_at)
-       VALUES ('shared_portal_password', ?, ?)`,
-    ).run(JSON.stringify({ saltHex, hashHex }), new Date().toISOString());
-
-    const session = createServerSession(employeeId);
-    logAudit({
-      employeeId,
-      sessionId: session.sessionId,
-      module: 'AUTH',
-      action: 'CLAIM_PASSWORD_AND_LOGIN',
-      recordType: 'SESSION',
-      recordId: session.sessionId,
-      newValue: { employeeId, role: session.role },
-    });
-
-    res.json({
-      token: session.token,
-      employeeId,
-      role: session.role,
-      expiresAt: session.expiresAt,
-      source: 'claimed',
+  app.post('/api/auth/claim', (_req: Request, res: Response) => {
+    res.status(410).json({
+      error: `Single Administrator login mode is active. Use Login ID ${ADMIN_EMPLOYEE_ID} to sign in.`,
     });
   });
 
@@ -386,7 +275,7 @@ async function startServer() {
     const employeeId = normalizeEmployeeId(req.body?.employeeId);
     if (!isValidEmployeeId(employeeId)) {
       res.status(400).json({
-        error: 'Please enter a valid Employee ID (2–32 alphanumeric characters).',
+        error: 'Please enter a valid Login ID.',
       });
       return;
     }
@@ -399,26 +288,16 @@ async function startServer() {
           : '';
 
     if (!rawSecret || rawSecret.length > 64) {
-      res.status(400).json({ error: 'Please enter the portal password.' });
+      res.status(400).json({ error: 'Please enter the administrator password.' });
       return;
     }
 
-    const envPw = getEnvPassword();
-    const claimed = getClaimedPasswordRecord();
-    let isValid = false;
+    const passwordMatches = verifyScryptSecret(rawSecret, {
+      saltHex: DEFAULT_PIN_SCRYPT_SALT,
+      hashHex: DEFAULT_PIN_SCRYPT_HASH,
+    });
 
-    if (envPw) {
-      isValid = verifySecretConstantTime(rawSecret, envPw);
-    } else if (claimed) {
-      isValid = verifyScryptSecret(rawSecret, claimed);
-    } else {
-      res.status(409).json({
-        error: 'Portal password has not been initialized yet.',
-      });
-      return;
-    }
-
-    if (!isValid) {
+    if (employeeId !== ADMIN_EMPLOYEE_ID || !passwordMatches) {
       recordFailedAttempt(ip);
       logAudit({
         employeeId,
@@ -427,27 +306,32 @@ async function startServer() {
         action: 'LOGIN_FAILED',
         recordType: 'SESSION',
         recordId: employeeId,
-        reason: 'Invalid shared password submitted',
+        reason:
+          employeeId !== ADMIN_EMPLOYEE_ID
+            ? 'Unauthorized Login ID attempted'
+            : 'Invalid password submitted',
       });
-      res.status(401).json({ error: 'Incorrect password. Access denied.' });
+      res.status(401).json({
+        error: `Invalid Login ID or password. Access is restricted to Administrator ID ${ADMIN_EMPLOYEE_ID}.`,
+      });
       return;
     }
 
     clearRateLimit(ip);
-    const session = createServerSession(employeeId);
+    const session = createServerSession(ADMIN_EMPLOYEE_ID);
     logAudit({
-      employeeId,
+      employeeId: ADMIN_EMPLOYEE_ID,
       sessionId: session.sessionId,
       module: 'AUTH',
       action: 'LOGIN',
       recordType: 'SESSION',
       recordId: session.sessionId,
-      newValue: { employeeId, role: session.role },
+      newValue: { employeeId: ADMIN_EMPLOYEE_ID, role: session.role },
     });
 
     res.json({
       token: session.token,
-      employeeId,
+      employeeId: ADMIN_EMPLOYEE_ID,
       role: session.role,
       expiresAt: session.expiresAt,
     });
@@ -485,10 +369,22 @@ async function startServer() {
 
   // ---------------- EXISTING DATASET & MWP PAYLOADS ----------------
   let cachedRotaryDataset: unknown = null;
-  app.get('/api/rotary-index', optionalAuth, (_req: Request, res: Response) => {
+  app.get('/api/rotary-index', requireAuth, requireAdmin, (_req: Request, res: Response) => {
     try {
       if (!cachedRotaryDataset) {
-        const datasetPath = path.resolve(__dirname, 'public/data/rotary-dataset.json');
+        const publicDatasetPath = path.resolve(__dirname, 'public/data/rotary-dataset.json');
+        const distDatasetPath = path.resolve(__dirname, 'dist/data/rotary-dataset.json');
+        const datasetPath = fs.existsSync(publicDatasetPath)
+          ? publicDatasetPath
+          : fs.existsSync(distDatasetPath)
+            ? distDatasetPath
+            : publicDatasetPath;
+        if (!fs.existsSync(datasetPath)) {
+          const builderScript = path.resolve(__dirname, 'scripts/build_rotary_dataset.mjs');
+          if (fs.existsSync(builderScript)) {
+            execFileSync(process.execPath, [builderScript], { cwd: __dirname, stdio: 'pipe' });
+          }
+        }
         cachedRotaryDataset = JSON.parse(fs.readFileSync(datasetPath, 'utf-8'));
       }
       res.json(cachedRotaryDataset);
@@ -498,7 +394,7 @@ async function startServer() {
     }
   });
 
-  app.get('/api/mwps', optionalAuth, (_req: Request, res: Response) => {
+  app.get('/api/mwps', requireAuth, requireAdmin, (_req: Request, res: Response) => {
     res.json({
       mwps: INITIAL_MWP_VIDEOS,
       safetyPillars: SAFETY_PILLARS,
@@ -509,7 +405,7 @@ async function startServer() {
   });
 
   // ---------------- PROTECTED ATTACHMENT SERVING ----------------
-  app.get('/api/files/:storedName', optionalAuth, (req: AuthedRequest, res: Response) => {
+  app.get('/api/files/:storedName', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
     const rawName = String(req.params.storedName || '');
     const safeName = path.basename(rawName);
     if (!safeName || safeName !== rawName || !/^[a-zA-Z0-9._-]+$/.test(safeName)) {
@@ -535,7 +431,7 @@ async function startServer() {
   });
 
   // ---------------- EQUIPMENT MASTER EXTENSIONS, SPARES & MODIFICATIONS ----------------
-  app.get('/api/equipment/:eqptNo/details', optionalAuth, (req: AuthedRequest, res: Response) => {
+  app.get('/api/equipment/:eqptNo/details', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
     const eqptNo = decodeURIComponent(String(req.params.eqptNo || '')).trim().toUpperCase();
     const ext = db.prepare('SELECT * FROM equipment_master_ext WHERE eqpt_no = ?').get(eqptNo) || null;
     const spares = db
@@ -559,8 +455,8 @@ async function startServer() {
     });
   });
 
-  app.put('/api/equipment/:eqptNo/ext', optionalAuth, (req: AuthedRequest, res: Response) => {
-    const auth = getActor(req);
+  app.put('/api/equipment/:eqptNo/ext', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const eqptNo = decodeURIComponent(String(req.params.eqptNo || '')).trim().toUpperCase();
     if (!eqptNo) {
       res.status(400).json({ error: 'Equipment tag is required.' });
@@ -629,8 +525,8 @@ async function startServer() {
     res.json({ extension: updated });
   });
 
-  app.post('/api/equipment/:eqptNo/spares', optionalAuth, (req: AuthedRequest, res: Response) => {
-    const auth = getActor(req);
+  app.post('/api/equipment/:eqptNo/spares', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const eqptNo = decodeURIComponent(String(req.params.eqptNo || '')).trim().toUpperCase();
     const b = req.body || {};
     const spareDesc = String(b.spare_description || '').trim();
@@ -680,8 +576,8 @@ async function startServer() {
     res.status(201).json({ spare: created });
   });
 
-  app.put('/api/equipment/:eqptNo/spares/:id', optionalAuth, (req: AuthedRequest, res: Response) => {
-    const auth = getActor(req);
+  app.put('/api/equipment/:eqptNo/spares/:id', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const id = Number(req.params.id);
     const existing = db.prepare('SELECT * FROM equipment_spares WHERE id = ?').get(id);
     if (!existing) {
@@ -754,9 +650,9 @@ async function startServer() {
     },
   );
 
-  // Append-only modification register (create allowed for all users; approve/reject Admin only; never deleted)
-  app.post('/api/equipment/:eqptNo/modifications', optionalAuth, (req: AuthedRequest, res: Response) => {
-    const auth = getActor(req);
+  // Append-only modification register (Administrator authenticated; never deleted)
+  app.post('/api/equipment/:eqptNo/modifications', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const eqptNo = decodeURIComponent(String(req.params.eqptNo || '')).trim().toUpperCase();
     const b = req.body || {};
     const title = String(b.modification_title || '').trim();
@@ -862,7 +758,7 @@ async function startServer() {
   );
 
   // ---------------- WORKSHOP DATA: MONTHLY REPORTS, MIS, BREAKDOWNS & RELIABILITY ----------------
-  app.get('/api/reliability/reports', optionalAuth, (req: AuthedRequest, res: Response) => {
+  app.get('/api/reliability/reports', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
     const month = req.query.month ? Number(req.query.month) : null;
     const year = req.query.year ? Number(req.query.year) : null;
     const unit = typeof req.query.unit === 'string' && req.query.unit.trim() ? req.query.unit.trim() : null;
@@ -886,8 +782,8 @@ async function startServer() {
     res.json({ reports, versions });
   });
 
-  app.post('/api/reliability/reports', optionalAuth, (req: AuthedRequest, res: Response) => {
-    const auth = getActor(req);
+  app.post('/api/reliability/reports', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const b = req.body || {};
     const reportMonth = Number(b.report_month);
     const reportYear = Number(b.report_year);
@@ -963,8 +859,8 @@ async function startServer() {
     res.status(201).json({ report: created });
   });
 
-  app.put('/api/reliability/reports/:id', optionalAuth, (req: AuthedRequest, res: Response) => {
-    const auth = getActor(req);
+  app.put('/api/reliability/reports/:id', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const id = Number(req.params.id);
     const existing = db.prepare('SELECT * FROM monthly_reports WHERE id = ?').get(id);
     if (!existing) {
@@ -1074,7 +970,7 @@ async function startServer() {
   );
 
   // Monthly MIS Table
-  app.get('/api/reliability/mis', optionalAuth, (req: AuthedRequest, res: Response) => {
+  app.get('/api/reliability/mis', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
     const month = req.query.month ? Number(req.query.month) : null;
     const year = req.query.year ? Number(req.query.year) : null;
     const unit = typeof req.query.unit === 'string' && req.query.unit.trim() ? req.query.unit.trim() : null;
@@ -1092,8 +988,8 @@ async function startServer() {
     res.json({ entries: rows });
   });
 
-  app.post('/api/reliability/mis', optionalAuth, (req: AuthedRequest, res: Response) => {
-    const auth = getActor(req);
+  app.post('/api/reliability/mis', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const b = req.body || {};
     const reportMonth = Number(b.report_month);
     const reportYear = Number(b.report_year);
@@ -1147,8 +1043,8 @@ async function startServer() {
     res.status(201).json({ entry: created });
   });
 
-  app.put('/api/reliability/mis/:id', optionalAuth, (req: AuthedRequest, res: Response) => {
-    const auth = getActor(req);
+  app.put('/api/reliability/mis/:id', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const id = Number(req.params.id);
     const existing = db.prepare('SELECT * FROM monthly_mis_entries WHERE id = ?').get(id);
     if (!existing) {
@@ -1211,15 +1107,15 @@ async function startServer() {
   });
 
   // Breakdown Register + Duplicate & Duration Calculation
-  app.get('/api/reliability/breakdowns', optionalAuth, (_req: Request, res: Response) => {
+  app.get('/api/reliability/breakdowns', requireAuth, requireAdmin, (_req: Request, res: Response) => {
     const rows = db
       .prepare('SELECT * FROM breakdown_register ORDER BY failure_dt DESC, id DESC')
       .all();
     res.json({ breakdowns: rows });
   });
 
-  app.post('/api/reliability/breakdowns', optionalAuth, (req: AuthedRequest, res: Response) => {
-    const auth = getActor(req);
+  app.post('/api/reliability/breakdowns', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const b = req.body as BreakdownInput & {
       confirmDuplicate?: boolean;
       attachment?: { originalFilename: string; mimeType?: string; base64Data: string };
@@ -1316,8 +1212,8 @@ async function startServer() {
     res.status(201).json({ breakdown: created });
   });
 
-  app.put('/api/reliability/breakdowns/:id', optionalAuth, (req: AuthedRequest, res: Response) => {
-    const auth = getActor(req);
+  app.put('/api/reliability/breakdowns/:id', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const id = Number(req.params.id);
     const existing = db.prepare('SELECT * FROM breakdown_register WHERE id = ?').get(id);
     if (!existing) {
@@ -1442,7 +1338,7 @@ async function startServer() {
   );
 
   // Operating Hours Log (for Method A MTBF)
-  app.get('/api/reliability/operating-hours', optionalAuth, (req: Request, res: Response) => {
+  app.get('/api/reliability/operating-hours', requireAuth, requireAdmin, (req: Request, res: Response) => {
     const month = req.query.month ? Number(req.query.month) : null;
     const year = req.query.year ? Number(req.query.year) : null;
     const rows = db
@@ -1455,8 +1351,8 @@ async function startServer() {
     res.json({ operatingHours: rows });
   });
 
-  app.post('/api/reliability/operating-hours', optionalAuth, (req: AuthedRequest, res: Response) => {
-    const auth = getActor(req);
+  app.post('/api/reliability/operating-hours', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const b = req.body || {};
     const eqptNo = String(b.eqpt_no || '').trim().toUpperCase();
     const unitArea = String(b.unit_area || '').trim();
@@ -1508,7 +1404,7 @@ async function startServer() {
     res.json({ record: saved });
   });
 
-  app.get('/api/reliability/analytics', optionalAuth, (req: Request, res: Response) => {
+  app.get('/api/reliability/analytics', requireAuth, requireAdmin, (req: Request, res: Response) => {
     const month = req.query.month ? Number(req.query.month) : null;
     const year = req.query.year ? Number(req.query.year) : null;
     const unit = typeof req.query.unit === 'string' && req.query.unit.trim() ? req.query.unit.trim() : null;
@@ -1517,8 +1413,8 @@ async function startServer() {
     res.json(computeReliabilityAnalytics({ month, year, unit, eqptNo, criticality }));
   });
 
-  app.get('/api/reliability/report-data', optionalAuth, (req: AuthedRequest, res: Response) => {
-    const auth = getActor(req);
+  app.get('/api/reliability/report-data', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const nowClock = getIstClock();
     const [curYear, curMonth] = nowClock.istDate.split('-').map(Number);
     const month = req.query.month ? Number(req.query.month) : curMonth;
@@ -1539,8 +1435,197 @@ async function startServer() {
     res.json(payload);
   });
 
-  // ---------------- 5-ZONE DAILY JOB SCHEDULING & 3:00 PM IST LOCK ----------------
-  app.get('/api/zones/schemas', optionalAuth, (_req: Request, res: Response) => {
+  // ---------------- 6-ZONE DAILY JOB SCHEDULING & RESOURCE REQUIREMENT ENGINE ----------------
+  const VALID_ZONES_SET = new Set<string>(ALL_ZONES);
+  const VALID_CATEGORIES = new Set(['PLANNED', 'UNPLANNED', 'UNCLASSIFIED']);
+  const VALID_TYPES = new Set(['NEW', 'CONTINUED']);
+  const VALID_RESOURCE_VALUES = new Set(['YES', 'NO', 'NOT SPECIFIED']);
+
+  function normalizeScheduleDate(raw: unknown): string {
+    const s = String(raw || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const dmyDash = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+    if (dmyDash) {
+      return `${dmyDash[3]}-${dmyDash[2].padStart(2, '0')}-${dmyDash[1].padStart(2, '0')}`;
+    }
+    const ymdSlash = s.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+    if (ymdSlash) {
+      return `${ymdSlash[1]}-${ymdSlash[2].padStart(2, '0')}-${ymdSlash[3].padStart(2, '0')}`;
+    }
+    return '';
+  }
+
+  function normalizeResourceField(raw: unknown, allowNotSpecified: boolean): 'YES' | 'NO' | 'NOT SPECIFIED' | null {
+    const val = String(raw ?? '').trim().toUpperCase();
+    if (val === 'YES') return 'YES';
+    if (val === 'NO') return 'NO';
+    if (allowNotSpecified && (val === 'NOT SPECIFIED' || val === '' || val === 'UNCONFIRMED')) {
+      return 'NOT SPECIFIED';
+    }
+    return null;
+  }
+
+  interface ScheduleDbRow {
+    id: number;
+    job_uid: string | null;
+    zone: string;
+    schedule_date: string;
+    status: string;
+    unit_name: string;
+    work_order_no: string;
+    job_description: string;
+    progress_remarks: string;
+    contractor: string;
+    job_category: string;
+    job_type: string;
+    is_ongoing_pending: number;
+    forklift_required: string;
+    welder_required: string;
+    pending_moved_at: string | null;
+    pending_restored_at: string | null;
+    row_data_json: string;
+    lock_state: string;
+    locked_at: string | null;
+    locked_by: string | null;
+    override_reason: string | null;
+    created_by: string;
+    created_at: string;
+    updated_by: string;
+    updated_at: string;
+  }
+
+  function matchesCategoryFilter(row: ScheduleDbRow, categoryFilter: string): boolean {
+    if (categoryFilter === 'PLANNED') {
+      return Number(row.is_ongoing_pending) === 0 && row.job_category === 'PLANNED';
+    }
+    if (categoryFilter === 'UNPLANNED') {
+      return Number(row.is_ongoing_pending) === 0 && row.job_category === 'UNPLANNED';
+    }
+    if (categoryFilter === 'ONGOING_PENDING') {
+      return Number(row.is_ongoing_pending) === 1;
+    }
+    return true;
+  }
+
+  function computeResourceMetrics(params: {
+    date: string | null;
+    startDate: string | null;
+    endDate: string | null;
+    zoneFilter: string;
+    categoryFilter: string;
+  }) {
+    const allRows = db
+      .prepare(
+        `SELECT * FROM zone_schedules
+         WHERE (? IS NULL OR schedule_date = ?)
+           AND (? IS NULL OR schedule_date >= ?)
+           AND (? IS NULL OR schedule_date <= ?)
+         ORDER BY schedule_date DESC, id ASC`,
+      )
+      .all(
+        params.date,
+        params.date,
+        params.startDate,
+        params.startDate,
+        params.endDate,
+        params.endDate,
+      ) as unknown as ScheduleDbRow[];
+
+    // Strict deduplication by permanent unique job ID
+    const uniqueById = new Map<number, ScheduleDbRow>();
+    for (const r of allRows) {
+      if (!uniqueById.has(r.id)) {
+        uniqueById.set(r.id, r);
+      }
+    }
+
+    const categoryRows = [...uniqueById.values()].filter((r) =>
+      matchesCategoryFilter(r, params.categoryFilter),
+    );
+
+    const unassignedRows = categoryRows.filter((r) => !VALID_ZONES_SET.has(r.zone));
+    const assignedRows = categoryRows.filter((r) => VALID_ZONES_SET.has(r.zone));
+
+    const zoneBreakdown = ALL_ZONES.map((z) => {
+      const zr = assignedRows.filter((r) => r.zone === z);
+      return {
+        zone: z,
+        totalJobs: zr.length,
+        forkliftRequiredCount: zr.filter((r) => r.forklift_required === 'YES').length,
+        welderRequiredCount: zr.filter((r) => r.welder_required === 'YES').length,
+        awaitingForkliftConfirmation: zr.filter(
+          (r) => !VALID_RESOURCE_VALUES.has(r.forklift_required) || r.forklift_required === 'NOT SPECIFIED',
+        ).length,
+        awaitingWelderConfirmation: zr.filter(
+          (r) => !VALID_RESOURCE_VALUES.has(r.welder_required) || r.welder_required === 'NOT SPECIFIED',
+        ).length,
+      };
+    });
+
+    const scopedBreakdown =
+      params.zoneFilter !== 'ALL' && VALID_ZONES_SET.has(params.zoneFilter)
+        ? zoneBreakdown.filter((zb) => zb.zone === params.zoneFilter)
+        : zoneBreakdown;
+
+    const combinedForkliftJobs = scopedBreakdown.reduce(
+      (sum, z) => sum + z.forkliftRequiredCount,
+      0,
+    );
+    const combinedWeldingJobs = scopedBreakdown.reduce(
+      (sum, z) => sum + z.welderRequiredCount,
+      0,
+    );
+    const awaitingForkliftConfirmation = scopedBreakdown.reduce(
+      (sum, z) => sum + z.awaitingForkliftConfirmation,
+      0,
+    );
+    const awaitingWelderConfirmation = scopedBreakdown.reduce(
+      (sum, z) => sum + z.awaitingWelderConfirmation,
+      0,
+    );
+
+    const scopedRows =
+      params.zoneFilter !== 'ALL' && VALID_ZONES_SET.has(params.zoneFilter)
+        ? assignedRows.filter((r) => r.zone === params.zoneFilter)
+        : assignedRows;
+
+    return {
+      metrics: {
+        combinedForkliftJobs,
+        combinedWeldingJobs,
+        awaitingForkliftConfirmation,
+        awaitingWelderConfirmation,
+        unassignedAwaitingAllocation: unassignedRows.length,
+        zoneBreakdown,
+      },
+      reportRows: scopedRows,
+    };
+  }
+
+  function buildSyncedRowDataJson(fields: {
+    unit_name: string;
+    work_order_no: string;
+    job_description: string;
+    progress_remarks: string;
+    contractor: string;
+    forklift_required: string;
+    welder_required: string;
+    extra?: Record<string, unknown>;
+  }): string {
+    const base = { ...(fields.extra || {}) };
+    return JSON.stringify({
+      ...base,
+      unit: fields.unit_name,
+      woNo: fields.work_order_no,
+      jobScope: fields.job_description,
+      agency: fields.contractor,
+      remarks: fields.progress_remarks,
+      forklift_required: fields.forklift_required,
+      welder_required: fields.welder_required,
+    });
+  }
+
+  app.get('/api/zones/schemas', requireAuth, requireAdmin, (_req: Request, res: Response) => {
     const rows = db.prepare('SELECT * FROM zone_schemas').all() as Array<{
       zone: string;
       columns_json: string;
@@ -1565,8 +1650,8 @@ async function startServer() {
   app.put('/api/zones/:zone/schema', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
     const auth = req.auth!;
     const zone = String(req.params.zone || '').toUpperCase();
-    if (zone !== 'ZONE_2' && zone !== 'RUF') {
-      res.status(400).json({ error: 'Configurable schema applies strictly to ZONE_2 or RUF.' });
+    if (!ALL_ZONES.includes(zone as (typeof ALL_ZONES)[number])) {
+      res.status(400).json({ error: `Invalid zone "${zone}".` });
       return;
     }
     const columns = Array.isArray(req.body?.columns) ? req.body.columns : null;
@@ -1599,12 +1684,59 @@ async function startServer() {
     res.json({ schema: { zone, columns, updated_by: auth.employeeId, updated_at: now } });
   });
 
-  app.get('/api/zones/schedules', optionalAuth, (req: Request, res: Response) => {
-    lockExpiredZoneSchedules();
-    const zone = typeof req.query.zone === 'string' && req.query.zone !== 'ALL' ? req.query.zone.toUpperCase() : null;
-    const date = typeof req.query.date === 'string' && req.query.date.trim() ? req.query.date.trim() : null;
-    const startDate = typeof req.query.startDate === 'string' && req.query.startDate.trim() ? req.query.startDate.trim() : null;
-    const endDate = typeof req.query.endDate === 'string' && req.query.endDate.trim() ? req.query.endDate.trim() : null;
+  app.get('/api/zones/units', requireAuth, requireAdmin, (_req: Request, res: Response) => {
+    const units = db
+      .prepare('SELECT id, unit_name, created_by, created_at FROM schedule_units ORDER BY unit_name ASC')
+      .all();
+    res.json({ units });
+  });
+
+  app.post('/api/zones/units', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const unitName = String(req.body?.unit_name || '').trim().toUpperCase();
+    if (!unitName || unitName.length > 40) {
+      res.status(400).json({ error: 'Valid Unit name (1–40 characters) is required.' });
+      return;
+    }
+    const existing = db
+      .prepare('SELECT id, unit_name FROM schedule_units WHERE UPPER(unit_name) = ?')
+      .get(unitName) as { id: number; unit_name: string } | undefined;
+    if (existing) {
+      res.status(409).json({ error: `Unit "${existing.unit_name}" already exists.`, unit: existing });
+      return;
+    }
+    const now = new Date().toISOString();
+    const info = db
+      .prepare('INSERT INTO schedule_units (unit_name, created_by, created_at) VALUES (?, ?, ?)')
+      .run(unitName, auth.employeeId, now);
+    const created = db
+      .prepare('SELECT id, unit_name, created_by, created_at FROM schedule_units WHERE id = ?')
+      .get(Number(info.lastInsertRowid));
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      module: 'JOB_SCHEDULING',
+      action: 'ADD_SCHEDULE_UNIT',
+      recordType: 'SCHEDULE_UNIT',
+      recordId: unitName,
+      newValue: created,
+    });
+    res.status(201).json({ unit: created });
+  });
+
+  app.get('/api/zones/schedules', requireAuth, requireAdmin, (req: Request, res: Response) => {
+    const zoneRaw = typeof req.query.zone === 'string' ? req.query.zone.trim().toUpperCase() : 'ALL';
+    const zone = zoneRaw !== 'ALL' && (VALID_ZONES_SET.has(zoneRaw) || zoneRaw === 'UNASSIGNED') ? zoneRaw : null;
+    const date = typeof req.query.date === 'string' && req.query.date.trim() ? normalizeScheduleDate(req.query.date) || null : null;
+    const startDate = typeof req.query.startDate === 'string' && req.query.startDate.trim() ? normalizeScheduleDate(req.query.startDate) || null : null;
+    const endDate = typeof req.query.endDate === 'string' && req.query.endDate.trim() ? normalizeScheduleDate(req.query.endDate) || null : null;
+    const resourceZone = typeof req.query.resourceZone === 'string' ? req.query.resourceZone.trim().toUpperCase() : 'ALL';
+    const resourceDate = typeof req.query.resourceDate === 'string' && req.query.resourceDate.trim()
+      ? normalizeScheduleDate(req.query.resourceDate) || null
+      : date;
+    const resourceCategory = typeof req.query.resourceCategory === 'string'
+      ? req.query.resourceCategory.trim().toUpperCase()
+      : 'ALL';
 
     const rows = db
       .prepare(
@@ -1615,7 +1747,26 @@ async function startServer() {
            AND (? IS NULL OR schedule_date <= ?)
          ORDER BY schedule_date DESC, zone ASC, id ASC`,
       )
-      .all(zone, zone, date, date, startDate, startDate, endDate, endDate);
+      .all(zone, zone, date, date, startDate, startDate, endDate, endDate) as unknown as ScheduleDbRow[];
+
+    const unassignedJobs = db
+      .prepare(
+        `SELECT * FROM zone_schedules
+         WHERE zone = 'UNASSIGNED'
+           AND (? IS NULL OR schedule_date = ?)
+           AND (? IS NULL OR schedule_date >= ?)
+           AND (? IS NULL OR schedule_date <= ?)
+         ORDER BY is_ongoing_pending ASC, id ASC`,
+      )
+      .all(date, date, startDate, startDate, endDate, endDate) as unknown as ScheduleDbRow[];
+
+    const allUnassignedCount = Number(
+      (
+        db
+          .prepare("SELECT COUNT(*) as c FROM zone_schedules WHERE zone = 'UNASSIGNED'")
+          .get() as { c: number }
+      ).c || 0,
+    );
 
     const snapshots = db
       .prepare(
@@ -1626,26 +1777,26 @@ async function startServer() {
       )
       .all(zone, zone, date, date);
 
+    const targetDate = date || '2026-12-18';
     const zoneSummary = ALL_ZONES.map((z) => {
-      const clock = getIstClock();
-      const targetDate = date || clock.istDate;
       const zRows = db
-        .prepare('SELECT status, lock_state FROM zone_schedules WHERE zone = ? AND schedule_date = ?')
-        .all(z, targetDate) as Array<{ status: string; lock_state: string }>;
+        .prepare('SELECT * FROM zone_schedules WHERE zone = ? AND schedule_date = ?')
+        .all(z, targetDate) as unknown as ScheduleDbRow[];
       const lockedCount = zRows.filter((r) => r.lock_state === 'LOCKED').length;
       const overriddenCount = zRows.filter((r) => r.lock_state === 'OVERRIDDEN').length;
-      const policyLocked = isDateLockedByPolicy(targetDate);
-      const effectiveLocked =
-        overriddenCount > 0
-          ? false
-          : (zRows.length > 0 && lockedCount === zRows.length) || policyLocked;
+      const effectiveLocked = zRows.length > 0 && lockedCount === zRows.length;
       return {
         zone: z,
         date: targetDate,
         totalJobs: zRows.length,
+        plannedJobs: zRows.filter((r) => Number(r.is_ongoing_pending) === 0 && r.job_category === 'PLANNED').length,
+        unplannedJobs: zRows.filter((r) => Number(r.is_ongoing_pending) === 0 && r.job_category === 'UNPLANNED').length,
+        ongoingPendingJobs: zRows.filter((r) => Number(r.is_ongoing_pending) === 1).length,
         completedJobs: zRows.filter((r) => r.status === 'COMPLETED').length,
-        ongoingJobs: zRows.filter((r) => r.status === 'ONGOING').length,
-        pendingJobs: zRows.filter((r) => r.status === 'PENDING' || r.status === 'NEW').length,
+        ongoingJobs: zRows.filter((r) => r.status === 'ONGOING' || r.status === 'IN PROGRESS').length,
+        pendingJobs: zRows.filter((r) => r.status === 'PENDING' || r.status === 'NEW' || Number(r.is_ongoing_pending) === 1).length,
+        forkliftJobs: zRows.filter((r) => r.forklift_required === 'YES').length,
+        welderJobs: zRows.filter((r) => r.welder_required === 'YES').length,
         isLocked: effectiveLocked,
         lockState:
           overriddenCount > 0
@@ -1656,15 +1807,71 @@ async function startServer() {
       };
     });
 
+    const { metrics } = computeResourceMetrics({
+      date: startDate || endDate ? null : resourceDate,
+      startDate: startDate && !req.query.resourceDate ? startDate : null,
+      endDate: endDate && !req.query.resourceDate ? endDate : null,
+      zoneFilter: resourceZone,
+      categoryFilter: resourceCategory,
+    });
+
+    const availableDates = (
+      db
+        .prepare('SELECT DISTINCT schedule_date FROM zone_schedules ORDER BY schedule_date DESC LIMIT 90')
+        .all() as Array<{ schedule_date: string }>
+    ).map((d) => d.schedule_date);
+
+    const units = db
+      .prepare('SELECT id, unit_name, created_by, created_at FROM schedule_units ORDER BY unit_name ASC')
+      .all();
+
+    const importBatches = db
+      .prepare('SELECT * FROM schedule_import_batches ORDER BY id DESC LIMIT 10')
+      .all();
+
     res.json({
       jobs: rows,
+      unassignedJobs,
+      allUnassignedCount,
       snapshots,
       zoneSummary,
+      resourceMetrics: metrics,
+      availableDates,
+      units,
+      importBatches,
       cutoff: getCutoffInfo(),
     });
   });
 
-  app.get('/api/zones/snapshots/:id', optionalAuth, (req: Request, res: Response) => {
+  app.get('/api/zones/resource-report', requireAuth, requireAdmin, (req: Request, res: Response) => {
+    const zoneFilter = typeof req.query.zone === 'string' ? req.query.zone.trim().toUpperCase() : 'ALL';
+    const date = typeof req.query.date === 'string' && req.query.date.trim()
+      ? normalizeScheduleDate(req.query.date) || null
+      : null;
+    const categoryFilter = typeof req.query.category === 'string'
+      ? req.query.category.trim().toUpperCase()
+      : 'ALL';
+
+    const { metrics, reportRows } = computeResourceMetrics({
+      date,
+      startDate: null,
+      endDate: null,
+      zoneFilter,
+      categoryFilter,
+    });
+
+    res.json({
+      metrics,
+      rows: reportRows,
+      filters: {
+        zone: zoneFilter,
+        date: date || 'ALL',
+        category: categoryFilter,
+      },
+    });
+  });
+
+  app.get('/api/zones/snapshots/:id', requireAuth, requireAdmin, (req: Request, res: Response) => {
     const id = Number(req.params.id);
     if (!Number.isFinite(id) || id <= 0) {
       res.status(400).json({ error: 'Valid snapshot ID is required.' });
@@ -1703,55 +1910,102 @@ async function startServer() {
     });
   });
 
-  app.post('/api/zones/:zone/jobs', optionalAuth, (req: AuthedRequest, res: Response) => {
-    lockExpiredZoneSchedules();
-    const auth = getActor(req);
-    const zone = String(req.params.zone || '').toUpperCase();
-    if (!ALL_ZONES.includes(zone as (typeof ALL_ZONES)[number])) {
-      res.status(400).json({ error: `Invalid zone "${zone}".` });
+  app.post('/api/zones/:zone/jobs', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const b = req.body || {};
+    const zoneParam = String(b.zone || req.params.zone || '').trim().toUpperCase();
+    if (!VALID_ZONES_SET.has(zoneParam)) {
+      res.status(400).json({
+        error: 'Explicit Zone assignment is required (ZONE_1, ZONE_2, ZONE_3, ZONE_4, VRMP, or RUF).',
+      });
       return;
     }
-    const b = req.body || {};
-    const scheduleDate = String(b.schedule_date || '').trim() || getIstClock().istDate;
-    const status = String(b.status || 'NEW').toUpperCase();
+
+    const scheduleDate = normalizeScheduleDate(b.schedule_date || b.scheduleDate) || getIstClock().istDate;
+    const status = String(b.status || 'NEW').trim().toUpperCase();
     const overrideReason = typeof b.override_reason === 'string' ? b.override_reason.trim() : '';
 
-    const policyLocked = isDateLockedByPolicy(scheduleDate);
-    const hasLockedRows = db
-      .prepare("SELECT id FROM zone_schedules WHERE zone = ? AND schedule_date = ? AND lock_state = 'LOCKED' LIMIT 1")
-      .get(zone, scheduleDate);
+    const unitName = String(b.unit_name ?? b.row_data?.unit ?? '').trim();
+    const workOrderNo = String(b.work_order_no ?? b.row_data?.woNo ?? '').trim();
+    const jobDescription = String(
+      b.job_description ?? b.row_data?.jobScope ?? b.scopeSummary ?? '',
+    ).trim();
+    const progressRemarks = String(b.progress_remarks ?? b.row_data?.remarks ?? '').trim();
+    const contractor = String(b.contractor ?? b.row_data?.agency ?? '').trim();
 
-    if (policyLocked || hasLockedRows) {
-      if (auth.role !== 'ADMINISTRATOR') {
-        res.status(403).json({
-          error: `Schedule for ${zone} on ${scheduleDate} is LOCKED after the 3:00 PM IST cutoff. Administrator override required.`,
-        });
-        return;
-      }
-      if (!overrideReason) {
-        res.status(400).json({
-          error: 'Administrator override reason is mandatory when modifying a locked schedule.',
-        });
-        return;
-      }
+    if (!unitName) {
+      res.status(400).json({ error: 'Unit is required.' });
+      return;
+    }
+    if (!jobDescription) {
+      res.status(400).json({ error: 'Job Description is required.' });
+      return;
     }
 
-    const rowDataJson =
-      typeof b.row_data_json === 'string'
-        ? b.row_data_json
-        : JSON.stringify(b.row_data || {});
+    const categoryRaw = String(b.job_category || '').trim().toUpperCase();
+    if (categoryRaw !== 'PLANNED' && categoryRaw !== 'UNPLANNED') {
+      res.status(400).json({ error: 'Job Category must be PLANNED or UNPLANNED.' });
+      return;
+    }
+
+    const typeRaw = String(b.job_type || '').trim().toUpperCase();
+    if (typeRaw !== 'NEW' && typeRaw !== 'CONTINUED') {
+      res.status(400).json({ error: 'Job Type must be NEW or CONTINUED.' });
+      return;
+    }
+
+    const forkliftReq = normalizeResourceField(b.forklift_required, false);
+    if (!forkliftReq) {
+      res.status(400).json({ error: 'Forklift Requirement is mandatory (YES or NO).' });
+      return;
+    }
+
+    const welderReq = normalizeResourceField(b.welder_required, false);
+    if (!welderReq) {
+      res.status(400).json({ error: 'Welder Requirement is mandatory (YES or NO).' });
+      return;
+    }
+
+    const isOngoingPending = b.is_ongoing_pending ? 1 : 0;
+    const jobUid = `JOB-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
     const now = new Date().toISOString();
+
+    db.prepare(
+      'INSERT OR IGNORE INTO schedule_units (unit_name, created_by, created_at) VALUES (?, ?, ?)',
+    ).run(unitName, auth.employeeId, now);
+
+    const rowDataJson = buildSyncedRowDataJson({
+      unit_name: unitName,
+      work_order_no: workOrderNo,
+      job_description: jobDescription,
+      progress_remarks: progressRemarks,
+      contractor,
+      forklift_required: forkliftReq,
+      welder_required: welderReq,
+      extra: typeof b.row_data === 'object' && b.row_data ? b.row_data : undefined,
+    });
 
     const info = db
       .prepare(
         `INSERT INTO zone_schedules
-          (zone, schedule_date, status, row_data_json, lock_state, override_reason, created_by, created_at, updated_by, updated_at)
-         VALUES (?, ?, ?, ?, 'DRAFT', ?, ?, ?, ?, ?)`,
+          (job_uid, zone, schedule_date, status, unit_name, work_order_no, job_description, progress_remarks, contractor, job_category, job_type, is_ongoing_pending, forklift_required, welder_required, row_data_json, lock_state, override_reason, created_by, created_at, updated_by, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?, ?, ?, ?)`,
       )
       .run(
-        zone,
+        jobUid,
+        zoneParam,
         scheduleDate,
         status,
+        unitName,
+        workOrderNo,
+        jobDescription,
+        progressRemarks,
+        contractor,
+        categoryRaw,
+        typeRaw,
+        isOngoingPending,
+        forkliftReq,
+        welderReq,
         rowDataJson,
         overrideReason || null,
         auth.employeeId,
@@ -1767,20 +2021,19 @@ async function startServer() {
       employeeId: auth.employeeId,
       sessionId: auth.sessionId,
       module: 'JOB_SCHEDULING',
-      action: overrideReason ? 'ADMIN_OVERRIDE_CREATE_JOB' : 'CREATE_JOB',
+      action: 'CREATE_JOB',
       recordType: 'ZONE_JOB',
-      recordId: `${zone}:${scheduleDate}#${info.lastInsertRowid}`,
+      recordId: `${zoneParam}:${scheduleDate}#${info.lastInsertRowid}`,
       newValue: created,
       reason: overrideReason || null,
     });
     res.status(201).json({ job: created });
   });
 
-  app.put('/api/zones/:zone/jobs/:id', optionalAuth, (req: AuthedRequest, res: Response) => {
-    lockExpiredZoneSchedules();
-    const auth = getActor(req);
+  app.put('/api/zones/:zone/jobs/:id', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const id = Number(req.params.id);
-    const existing = db.prepare('SELECT * FROM zone_schedules WHERE id = ?').get(id);
+    const existing = db.prepare('SELECT * FROM zone_schedules WHERE id = ?').get(id) as ScheduleDbRow | undefined;
     if (!existing) {
       res.status(404).json({ error: 'Scheduled job not found.' });
       return;
@@ -1788,47 +2041,169 @@ async function startServer() {
 
     const b = req.body || {};
     const overrideReason = typeof b.override_reason === 'string' ? b.override_reason.trim() : '';
-    const isLocked =
-      existing.lock_state === 'LOCKED' || isDateLockedByPolicy(String(existing.schedule_date));
 
-    if (isLocked) {
-      if (auth.role !== 'ADMINISTRATOR') {
-        res.status(403).json({
-          error: 'Schedule is LOCKED (3:00 PM IST cutoff enforced). Only Administrator (32003526) may override.',
-        });
-        return;
-      }
-      if (!overrideReason) {
-        res.status(400).json({
-          error: 'Mandatory override reason is required to edit a locked schedule entry.',
-        });
-        return;
-      }
+    const requestedZone = b.zone !== undefined ? String(b.zone).trim().toUpperCase() : existing.zone;
+    if (!VALID_ZONES_SET.has(requestedZone) && requestedZone !== 'UNASSIGNED') {
+      res.status(400).json({ error: `Invalid zone "${requestedZone}".` });
+      return;
     }
 
-    const nextStatus = String(b.status ?? existing.status).toUpperCase();
-    const nextDataJson =
-      b.row_data !== undefined
-        ? JSON.stringify(b.row_data)
-        : typeof b.row_data_json === 'string'
-          ? b.row_data_json
-          : String(existing.row_data_json);
+    const nextDate =
+      b.schedule_date !== undefined
+        ? normalizeScheduleDate(b.schedule_date) || existing.schedule_date
+        : existing.schedule_date;
+    const nextStatus = String(b.status ?? existing.status).trim().toUpperCase();
+    const nextUnit =
+      b.unit_name !== undefined
+        ? String(b.unit_name).trim()
+        : b.row_data?.unit !== undefined
+          ? String(b.row_data.unit).trim()
+          : existing.unit_name;
+    const nextWo =
+      b.work_order_no !== undefined
+        ? String(b.work_order_no).trim()
+        : b.row_data?.woNo !== undefined
+          ? String(b.row_data.woNo).trim()
+          : existing.work_order_no;
+    const nextDesc =
+      b.job_description !== undefined
+        ? String(b.job_description).trim()
+        : b.row_data?.jobScope !== undefined
+          ? String(b.row_data.jobScope).trim()
+          : existing.job_description;
+    const nextRemarks =
+      b.progress_remarks !== undefined
+        ? String(b.progress_remarks).trim()
+        : b.row_data?.remarks !== undefined
+          ? String(b.row_data.remarks).trim()
+          : existing.progress_remarks;
+    const nextContractor =
+      b.contractor !== undefined
+        ? String(b.contractor).trim()
+        : b.row_data?.agency !== undefined
+          ? String(b.row_data.agency).trim()
+          : existing.contractor;
+
+    const nextCategory =
+      b.job_category !== undefined
+        ? String(b.job_category).trim().toUpperCase()
+        : existing.job_category;
+    if (!VALID_CATEGORIES.has(nextCategory)) {
+      res.status(400).json({ error: 'Invalid job category.' });
+      return;
+    }
+
+    const nextType =
+      b.job_type !== undefined
+        ? String(b.job_type).trim().toUpperCase()
+        : existing.job_type;
+    if (!VALID_TYPES.has(nextType)) {
+      res.status(400).json({ error: 'Job type must be NEW or CONTINUED.' });
+      return;
+    }
+
+    const nextIsPending =
+      b.is_ongoing_pending !== undefined
+        ? b.is_ongoing_pending
+          ? 1
+          : 0
+        : existing.is_ongoing_pending;
+
+    const nextForklift =
+      b.forklift_required !== undefined
+        ? normalizeResourceField(b.forklift_required, true)
+        : existing.forklift_required;
+    if (!nextForklift) {
+      res.status(400).json({ error: 'Forklift requirement must be YES, NO, or NOT SPECIFIED.' });
+      return;
+    }
+
+    const nextWelder =
+      b.welder_required !== undefined
+        ? normalizeResourceField(b.welder_required, true)
+        : existing.welder_required;
+    if (!nextWelder) {
+      res.status(400).json({ error: 'Welder requirement must be YES, NO, or NOT SPECIFIED.' });
+      return;
+    }
+
+    let existingExtra: Record<string, unknown> = {};
+    try {
+      existingExtra = JSON.parse(existing.row_data_json || '{}') as Record<string, unknown>;
+    } catch {
+      existingExtra = {};
+    }
+
+    const nextDataJson = buildSyncedRowDataJson({
+      unit_name: nextUnit,
+      work_order_no: nextWo,
+      job_description: nextDesc,
+      progress_remarks: nextRemarks,
+      contractor: nextContractor,
+      forklift_required: nextForklift,
+      welder_required: nextWelder,
+      extra: {
+        ...existingExtra,
+        ...(typeof b.row_data === 'object' && b.row_data ? b.row_data : {}),
+      },
+    });
+
     const now = new Date().toISOString();
+    if (nextUnit) {
+      db.prepare(
+        'INSERT OR IGNORE INTO schedule_units (unit_name, created_by, created_at) VALUES (?, ?, ?)',
+      ).run(nextUnit, auth.employeeId, now);
+    }
 
     db.prepare(
       `UPDATE zone_schedules
-       SET status = ?, row_data_json = ?, override_reason = COALESCE(?, override_reason), updated_by = ?, updated_at = ?
+       SET zone = ?,
+           schedule_date = ?,
+           status = ?,
+           unit_name = ?,
+           work_order_no = ?,
+           job_description = ?,
+           progress_remarks = ?,
+           contractor = ?,
+           job_category = ?,
+           job_type = ?,
+           is_ongoing_pending = ?,
+           forklift_required = ?,
+           welder_required = ?,
+           row_data_json = ?,
+           override_reason = COALESCE(?, override_reason),
+           updated_by = ?,
+           updated_at = ?
        WHERE id = ?`,
-    ).run(nextStatus, nextDataJson, overrideReason || null, auth.employeeId, now, id);
+    ).run(
+      requestedZone,
+      nextDate,
+      nextStatus,
+      nextUnit,
+      nextWo,
+      nextDesc,
+      nextRemarks,
+      nextContractor,
+      nextCategory,
+      nextType,
+      nextIsPending,
+      nextForklift,
+      nextWelder,
+      nextDataJson,
+      overrideReason || null,
+      auth.employeeId,
+      now,
+      id,
+    );
 
     const updated = db.prepare('SELECT * FROM zone_schedules WHERE id = ?').get(id);
     logAudit({
       employeeId: auth.employeeId,
       sessionId: auth.sessionId,
       module: 'JOB_SCHEDULING',
-      action: isLocked ? 'ADMIN_OVERRIDE_UPDATE_JOB' : 'UPDATE_JOB',
+      action: 'UPDATE_JOB',
       recordType: 'ZONE_JOB',
-      recordId: `${existing.zone}:${existing.schedule_date}#${id}`,
+      recordId: `${requestedZone}:${nextDate}#${id}`,
       previousValue: existing,
       newValue: updated,
       reason: overrideReason || null,
@@ -1836,39 +2211,411 @@ async function startServer() {
     res.json({ job: updated });
   });
 
-  app.delete('/api/zones/:zone/jobs/:id', optionalAuth, (req: AuthedRequest, res: Response) => {
-    lockExpiredZoneSchedules();
-    const auth = getActor(req);
+  app.post('/api/zones/jobs/:id/mark-pending', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const id = Number(req.params.id);
-    const existing = db.prepare('SELECT * FROM zone_schedules WHERE id = ?').get(id);
+    const existing = db.prepare('SELECT * FROM zone_schedules WHERE id = ?').get(id) as ScheduleDbRow | undefined;
+    if (!existing) {
+      res.status(404).json({ error: 'Job not found.' });
+      return;
+    }
+    const now = new Date().toISOString();
+    // Preserves job_uid, zone, schedule_date, job_category, job_type, job_description, progress_remarks, forklift_required, welder_required
+    db.prepare(
+      `UPDATE zone_schedules
+       SET is_ongoing_pending = 1,
+           pending_moved_at = ?,
+           updated_by = ?,
+           updated_at = ?
+       WHERE id = ?`,
+    ).run(now, auth.employeeId, now, id);
+    const updated = db.prepare('SELECT * FROM zone_schedules WHERE id = ?').get(id);
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      module: 'JOB_SCHEDULING',
+      action: 'MARK_ONGOING_PENDING',
+      recordType: 'ZONE_JOB',
+      recordId: `${existing.zone}:${existing.schedule_date}#${id}`,
+      previousValue: existing,
+      newValue: updated,
+    });
+    res.json({ job: updated });
+  });
+
+  app.post('/api/zones/jobs/:id/restore', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const id = Number(req.params.id);
+    const existing = db.prepare('SELECT * FROM zone_schedules WHERE id = ?').get(id) as ScheduleDbRow | undefined;
+    if (!existing) {
+      res.status(404).json({ error: 'Job not found.' });
+      return;
+    }
+
+    const requestedCat = typeof req.body?.job_category === 'string' ? req.body.job_category.trim().toUpperCase() : '';
+    const nextCategory =
+      existing.job_category === 'PLANNED' || existing.job_category === 'UNPLANNED'
+        ? existing.job_category
+        : requestedCat === 'PLANNED' || requestedCat === 'UNPLANNED'
+          ? requestedCat
+          : null;
+
+    if (!nextCategory) {
+      res.status(400).json({
+        error: 'This pending job is awaiting original classification. Select PLANNED or UNPLANNED to restore.',
+        requiresClassification: true,
+      });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    db.prepare(
+      `UPDATE zone_schedules
+       SET is_ongoing_pending = 0,
+           job_category = ?,
+           pending_restored_at = ?,
+           updated_by = ?,
+           updated_at = ?
+       WHERE id = ?`,
+    ).run(nextCategory, now, auth.employeeId, now, id);
+
+    const updated = db.prepare('SELECT * FROM zone_schedules WHERE id = ?').get(id);
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      module: 'JOB_SCHEDULING',
+      action: 'RESTORE_FROM_PENDING',
+      recordType: 'ZONE_JOB',
+      recordId: `${existing.zone}:${existing.schedule_date}#${id}`,
+      previousValue: existing,
+      newValue: updated,
+    });
+    res.json({ job: updated });
+  });
+
+  app.post('/api/zones/jobs/:id/assign-zone', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const id = Number(req.params.id);
+    const targetZone = String(req.body?.zone || '').trim().toUpperCase();
+    if (!VALID_ZONES_SET.has(targetZone)) {
+      res.status(400).json({
+        error: 'Select a valid zone: ZONE_1, ZONE_2, ZONE_3, ZONE_4, VRMP, or RUF.',
+      });
+      return;
+    }
+    const existing = db.prepare('SELECT * FROM zone_schedules WHERE id = ?').get(id) as ScheduleDbRow | undefined;
+    if (!existing) {
+      res.status(404).json({ error: 'Job not found.' });
+      return;
+    }
+    const now = new Date().toISOString();
+    db.prepare(
+      `UPDATE zone_schedules
+       SET zone = ?, updated_by = ?, updated_at = ?
+       WHERE id = ?`,
+    ).run(targetZone, auth.employeeId, now, id);
+    const updated = db.prepare('SELECT * FROM zone_schedules WHERE id = ?').get(id);
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      module: 'JOB_SCHEDULING',
+      action: 'ASSIGN_ZONE',
+      recordType: 'ZONE_JOB',
+      recordId: `${targetZone}:${existing.schedule_date}#${id}`,
+      previousValue: existing,
+      newValue: updated,
+    });
+    res.json({ job: updated });
+  });
+
+  app.post('/api/zones/import-queue/bulk-assign', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const targetZone = String(req.body?.zone || '').trim().toUpperCase();
+    const jobIds = Array.isArray(req.body?.jobIds)
+      ? req.body.jobIds.map((x: unknown) => Number(x)).filter((n: number) => Number.isFinite(n) && n > 0)
+      : [];
+
+    if (!VALID_ZONES_SET.has(targetZone)) {
+      res.status(400).json({
+        error: 'Select a valid target zone: ZONE_1, ZONE_2, ZONE_3, ZONE_4, VRMP, or RUF.',
+      });
+      return;
+    }
+    if (jobIds.length === 0) {
+      res.status(400).json({ error: 'Select at least one unassigned job for bulk assignment.' });
+      return;
+    }
+    if (!req.body?.confirmed) {
+      res.status(400).json({ error: 'Administrator confirmation is required before bulk assignment.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const stmt = db.prepare(
+      `UPDATE zone_schedules
+       SET zone = ?, updated_by = ?, updated_at = ?
+       WHERE id = ?`,
+    );
+
+    let assignedCount = 0;
+    db.exec('BEGIN');
+    try {
+      for (const jid of jobIds) {
+        const info = stmt.run(targetZone, auth.employeeId, now, jid);
+        assignedCount += Number(info.changes || 0);
+      }
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      module: 'JOB_SCHEDULING',
+      action: 'BULK_ASSIGN_ZONE',
+      recordType: 'IMPORT_QUEUE',
+      recordId: `${targetZone}:(${assignedCount})`,
+      newValue: { targetZone, jobIds, assignedCount },
+    });
+    res.json({ assignedCount, targetZone });
+  });
+
+  app.post('/api/zones/import-excel', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const rawRows = Array.isArray(req.body?.rows) ? req.body.rows : null;
+    if (!rawRows || rawRows.length === 0) {
+      res.status(400).json({ error: 'No schedule rows provided in Excel upload.' });
+      return;
+    }
+    if (rawRows.length > 500) {
+      res.status(400).json({ error: 'Maximum 500 rows allowed per Excel upload batch.' });
+      return;
+    }
+
+    const fileName = String(req.body?.fileName || 'excel_upload.xlsx').trim().slice(0, 140);
+    const defaultDate =
+      normalizeScheduleDate(req.body?.defaultScheduleDate) || getIstClock().istDate;
+    const forceUnassigned = req.body?.forceUnassigned !== false;
+
+    const normalizeUploadedZone = (rawZone: unknown): string => {
+      if (forceUnassigned) return 'UNASSIGNED';
+      const cleaned = String(rawZone ?? '')
+        .trim()
+        .toUpperCase()
+        .replace(/[\s-]+/g, '_');
+      if (VALID_ZONES_SET.has(cleaned)) return cleaned;
+      return 'UNASSIGNED';
+    };
+
+    const existingRows = db
+      .prepare(
+        `SELECT schedule_date, LOWER(TRIM(unit_name)) as u, LOWER(TRIM(job_description)) as d, is_ongoing_pending
+         FROM zone_schedules`,
+      )
+      .all() as Array<{
+      schedule_date: string;
+      u: string;
+      d: string;
+      is_ongoing_pending: number;
+    }>;
+
+    const seenKeys = new Set<string>(
+      existingRows.map(
+        (r) => `${r.schedule_date}|${r.u}|${r.d}|${Number(r.is_ongoing_pending)}`,
+      ),
+    );
+
+    const insertStmt = db.prepare(
+      `INSERT INTO zone_schedules
+        (job_uid, zone, schedule_date, status, unit_name, work_order_no, job_description, progress_remarks, contractor, job_category, job_type, is_ongoing_pending, forklift_required, welder_required, row_data_json, lock_state, created_by, created_at, updated_by, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?, ?, ?)`,
+    );
+    const unitInsertStmt = db.prepare(
+      'INSERT OR IGNORE INTO schedule_units (unit_name, created_by, created_at) VALUES (?, ?, ?)',
+    );
+
+    const now = new Date().toISOString();
+    const batchKey = `XLS_${Date.now()}`;
+    let plannedImported = 0;
+    let unplannedImported = 0;
+    let pendingImported = 0;
+    let duplicatesSkipped = 0;
+    const rowErrors: string[] = [];
+
+    db.exec('BEGIN');
+    try {
+      rawRows.forEach((raw: Record<string, unknown>, idx: number) => {
+        const jobDescription = String(raw?.job_description ?? '').trim();
+        if (!jobDescription) {
+          rowErrors.push(`Row ${idx + 1}: Skipped because Job Description is blank.`);
+          return;
+        }
+
+        const scheduleDate = normalizeScheduleDate(raw?.schedule_date) || defaultDate;
+        const unitName = String(raw?.unit_name ?? '').trim();
+        const workOrderNo = String(raw?.work_order_no ?? '').trim();
+        const progressRemarks = String(raw?.progress_remarks ?? '').trim();
+        const contractor = String(raw?.contractor ?? '').trim();
+
+        const rawCat = String(raw?.job_category ?? '').trim().toUpperCase();
+        const isPendingFlag =
+          Boolean(raw?.is_ongoing_pending) ||
+          rawCat.includes('PENDING');
+
+        const jobCategory = isPendingFlag
+          ? rawCat.includes('UNPLANNED')
+            ? 'UNPLANNED'
+            : rawCat.includes('PLANNED')
+              ? 'PLANNED'
+              : 'UNCLASSIFIED'
+          : rawCat.includes('UNPLANNED')
+            ? 'UNPLANNED'
+            : 'PLANNED';
+
+        const rawType = String(raw?.job_type ?? '').trim().toUpperCase();
+        const jobType = rawType.includes('CONT') || isPendingFlag ? 'CONTINUED' : 'NEW';
+        const isOngoingPending = isPendingFlag ? 1 : 0;
+
+        const defaultStatus = isOngoingPending
+          ? 'PENDING'
+          : jobType === 'CONTINUED'
+            ? 'ONGOING'
+            : 'NEW';
+        const status = String(raw?.status ?? '').trim().toUpperCase() || defaultStatus;
+
+        const forkliftReq = normalizeResourceField(raw?.forklift_required, true) ?? 'NOT SPECIFIED';
+        const welderReq = normalizeResourceField(raw?.welder_required, true) ?? 'NOT SPECIFIED';
+        const targetZone = normalizeUploadedZone(raw?.zone);
+
+        const dedupeKey = `${scheduleDate}|${unitName.toLowerCase()}|${jobDescription.toLowerCase()}|${isOngoingPending}`;
+        if (seenKeys.has(dedupeKey)) {
+          duplicatesSkipped += 1;
+          return;
+        }
+        seenKeys.add(dedupeKey);
+
+        if (unitName) {
+          unitInsertStmt.run(unitName.toUpperCase(), auth.employeeId, now);
+        }
+
+        const jobUid = `XLS-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
+        const rowDataJson = buildSyncedRowDataJson({
+          unit_name: unitName,
+          work_order_no: workOrderNo,
+          job_description: jobDescription,
+          progress_remarks: progressRemarks,
+          contractor,
+          forklift_required: forkliftReq,
+          welder_required: welderReq,
+        });
+
+        insertStmt.run(
+          jobUid,
+          targetZone,
+          scheduleDate,
+          status,
+          unitName,
+          workOrderNo,
+          jobDescription,
+          progressRemarks,
+          contractor,
+          jobCategory,
+          jobType,
+          isOngoingPending,
+          forkliftReq,
+          welderReq,
+          rowDataJson,
+          auth.employeeId,
+          now,
+          auth.employeeId,
+          now,
+        );
+
+        if (isOngoingPending) {
+          pendingImported += 1;
+        } else if (jobCategory === 'UNPLANNED') {
+          unplannedImported += 1;
+        } else {
+          plannedImported += 1;
+        }
+      });
+
+      const totalBatchPlanned = plannedImported + unplannedImported;
+      db.prepare(
+        `INSERT INTO schedule_import_batches
+          (batch_key, schedule_date, planned_imported, pending_imported, duplicates_skipped, errors_json, imported_by, imported_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        batchKey,
+        defaultDate,
+        totalBatchPlanned,
+        pendingImported,
+        duplicatesSkipped,
+        JSON.stringify(rowErrors),
+        auth.employeeId,
+        now,
+      );
+
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+
+    const batch = db
+      .prepare('SELECT * FROM schedule_import_batches WHERE batch_key = ?')
+      .get(batchKey);
+
+    const importedCount = plannedImported + unplannedImported + pendingImported;
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      module: 'JOB_SCHEDULING',
+      action: 'EXCEL_IMPORT_QUEUE',
+      recordType: 'IMPORT_QUEUE',
+      recordId: `${batchKey}:${fileName}`,
+      newValue: {
+        fileName,
+        defaultDate,
+        forceUnassigned,
+        importedCount,
+        plannedImported,
+        unplannedImported,
+        pendingImported,
+        duplicatesSkipped,
+      },
+    });
+
+    res.status(201).json({
+      importedCount,
+      plannedImported,
+      unplannedImported,
+      pendingImported,
+      duplicatesSkipped,
+      errors: rowErrors,
+      batch,
+    });
+  });
+
+  app.delete('/api/zones/:zone/jobs/:id', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const id = Number(req.params.id);
+    const existing = db.prepare('SELECT * FROM zone_schedules WHERE id = ?').get(id) as ScheduleDbRow | undefined;
     if (!existing) {
       res.status(404).json({ error: 'Scheduled job not found.' });
       return;
     }
 
     const overrideReason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
-    const isLocked =
-      existing.lock_state === 'LOCKED' || isDateLockedByPolicy(String(existing.schedule_date));
-
-    if (isLocked) {
-      if (auth.role !== 'ADMINISTRATOR') {
-        res.status(403).json({
-          error: 'Schedule is LOCKED. Only Administrator (32003526) with a written reason may delete locked entries.',
-        });
-        return;
-      }
-      if (!overrideReason) {
-        res.status(400).json({ error: 'Written reason is required to delete a locked job.' });
-        return;
-      }
-    }
 
     db.prepare('DELETE FROM zone_schedules WHERE id = ?').run(id);
     logAudit({
       employeeId: auth.employeeId,
       sessionId: auth.sessionId,
       module: 'JOB_SCHEDULING',
-      action: isLocked ? 'ADMIN_OVERRIDE_DELETE_JOB' : 'DELETE_JOB',
+      action: 'DELETE_JOB',
       recordType: 'ZONE_JOB',
       recordId: `${existing.zone}:${existing.schedule_date}#${id}`,
       previousValue: existing,
@@ -1877,45 +2624,65 @@ async function startServer() {
     res.json({ deleted: true });
   });
 
-  app.post('/api/zones/:zone/carry-forward', optionalAuth, (req: AuthedRequest, res: Response) => {
-    lockExpiredZoneSchedules();
-    const auth = getActor(req);
+  app.post('/api/zones/:zone/carry-forward', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const zone = String(req.params.zone || '').toUpperCase();
-    const fromDate = String(req.body?.fromDate || '').trim();
-    const toDate = String(req.body?.toDate || '').trim();
-    if (!fromDate || !toDate || fromDate === toDate) {
-      res.status(400).json({ error: 'Valid distinct source and target dates are required.' });
+    if (!VALID_ZONES_SET.has(zone)) {
+      res.status(400).json({ error: `Invalid zone "${zone}".` });
       return;
     }
-    if (isDateLockedByPolicy(toDate) && auth.role !== 'ADMINISTRATOR') {
-      res.status(403).json({ error: `Target date ${toDate} is locked after 3:00 PM IST.` });
+    const fromDate = normalizeScheduleDate(req.body?.fromDate);
+    const toDate = normalizeScheduleDate(req.body?.toDate);
+    if (!fromDate || !toDate || fromDate === toDate) {
+      res.status(400).json({ error: 'Valid distinct source and target dates are required.' });
       return;
     }
 
     const incomplete = db
       .prepare(
         `SELECT * FROM zone_schedules
-         WHERE zone = ? AND schedule_date = ? AND status IN ('NEW', 'ONGOING', 'PENDING', 'HOLD')
+         WHERE zone = ? AND schedule_date = ? AND status IN ('NEW', 'ONGOING', 'PENDING', 'HOLD', 'IN PROGRESS')
          ORDER BY id ASC`,
       )
-      .all(zone, fromDate) as Array<{ status: string; row_data_json: string }>;
+      .all(zone, fromDate) as unknown as ScheduleDbRow[];
 
     const now = new Date().toISOString();
     const insertStmt = db.prepare(
       `INSERT INTO zone_schedules
-        (zone, schedule_date, status, row_data_json, lock_state, created_by, created_at, updated_by, updated_at)
-       VALUES (?, ?, ?, ?, 'DRAFT', ?, ?, ?, ?)`,
+        (job_uid, zone, schedule_date, status, unit_name, work_order_no, job_description, progress_remarks, contractor, job_category, job_type, is_ongoing_pending, forklift_required, welder_required, row_data_json, lock_state, created_by, created_at, updated_by, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'CONTINUED', ?, ?, ?, ?, 'DRAFT', ?, ?, ?, ?)`,
     );
 
     let copiedCount = 0;
     for (const r of incomplete) {
-      const parsed = JSON.parse(r.row_data_json || '{}') as Record<string, unknown>;
-      parsed.continuation = `Carried from ${fromDate}`;
+      const nextRemarks = r.progress_remarks
+        ? `${r.progress_remarks} [Continued from ${fromDate}]`
+        : `Continued from ${fromDate}`;
+      const newUid = `CF-${crypto.randomUUID().slice(0, 12).toUpperCase()}`;
+      const nextRowJson = buildSyncedRowDataJson({
+        unit_name: r.unit_name,
+        work_order_no: r.work_order_no,
+        job_description: r.job_description,
+        progress_remarks: nextRemarks,
+        contractor: r.contractor,
+        forklift_required: r.forklift_required,
+        welder_required: r.welder_required,
+      });
       insertStmt.run(
+        newUid,
         zone,
         toDate,
         r.status === 'NEW' ? 'ONGOING' : r.status,
-        JSON.stringify(parsed),
+        r.unit_name,
+        r.work_order_no,
+        r.job_description,
+        nextRemarks,
+        r.contractor,
+        r.job_category,
+        Number(r.is_ongoing_pending),
+        r.forklift_required,
+        r.welder_required,
+        nextRowJson,
         auth.employeeId,
         now,
         auth.employeeId,
@@ -1943,7 +2710,11 @@ async function startServer() {
     (req: AuthedRequest, res: Response) => {
       const auth = req.auth!;
       const zone = String(req.params.zone || '').toUpperCase();
-      const scheduleDate = String(req.body?.scheduleDate || '').trim();
+      if (!VALID_ZONES_SET.has(zone)) {
+        res.status(400).json({ error: `Invalid zone "${zone}".` });
+        return;
+      }
+      const scheduleDate = normalizeScheduleDate(req.body?.scheduleDate);
       const action = String(req.body?.action || 'UNLOCK').toUpperCase();
       const reason = String(req.body?.reason || '').trim();
 
@@ -1990,7 +2761,7 @@ async function startServer() {
   );
 
   // Legacy Workshop State (preserves Workshop Overhaul / Northshed / Action Items / Improvements)
-  app.get('/api/workshop/legacy', optionalAuth, (_req: Request, res: Response) => {
+  app.get('/api/workshop/legacy', requireAuth, requireAdmin, (_req: Request, res: Response) => {
     const row = db
       .prepare('SELECT state_json, updated_by, updated_at FROM workshop_legacy_state WHERE id = ?')
       .get('default') as { state_json: string; updated_by: string; updated_at: string } | undefined;
@@ -2005,8 +2776,8 @@ async function startServer() {
     });
   });
 
-  app.put('/api/workshop/legacy', optionalAuth, (req: AuthedRequest, res: Response) => {
-    const auth = getActor(req);
+  app.put('/api/workshop/legacy', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const state = req.body?.state;
     if (!state || typeof state !== 'object') {
       res.status(400).json({ error: 'Valid workshop state object is required.' });
@@ -2035,8 +2806,8 @@ async function startServer() {
   });
 
   // ---------------- OVERHAULING LIBRARY: RESOURCES, DOCS, DATA SHEETS, PROGRESS & ASSIGNMENTS ----------------
-  app.get('/api/overhauling/resources', optionalAuth, (req: AuthedRequest, res: Response) => {
-    const auth = getActor(req);
+  app.get('/api/overhauling/resources', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const categoryId = typeof req.query.categoryId === 'string' && req.query.categoryId !== 'all'
       ? req.query.categoryId
       : null;
@@ -2186,7 +2957,7 @@ async function startServer() {
   );
 
   // Overhauling Category Documents
-  app.get('/api/overhauling/documents', optionalAuth, (req: Request, res: Response) => {
+  app.get('/api/overhauling/documents', requireAuth, requireAdmin, (req: Request, res: Response) => {
     const categoryId = typeof req.query.categoryId === 'string' && req.query.categoryId !== 'all'
       ? req.query.categoryId
       : null;
@@ -2284,7 +3055,7 @@ async function startServer() {
   );
 
   // Equipment-wise Overhauling Data Sheet Records (24 fields)
-  app.get('/api/overhauling/records', optionalAuth, (req: Request, res: Response) => {
+  app.get('/api/overhauling/records', requireAuth, requireAdmin, (req: Request, res: Response) => {
     const eqptNo = typeof req.query.eqptNo === 'string' && req.query.eqptNo.trim()
       ? req.query.eqptNo.trim().toUpperCase()
       : null;
@@ -2302,8 +3073,8 @@ async function startServer() {
     res.json({ records: rows });
   });
 
-  app.post('/api/overhauling/records', optionalAuth, (req: AuthedRequest, res: Response) => {
-    const auth = getActor(req);
+  app.post('/api/overhauling/records', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const b = req.body || {};
     const eqptNo = String(b.eqpt_no || '').trim().toUpperCase();
     const unitArea = String(b.unit_area || '').trim();
@@ -2380,8 +3151,8 @@ async function startServer() {
     res.status(201).json({ record: created });
   });
 
-  app.put('/api/overhauling/records/:id', optionalAuth, (req: AuthedRequest, res: Response) => {
-    const auth = getActor(req);
+  app.put('/api/overhauling/records/:id', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const id = Number(req.params.id);
     const existing = db.prepare('SELECT * FROM overhauling_records WHERE id = ?').get(id);
     if (!existing) {
@@ -2473,8 +3244,8 @@ async function startServer() {
   );
 
   // Training Progress, Bookmarks, Quizzes & Admin Assignments
-  app.get('/api/overhauling/progress', optionalAuth, (req: AuthedRequest, res: Response) => {
-    const auth = getActor(req);
+  app.get('/api/overhauling/progress', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const progress = db
       .prepare('SELECT * FROM overhauling_progress WHERE employee_id = ? ORDER BY updated_at DESC')
       .all(auth.employeeId);
@@ -2489,8 +3260,8 @@ async function startServer() {
     res.json({ progress, assignments });
   });
 
-  app.post('/api/overhauling/progress', optionalAuth, (req: AuthedRequest, res: Response) => {
-    const auth = getActor(req);
+  app.post('/api/overhauling/progress', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const b = req.body || {};
     const categoryId = String(b.category_id || '').trim();
     const moduleId = String(b.module_id || '').trim();
@@ -2639,15 +3410,13 @@ async function startServer() {
 
     res.json({
       entries: rows,
-      securityNotice:
-        'Temporary shared-password authentication notice: Employee IDs recorded in this log reflect the Employee ID typed at login using the department shared password and do not yet constitute individual cryptographic proof of identity.',
+      securityNotice: `Single Administrator session active: all portal access and audit events are strictly restricted to authenticated Administrator Login ID ${ADMIN_EMPLOYEE_ID}.`,
     });
   });
 
   // ---------------- LIVE DASHBOARD SUMMARY (§13) ----------------
-  app.get('/api/dashboard/summary', optionalAuth, (req: AuthedRequest, res: Response) => {
-    lockExpiredZoneSchedules();
-    const auth = getActor(req);
+  app.get('/api/dashboard/summary', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
     const cutoff = getCutoffInfo();
     const today = cutoff.currentIstDate;
 
@@ -2675,7 +3444,7 @@ async function startServer() {
 
     const zonesStatus = ALL_ZONES.map((z) => {
       const zr = todayJobs.filter((j) => j.zone === z);
-      const locked = isDateLockedByPolicy(today) || (zr.length > 0 && zr.every((x) => x.lock_state === 'LOCKED'));
+      const locked = zr.length > 0 && zr.every((x) => x.lock_state === 'LOCKED');
       return {
         zone: z,
         jobs: zr.length,

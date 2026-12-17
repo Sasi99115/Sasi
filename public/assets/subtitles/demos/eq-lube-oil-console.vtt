@@ -1,0 +1,25 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.780
+EQP-10, API 614 Lube & Seal Oil Consoles, standard API 614.
+
+00:00:04.780 --> 00:00:07.610
+Redundant Pumping & Cooler Control.
+
+00:00:07.610 --> 00:00:16.360
+Motor-driven or turbine main pump delivers oil through shell-tube coolers maintaining 43–48°C header supply;
+
+00:00:16.360 --> 00:00:19.850
+standby pump starts on low-pressure switch.
+
+00:00:19.850 --> 00:00:22.570
+Duplex Changeover & Overhead Tank.
+
+00:00:22.570 --> 00:00:33.160
+Bleed idle filter housing completely before smoothly swinging 6-way transfer valve to avoid transient pressure dips across bearings.
+
+00:00:33.160 --> 00:00:41.100
+Preventive maintenance cadence: Weekly Standby Pump Cut-In Trial & Quarterly Oil NAS Particle Test.
+
+00:00:41.100 --> 00:00:49.920
+Critical checks: Filter DP <= 1.0 bar, Overhead Rundown Tank Nitrogen Bladder Pre-Charge, Standby Auto-Cut-In.

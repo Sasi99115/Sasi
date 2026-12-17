@@ -1,16 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import * as XLSX from 'xlsx';
 import {
+  AlertTriangle,
   ArrowLeft,
   Calendar,
-  CheckCircle2,
+  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   CopyCheck,
   Download,
   Edit3,
   Eye,
   FileJson,
+  FileSpreadsheet,
+  Flame,
   History,
+  Inbox,
   Layers,
   Lock,
   Plus,
@@ -21,9 +27,9 @@ import {
   ShieldAlert,
   ShieldCheck,
   Trash2,
+  Truck,
   Unlock,
   Upload,
-  Wrench,
   X,
 } from 'lucide-react';
 import {
@@ -34,6 +40,12 @@ import type {
   AppRoute,
   AuthSession,
   CutoffInfo,
+  ResourceDashboardMetrics,
+  ResourceRequirement,
+  ScheduleImportBatch,
+  ScheduleJobCategory,
+  ScheduleJobType,
+  ScheduleUnitItem,
   SnapshotRow,
   WorkshopState,
   ZoneJobRow,
@@ -52,6 +64,19 @@ import {
   sortScheduleDatesDesc,
   triggerTextDownload,
 } from '../../utils/workshopStorage';
+import {
+  ResourceDashboardSection,
+  SIX_ZONES_ORDER,
+  ZONE_DISPLAY_NAMES,
+  type ResourceCategoryFilter,
+} from '../schedule/ResourceDashboardSection';
+import { ResourceDetailsModal } from '../schedule/ResourceDetailsModal';
+import { TwoStepJobModal } from '../schedule/TwoStepJobModal';
+import {
+  ExcelImportModal,
+  downloadExcelScheduleTemplate,
+  type ParsedExcelScheduleRow,
+} from '../schedule/ExcelImportModal';
 
 interface WorkshopSchedulePageProps {
   authSession: AuthSession | null;
@@ -72,9 +97,25 @@ interface ZoneSchemasResponse {
 
 interface ZoneSchedulesResponse {
   jobs: ZoneJobRow[];
+  unassignedJobs: ZoneJobRow[];
+  allUnassignedCount: number;
   snapshots: SnapshotRow[];
   zoneSummary: ZoneSummaryItem[];
+  resourceMetrics: ResourceDashboardMetrics;
+  availableDates: string[];
+  units: ScheduleUnitItem[];
+  importBatches: ScheduleImportBatch[];
   cutoff: CutoffInfo;
+}
+
+interface ResourceReportResponse {
+  metrics: ResourceDashboardMetrics;
+  rows: ZoneJobRow[];
+  filters: {
+    zone: string;
+    date: string;
+    category: string;
+  };
 }
 
 interface SnapshotDetailResponse {
@@ -83,16 +124,35 @@ interface SnapshotDetailResponse {
   };
 }
 
+const DEFAULT_INITIAL_SCHEDULE_DATE = '2026-12-18';
+
 const ZONE_META: Record<ZoneKey, { label: string; desc: string }> = {
-  ZONE_1: { label: 'Zone 1', desc: 'CDU / VDU / Utilities / Offsites' },
-  ZONE_2: { label: 'Zone 2 (Custom)', desc: 'FCCU / DHDS / SRU & Configurable Columns' },
-  ZONE_3: { label: 'Zone 3', desc: 'ISOM / NHT / CCR / HGU / Sulphur' },
-  VRMP: { label: 'VRMP', desc: 'Visakh Refinery Modernization Units (500–751)' },
-  RUF: { label: 'RUF (Custom)', desc: 'Resid Upgradation Facility & Configurable Columns' },
+  ZONE_1: { label: 'ZONE 1', desc: 'Independent Schedule Zone 1 — Planned, Unplanned & Pending' },
+  ZONE_2: { label: 'ZONE 2', desc: 'Independent Schedule Zone 2 — Planned, Unplanned & Pending' },
+  ZONE_3: { label: 'ZONE 3', desc: 'Independent Schedule Zone 3 — Planned, Unplanned & Pending' },
+  ZONE_4: { label: 'ZONE 4', desc: 'Independent Schedule Zone 4 — Planned, Unplanned & Pending' },
+  VRMP: { label: 'VRMP', desc: 'Visakh Refinery Modernization Project Schedule Zone' },
+  RUF: { label: 'RUF', desc: 'Resid Upgradation Facility Schedule Zone' },
 };
 
-const ALL_ZONES: ZoneKey[] = ['ZONE_1', 'ZONE_2', 'ZONE_3', 'VRMP', 'RUF'];
+const ALL_ZONES: ZoneKey[] = SIX_ZONES_ORDER;
 const JOB_STATUSES = ['NEW', 'ONGOING', 'COMPLETED', 'PENDING', 'HOLD'] as const;
+
+const EMPTY_METRICS: ResourceDashboardMetrics = {
+  combinedForkliftJobs: 0,
+  combinedWeldingJobs: 0,
+  awaitingForkliftConfirmation: 0,
+  awaitingWelderConfirmation: 0,
+  unassignedAwaitingAllocation: 0,
+  zoneBreakdown: ALL_ZONES.map((z) => ({
+    zone: z,
+    totalJobs: 0,
+    forkliftRequiredCount: 0,
+    welderRequiredCount: 0,
+    awaitingForkliftConfirmation: 0,
+    awaitingWelderConfirmation: 0,
+  })),
+};
 
 type TopMode = 'zones' | 'legacy';
 type RangeMode = 'daily' | 'weekly' | 'monthly';
@@ -112,12 +172,52 @@ function getMonthBounds(isoDate: string): { start: string; end: string } {
   return { start, end };
 }
 
+function formatDisplayDate(isoDate: string): string {
+  const m = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : isoDate;
+}
+
+function ResourceBadge({
+  kind,
+  value,
+}: {
+  kind: 'forklift' | 'welder';
+  value: ResourceRequirement;
+}) {
+  if (value === 'YES') {
+    return (
+      <span
+        className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-extrabold uppercase ${
+          kind === 'forklift'
+            ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]'
+            : 'border-[#BBF7D0] bg-[#ECFDF5] text-[#15803D]'
+        }`}
+      >
+        {kind === 'forklift' ? <Truck className="h-3 w-3" /> : <Flame className="h-3 w-3" />}
+        YES
+      </span>
+    );
+  }
+  if (value === 'NO') {
+    return (
+      <span className="inline-block rounded border border-[#CBD5E1] bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-bold uppercase text-[#475569]">
+        NO
+      </span>
+    );
+  }
+  return (
+    <span className="inline-block rounded border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-bold uppercase text-[#B45309]">
+      NOT SPECIFIED
+    </span>
+  );
+}
+
 export function WorkshopSchedulePage({
   authSession,
   onNavigate,
 }: WorkshopSchedulePageProps) {
   const isAdmin = authSession?.role === 'ADMINISTRATOR';
-  const actorId = authSession?.employeeId ?? 'PUBLIC_USER';
+  const actorId = authSession?.employeeId ?? '32003526';
 
   const [mode, setMode] = useState<TopMode>('zones');
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -131,27 +231,70 @@ export function WorkshopSchedulePage({
     return () => window.clearInterval(timer);
   }, []);
 
-  // ---------------- MODE A: 5-ZONE SCHEDULER (SQLITE BACKEND) ----------------
+  // ---------------- MODE A: 6-ZONE DAILY SCHEDULE MANAGEMENT (SQLITE BACKEND) ----------------
   const [activeZone, setActiveZone] = useState<ZoneKey>('ZONE_1');
   const [rangeMode, setRangeMode] = useState<RangeMode>('daily');
-  const [selectedDate, setSelectedDate] = useState<string>('');
+  const [selectedDate, setSelectedDate] = useState<string>(DEFAULT_INITIAL_SCHEDULE_DATE);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [contractorFilter, setContractorFilter] = useState<string>('ALL');
   const [zoneSearch, setZoneSearch] = useState<string>('');
+
+  // Resource Requirement Dashboard independent filter state
+  const [resourceZoneFilter, setResourceZoneFilter] = useState<'ALL' | ZoneKey>('ALL');
+  const [resourceDateFilter, setResourceDateFilter] = useState<string>(DEFAULT_INITIAL_SCHEDULE_DATE);
+  const [resourceCategoryFilter, setResourceCategoryFilter] =
+    useState<ResourceCategoryFilter>('ALL');
 
   const [schemas, setSchemas] = useState<ZoneSchemasResponse['schemas'] | null>(null);
   const [cutoffInfo, setCutoffInfo] = useState<CutoffInfo | null>(null);
   const [jobs, setJobs] = useState<ZoneJobRow[]>([]);
+  const [unassignedJobs, setUnassignedJobs] = useState<ZoneJobRow[]>([]);
+  const [allUnassignedCount, setAllUnassignedCount] = useState<number>(0);
   const [snapshots, setSnapshots] = useState<SnapshotRow[]>([]);
   const [zoneSummary, setZoneSummary] = useState<ZoneSummaryItem[]>([]);
+  const [resourceMetrics, setResourceMetrics] = useState<ResourceDashboardMetrics>(EMPTY_METRICS);
+  const [availableDates, setAvailableDates] = useState<string[]>([DEFAULT_INITIAL_SCHEDULE_DATE]);
+  const [units, setUnits] = useState<ScheduleUnitItem[]>([]);
+  const [importBatches, setImportBatches] = useState<ScheduleImportBatch[]>([]);
   const [loadingZones, setLoadingZones] = useState(false);
 
-  // Add/Edit Zone Job Modal
+  // Two-Step Add / Edit Job Modal
   const [jobModalOpen, setJobModalOpen] = useState(false);
   const [editingJob, setEditingJob] = useState<ZoneJobRow | null>(null);
-  const [jobFormStatus, setJobFormStatus] = useState<string>('NEW');
-  const [jobFormData, setJobFormData] = useState<Record<string, string>>({});
-  const [jobOverrideReason, setJobOverrideReason] = useState<string>('');
-  const [savingJob, setSavingJob] = useState(false);
+  const [modalInitialCategory, setModalInitialCategory] = useState<'PLANNED' | 'UNPLANNED' | undefined>(
+    undefined,
+  );
+  const [modalInitialType, setModalInitialType] = useState<'NEW' | 'CONTINUED' | undefined>(undefined);
+
+  // Resource Details Report Modal
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsRows, setDetailsRows] = useState<ZoneJobRow[]>([]);
+  const [detailsMetrics, setDetailsMetrics] = useState<ResourceDashboardMetrics>(EMPTY_METRICS);
+
+  // Delete Confirmation Modal
+  const [deleteTargetJob, setDeleteTargetJob] = useState<ZoneJobRow | null>(null);
+  const [deletingJob, setDeletingJob] = useState(false);
+
+  // Restore Unclassified Pending Job Modal
+  const [restoreTargetJob, setRestoreTargetJob] = useState<ZoneJobRow | null>(null);
+  const [restoreCategoryChoice, setRestoreCategoryChoice] = useState<'PLANNED' | 'UNPLANNED'>(
+    'PLANNED',
+  );
+  const [restoringJob, setRestoringJob] = useState(false);
+
+  // Unassigned Queue controls
+  const [rowZoneChoice, setRowZoneChoice] = useState<Record<number, ZoneKey | ''>>({});
+  const [selectedUnassignedIds, setSelectedUnassignedIds] = useState<number[]>([]);
+  const [bulkTargetZone, setBulkTargetZone] = useState<ZoneKey | ''>('');
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+  const [bulkAssigning, setBulkAssigning] = useState(false);
+  const importQueueRef = useRef<HTMLDivElement | null>(null);
+  const excelFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [excelModalOpen, setExcelModalOpen] = useState(false);
+  const [excelFileName, setExcelFileName] = useState('');
+  const [excelWorkbook, setExcelWorkbook] = useState<XLSX.WorkBook | null>(null);
+  const [importingExcel, setImportingExcel] = useState(false);
 
   // Admin Override Modal
   const [overrideModalOpen, setOverrideModalOpen] = useState(false);
@@ -159,7 +302,7 @@ export function WorkshopSchedulePage({
   const [overrideReasonText, setOverrideReasonText] = useState('');
   const [savingOverride, setSavingOverride] = useState(false);
 
-  // Admin Custom Schema Builder (Zone 2 & RUF)
+  // Admin Custom Schema Builder (All 6 Zones)
   const [schemaModalOpen, setSchemaModalOpen] = useState(false);
   const [editingColumns, setEditingColumns] = useState<ZoneSchemaCol[]>([]);
   const [savingSchema, setSavingSchema] = useState(false);
@@ -168,7 +311,9 @@ export function WorkshopSchedulePage({
   const [snapshotModal, setSnapshotModal] = useState<SnapshotDetailResponse['snapshot'] | null>(null);
 
   // Carry Forward
-  const [carryTargetDate, setCarryTargetDate] = useState('');
+  const [carryTargetDate, setCarryTargetDate] = useState(() =>
+    addDaysIso(DEFAULT_INITIAL_SCHEDULE_DATE, 1),
+  );
   const [carryingForward, setCarryingForward] = useState(false);
 
   // Printable Preview
@@ -182,8 +327,6 @@ export function WorkshopSchedulePage({
       );
       setSchemas(res.schemas);
       setCutoffInfo(res.cutoff);
-      setSelectedDate((prev) => prev || res.cutoff.currentIstDate);
-      setCarryTargetDate((prev) => prev || addDaysIso(res.cutoff.currentIstDate, 1));
     } catch (err) {
       setNotice({
         type: 'err',
@@ -208,13 +351,25 @@ export function WorkshopSchedulePage({
         params.set('startDate', bounds.start);
         params.set('endDate', bounds.end);
       }
+      params.set('resourceZone', resourceZoneFilter);
+      params.set('resourceDate', resourceDateFilter ? resourceDateFilter : 'ALL');
+      params.set('resourceCategory', resourceCategoryFilter);
+
       const res = await apiRequest<ZoneSchedulesResponse>(
         `/api/zones/schedules?${params.toString()}`,
         authSession?.token,
       );
       setJobs(res.jobs);
+      setUnassignedJobs(res.unassignedJobs || []);
+      setAllUnassignedCount(res.allUnassignedCount || 0);
       setSnapshots(res.snapshots);
       setZoneSummary(res.zoneSummary);
+      setResourceMetrics(res.resourceMetrics || EMPTY_METRICS);
+      setAvailableDates(
+        res.availableDates?.length ? res.availableDates : [DEFAULT_INITIAL_SCHEDULE_DATE],
+      );
+      setUnits(res.units || []);
+      setImportBatches(res.importBatches || []);
       setCutoffInfo(res.cutoff);
     } catch (err) {
       setNotice({
@@ -224,7 +379,15 @@ export function WorkshopSchedulePage({
     } finally {
       setLoadingZones(false);
     }
-  }, [activeZone, authSession?.token, rangeMode, selectedDate]);
+  }, [
+    activeZone,
+    authSession?.token,
+    rangeMode,
+    resourceCategoryFilter,
+    resourceDateFilter,
+    resourceZoneFilter,
+    selectedDate,
+  ]);
 
   useEffect(() => {
     void loadSchemas();
@@ -236,6 +399,12 @@ export function WorkshopSchedulePage({
     }
   }, [selectedDate, loadZoneSchedules]);
 
+  // Keep selectedUnassignedIds clean when list changes
+  useEffect(() => {
+    const validIds = new Set(unassignedJobs.map((j) => j.id));
+    setSelectedUnassignedIds((prev) => prev.filter((id) => validIds.has(id)));
+  }, [unassignedJobs]);
+
   const activeColumns: ZoneSchemaCol[] = useMemo(() => {
     return schemas?.[activeZone]?.columns ?? [];
   }, [schemas, activeZone]);
@@ -245,134 +414,398 @@ export function WorkshopSchedulePage({
   }, [zoneSummary, activeZone]);
 
   const isCurrentDateLocked = useMemo(() => {
-    if (activeZoneStatus) return activeZoneStatus.isLocked;
-    if (!cutoffInfo || !selectedDate) return false;
-    if (selectedDate < cutoffInfo.currentIstDate) return true;
-    if (selectedDate === cutoffInfo.currentIstDate && cutoffInfo.isPastCutoffToday) return true;
-    return false;
-  }, [activeZoneStatus, cutoffInfo, selectedDate]);
+    return activeZoneStatus?.isLocked ?? false;
+  }, [activeZoneStatus]);
 
-  const parsedJobs = useMemo(() => {
-    return jobs.map((j) => {
-      let rowData: Record<string, string> = {};
-      try {
-        rowData = JSON.parse(j.row_data_json || '{}') as Record<string, string>;
-      } catch {
-        rowData = {};
+  const contractorOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const j of jobs) {
+      if (j.contractor && j.contractor.trim()) {
+        set.add(j.contractor.trim());
       }
-      return { ...j, rowData };
-    });
+    }
+    return [...set].sort();
   }, [jobs]);
 
   const filteredZoneJobs = useMemo(() => {
     const q = zoneSearch.trim().toLowerCase();
-    return parsedJobs.filter((j) => {
+    return jobs.filter((j) => {
       if (statusFilter !== 'ALL' && j.status !== statusFilter) return false;
+      if (contractorFilter !== 'ALL' && j.contractor.trim() !== contractorFilter) return false;
       if (!q) return true;
-      const joined = `${j.status} ${j.schedule_date} ${Object.values(j.rowData).join(' ')}`.toLowerCase();
+      const joined = `${j.unit_name} ${j.work_order_no} ${j.job_description} ${j.status} ${j.progress_remarks} ${j.contractor} ${j.job_category} ${j.job_type} ${j.schedule_date}`.toLowerCase();
       return joined.includes(q);
     });
-  }, [parsedJobs, statusFilter, zoneSearch]);
+  }, [contractorFilter, jobs, statusFilter, zoneSearch]);
 
-  const openAddJobModal = () => {
+  // Group into the 3 main sections & 4 subcategories
+  const groupedZoneJobs = useMemo(() => {
+    const plannedNew = filteredZoneJobs.filter(
+      (j) =>
+        Number(j.is_ongoing_pending) === 0 &&
+        j.job_category === 'PLANNED' &&
+        j.job_type === 'NEW',
+    );
+    const plannedContinued = filteredZoneJobs.filter(
+      (j) =>
+        Number(j.is_ongoing_pending) === 0 &&
+        j.job_category === 'PLANNED' &&
+        j.job_type === 'CONTINUED',
+    );
+    const unplannedNew = filteredZoneJobs.filter(
+      (j) =>
+        Number(j.is_ongoing_pending) === 0 &&
+        j.job_category === 'UNPLANNED' &&
+        j.job_type === 'NEW',
+    );
+    const unplannedContinued = filteredZoneJobs.filter(
+      (j) =>
+        Number(j.is_ongoing_pending) === 0 &&
+        j.job_category === 'UNPLANNED' &&
+        j.job_type === 'CONTINUED',
+    );
+    const ongoingPending = filteredZoneJobs.filter((j) => Number(j.is_ongoing_pending) === 1);
+
+    return {
+      plannedNew,
+      plannedContinued,
+      unplannedNew,
+      unplannedContinued,
+      ongoingPending,
+    };
+  }, [filteredZoneJobs]);
+
+  const handleSelectScheduleDate = (nextDate: string) => {
+    setSelectedDate(nextDate);
+    setResourceDateFilter(nextDate);
+    setCarryTargetDate(addDaysIso(nextDate, 1));
+  };
+
+  const openAddJobWizard = (
+    presetCategory?: 'PLANNED' | 'UNPLANNED',
+    presetType?: 'NEW' | 'CONTINUED',
+  ) => {
     setEditingJob(null);
-    setJobFormStatus('NEW');
-    const empty: Record<string, string> = {};
-    for (const col of activeColumns) {
-      empty[col.key] = col.type === 'select' && col.options?.length ? col.options[0] : '';
-    }
-    setJobFormData(empty);
-    setJobOverrideReason('');
+    setModalInitialCategory(presetCategory);
+    setModalInitialType(presetType);
     setJobModalOpen(true);
   };
 
-  const openEditJobModal = (job: ZoneJobRow & { rowData: Record<string, string> }) => {
+  const openEditJobModal = (job: ZoneJobRow) => {
     setEditingJob(job);
-    setJobFormStatus(job.status);
-    const data: Record<string, string> = {};
-    for (const col of activeColumns) {
-      data[col.key] = String(job.rowData[col.key] ?? '');
-    }
-    setJobFormData(data);
-    setJobOverrideReason('');
+    setModalInitialCategory(undefined);
+    setModalInitialType(undefined);
     setJobModalOpen(true);
   };
 
-  const handleSaveZoneJob = async (e: FormEvent) => {
-    e.preventDefault();
-    setSavingJob(true);
-    setNotice(null);
+  const handleAddUnit = async (unitName: string): Promise<boolean> => {
     try {
-      if (editingJob) {
-        await apiRequest(
-          `/api/zones/${activeZone}/jobs/${editingJob.id}`,
-          authSession?.token,
-          {
-            method: 'PUT',
-            body: {
-              status: jobFormStatus,
-              row_data: jobFormData,
-              override_reason: jobOverrideReason.trim() || undefined,
-            },
-          },
-        );
-        setNotice({ type: 'ok', text: `Job #${editingJob.id} updated in ${ZONE_META[activeZone].label}.` });
-      } else {
-        await apiRequest(
-          `/api/zones/${activeZone}/jobs`,
-          authSession?.token,
-          {
-            method: 'POST',
-            body: {
-              schedule_date: selectedDate,
-              status: jobFormStatus,
-              row_data: jobFormData,
-              override_reason: jobOverrideReason.trim() || undefined,
-            },
-          },
-        );
-        setNotice({ type: 'ok', text: `New job scheduled in ${ZONE_META[activeZone].label} (${selectedDate}).` });
-      }
-      setJobModalOpen(false);
-      await loadZoneSchedules();
+      const res = await apiRequest<{ unit: ScheduleUnitItem }>('/api/zones/units', authSession?.token, {
+        method: 'POST',
+        body: { unit_name: unitName },
+      });
+      setUnits((prev) =>
+        [...prev, res.unit].sort((a, b) => a.unit_name.localeCompare(b.unit_name)),
+      );
+      setNotice({ type: 'ok', text: `Unit "${res.unit.unit_name}" added to schedule master list.` });
+      return true;
     } catch (err) {
       setNotice({
         type: 'err',
-        text: err instanceof Error ? err.message : 'Unable to save scheduled job.',
+        text: err instanceof Error ? err.message : 'Unable to add unit.',
       });
-    } finally {
-      setSavingJob(false);
+      return false;
     }
   };
 
-  const handleDeleteZoneJob = async (job: ZoneJobRow) => {
-    const jobLocked = job.lock_state === 'LOCKED' || isCurrentDateLocked;
-    if (jobLocked && !isAdmin) {
-      setNotice({
-        type: 'err',
-        text: 'Locked entries past 3:00 PM IST can only be deleted by Administrator (32003526).',
-      });
-      return;
-    }
-    const reason = jobLocked
-      ? `Administrator override removal on ${selectedDate}`
-      : 'Removed draft schedule entry';
-    try {
+  const handleSaveJobFromModal = async (payload: {
+    schedule_date: string;
+    zone: ZoneKey;
+    unit_name: string;
+    work_order_no: string;
+    job_description: string;
+    status: string;
+    progress_remarks: string;
+    forklift_required: ResourceRequirement;
+    welder_required: ResourceRequirement;
+    contractor: string;
+    job_category: ScheduleJobCategory;
+    job_type: ScheduleJobType;
+    is_ongoing_pending: number;
+  }) => {
+    setNotice(null);
+    if (editingJob) {
       await apiRequest(
-        `/api/zones/${activeZone}/jobs/${job.id}`,
+        `/api/zones/${payload.zone}/jobs/${editingJob.id}`,
         authSession?.token,
         {
-          method: 'DELETE',
-          body: { reason },
+          method: 'PUT',
+          body: payload,
         },
       );
-      setNotice({ type: 'ok', text: `Deleted job #${job.id}.` });
+      setNotice({
+        type: 'ok',
+        text: `Job #${editingJob.id} updated in ${ZONE_DISPLAY_NAMES[payload.zone]}.`,
+      });
+    } else {
+      await apiRequest(`/api/zones/${payload.zone}/jobs`, authSession?.token, {
+        method: 'POST',
+        body: payload,
+      });
+      setNotice({
+        type: 'ok',
+        text: `Added ${payload.job_category} – ${payload.job_type} job to ${ZONE_DISPLAY_NAMES[payload.zone]} (${formatDisplayDate(payload.schedule_date)}).`,
+      });
+    }
+    setJobModalOpen(false);
+    if (payload.zone !== activeZone) {
+      setActiveZone(payload.zone);
+    }
+    if (payload.schedule_date !== selectedDate) {
+      setSelectedDate(payload.schedule_date);
+      setResourceDateFilter(payload.schedule_date);
+    }
+    await loadZoneSchedules();
+  };
+
+  const confirmDeleteJob = async () => {
+    if (!deleteTargetJob) return;
+    setDeletingJob(true);
+    setNotice(null);
+    try {
+      const zoneSegment = deleteTargetJob.zone;
+      await apiRequest(`/api/zones/${zoneSegment}/jobs/${deleteTargetJob.id}`, authSession?.token, {
+        method: 'DELETE',
+        body: {
+          reason:
+            deleteTargetJob.lock_state === 'LOCKED'
+              ? `Administrator confirmed deletion on ${selectedDate}`
+              : 'Administrator deleted job from daily schedule',
+        },
+      });
+      setNotice({ type: 'ok', text: `Deleted job #${deleteTargetJob.id}.` });
+      setDeleteTargetJob(null);
       await loadZoneSchedules();
     } catch (err) {
       setNotice({
         type: 'err',
         text: err instanceof Error ? err.message : 'Failed to delete scheduled job.',
       });
+    } finally {
+      setDeletingJob(false);
+    }
+  };
+
+  const handleMarkAsOngoingPending = async (job: ZoneJobRow) => {
+    setNotice(null);
+    try {
+      await apiRequest(`/api/zones/jobs/${job.id}/mark-pending`, authSession?.token, {
+        method: 'POST',
+        body: {},
+      });
+      setNotice({
+        type: 'ok',
+        text: `Moved job #${job.id} to ONGOING PENDING JOBS while preserving its original category, type, zone, and resource requirements.`,
+      });
+      await loadZoneSchedules();
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Unable to mark job as Ongoing Pending.',
+      });
+    }
+  };
+
+  const handleRestorePendingJob = async (job: ZoneJobRow, explicitCategory?: 'PLANNED' | 'UNPLANNED') => {
+    if (job.job_category === 'UNCLASSIFIED' && !explicitCategory) {
+      setRestoreTargetJob(job);
+      setRestoreCategoryChoice('PLANNED');
+      return;
+    }
+    setRestoringJob(true);
+    setNotice(null);
+    try {
+      await apiRequest(`/api/zones/jobs/${job.id}/restore`, authSession?.token, {
+        method: 'POST',
+        body: explicitCategory ? { job_category: explicitCategory } : {},
+      });
+      setRestoreTargetJob(null);
+      setNotice({
+        type: 'ok',
+        text: `Restored job #${job.id} back to its scheduled section without creating duplicates.`,
+      });
+      await loadZoneSchedules();
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Unable to restore pending job.',
+      });
+    } finally {
+      setRestoringJob(false);
+    }
+  };
+
+  const handleQuickUpdateUnassignedResource = async (
+    job: ZoneJobRow,
+    field: 'forklift_required' | 'welder_required',
+    value: ResourceRequirement,
+  ) => {
+    setNotice(null);
+    try {
+      await apiRequest(`/api/zones/${job.zone}/jobs/${job.id}`, authSession?.token, {
+        method: 'PUT',
+        body: { [field]: value },
+      });
+      await loadZoneSchedules();
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Failed to update resource requirement.',
+      });
+    }
+  };
+
+  const handleAssignSingleUnassignedZone = async (job: ZoneJobRow) => {
+    const target = rowZoneChoice[job.id];
+    if (!target) {
+      setNotice({ type: 'err', text: `Select one of the six zones for job #${job.id} first.` });
+      return;
+    }
+    setNotice(null);
+    try {
+      await apiRequest(`/api/zones/jobs/${job.id}/assign-zone`, authSession?.token, {
+        method: 'POST',
+        body: { zone: target },
+      });
+      setNotice({
+        type: 'ok',
+        text: `Assigned job #${job.id} to ${ZONE_DISPLAY_NAMES[target]}.`,
+      });
+      await loadZoneSchedules();
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Unable to assign zone.',
+      });
+    }
+  };
+
+  const handleExecuteBulkAssign = async () => {
+    if (!bulkTargetZone || selectedUnassignedIds.length === 0) return;
+    setBulkAssigning(true);
+    setNotice(null);
+    try {
+      const res = await apiRequest<{ assignedCount: number; targetZone: ZoneKey }>(
+        '/api/zones/import-queue/bulk-assign',
+        authSession?.token,
+        {
+          method: 'POST',
+          body: {
+            zone: bulkTargetZone,
+            jobIds: selectedUnassignedIds,
+            confirmed: true,
+          },
+        },
+      );
+      setBulkConfirmOpen(false);
+      setSelectedUnassignedIds([]);
+      setNotice({
+        type: 'ok',
+        text: `Administrator confirmed & assigned ${res.assignedCount} job(s) to ${ZONE_DISPLAY_NAMES[res.targetZone]}.`,
+      });
+      await loadZoneSchedules();
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Bulk assignment failed.',
+      });
+    } finally {
+      setBulkAssigning(false);
+    }
+  };
+
+  const handleExcelFileSelected = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setNotice(null);
+    try {
+      const buffer = await file.arrayBuffer();
+      const wb = XLSX.read(buffer, { type: 'array' });
+      if (!wb.SheetNames || wb.SheetNames.length === 0) {
+        setNotice({ type: 'err', text: 'Uploaded Excel file has no readable worksheets.' });
+        return;
+      }
+      setExcelFileName(file.name);
+      setExcelWorkbook(wb);
+      setExcelModalOpen(true);
+    } catch {
+      setNotice({
+        type: 'err',
+        text: 'Unable to read Excel file. Ensure it is a valid .xlsx, .xls, or .csv workbook.',
+      });
+    }
+  };
+
+  const handleConfirmExcelImport = async (payload: {
+    fileName: string;
+    defaultScheduleDate: string;
+    forceUnassigned: boolean;
+    rows: ParsedExcelScheduleRow[];
+  }) => {
+    setImportingExcel(true);
+    setNotice(null);
+    try {
+      const res = await apiRequest<{
+        importedCount: number;
+        plannedImported: number;
+        unplannedImported: number;
+        pendingImported: number;
+        duplicatesSkipped: number;
+      }>('/api/zones/import-excel', authSession?.token, {
+        method: 'POST',
+        body: payload,
+      });
+      setExcelModalOpen(false);
+      setExcelWorkbook(null);
+      if (payload.defaultScheduleDate && payload.defaultScheduleDate !== selectedDate) {
+        setSelectedDate(payload.defaultScheduleDate);
+        setResourceDateFilter(payload.defaultScheduleDate);
+      }
+      setNotice({
+        type: 'ok',
+        text: `Excel upload complete (${payload.fileName}): imported ${res.importedCount} job(s) (${res.plannedImported} Planned, ${res.unplannedImported} Unplanned, ${res.pendingImported} Ongoing Pending), ${res.duplicatesSkipped} duplicate(s) skipped.`,
+      });
+      await loadZoneSchedules();
+    } finally {
+      setImportingExcel(false);
+    }
+  };
+
+  const handleOpenResourceDetails = async () => {
+    setDetailsModalOpen(true);
+    setDetailsLoading(true);
+    try {
+      const params = new URLSearchParams();
+      params.set('zone', resourceZoneFilter);
+      if (resourceDateFilter) {
+        params.set('date', resourceDateFilter);
+      }
+      params.set('category', resourceCategoryFilter);
+
+      const res = await apiRequest<ResourceReportResponse>(
+        `/api/zones/resource-report?${params.toString()}`,
+        authSession?.token,
+      );
+      setDetailsRows(res.rows);
+      setDetailsMetrics(res.metrics);
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Unable to load resource requirement report.',
+      });
+    } finally {
+      setDetailsLoading(false);
     }
   };
 
@@ -394,9 +827,9 @@ export function WorkshopSchedulePage({
       );
       setNotice({
         type: 'ok',
-        text: `Carried forward ${res.copiedCount} incomplete job(s) from ${selectedDate} to ${carryTargetDate}.`,
+        text: `Carried forward ${res.copiedCount} incomplete job(s) from ${formatDisplayDate(selectedDate)} to ${formatDisplayDate(carryTargetDate)}.`,
       });
-      setSelectedDate(carryTargetDate);
+      handleSelectScheduleDate(carryTargetDate);
     } catch (err) {
       setNotice({
         type: 'err',
@@ -413,26 +846,22 @@ export function WorkshopSchedulePage({
     setSavingOverride(true);
     setNotice(null);
     try {
-      await apiRequest(
-        `/api/zones/${activeZone}/override`,
-        authSession?.token,
-        {
-          method: 'POST',
-          body: {
-            scheduleDate: selectedDate,
-            action: overrideAction,
-            reason: overrideReasonText.trim(),
-          },
+      await apiRequest(`/api/zones/${activeZone}/override`, authSession?.token, {
+        method: 'POST',
+        body: {
+          scheduleDate: selectedDate,
+          action: overrideAction,
+          reason: overrideReasonText.trim(),
         },
-      );
+      });
       setOverrideModalOpen(false);
       setOverrideReasonText('');
       setNotice({
         type: 'ok',
         text:
           overrideAction === 'UNLOCK'
-            ? `Admin override UNLOCKED ${ZONE_META[activeZone].label} for ${selectedDate}.`
-            : `Admin manually LOCKED & snapshotted ${ZONE_META[activeZone].label} for ${selectedDate}.`,
+            ? `Admin override UNLOCKED ${ZONE_META[activeZone].label} for ${formatDisplayDate(selectedDate)}.`
+            : `Admin manually LOCKED & snapshotted ${ZONE_META[activeZone].label} for ${formatDisplayDate(selectedDate)}.`,
       });
       await loadZoneSchedules();
     } catch (err) {
@@ -446,14 +875,16 @@ export function WorkshopSchedulePage({
   };
 
   const openSchemaBuilder = () => {
-    if (!isAdmin || (activeZone !== 'ZONE_2' && activeZone !== 'RUF')) return;
-    setEditingColumns(activeColumns.map((c) => ({ ...c, options: c.options ? [...c.options] : undefined })));
+    if (!isAdmin) return;
+    setEditingColumns(
+      activeColumns.map((c) => ({ ...c, options: c.options ? [...c.options] : undefined })),
+    );
     setSchemaModalOpen(true);
   };
 
   const handleSaveCustomSchema = async (e: FormEvent) => {
     e.preventDefault();
-    if (!isAdmin || (activeZone !== 'ZONE_2' && activeZone !== 'RUF')) return;
+    if (!isAdmin) return;
     const cleaned = editingColumns
       .map((c) => ({
         key: c.key.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_') || `col_${Date.now()}`,
@@ -475,16 +906,15 @@ export function WorkshopSchedulePage({
     setSavingSchema(true);
     setNotice(null);
     try {
-      await apiRequest(
-        `/api/zones/${activeZone}/schema`,
-        authSession?.token,
-        {
-          method: 'PUT',
-          body: { columns: cleaned },
-        },
-      );
+      await apiRequest(`/api/zones/${activeZone}/schema`, authSession?.token, {
+        method: 'PUT',
+        body: { columns: cleaned },
+      });
       setSchemaModalOpen(false);
-      setNotice({ type: 'ok', text: `Custom table columns saved for ${ZONE_META[activeZone].label}.` });
+      setNotice({
+        type: 'ok',
+        text: `Custom table columns saved for ${ZONE_META[activeZone].label}.`,
+      });
       await loadSchemas();
       await loadZoneSchedules();
     } catch (err) {
@@ -514,20 +944,21 @@ export function WorkshopSchedulePage({
 
   const handleExportZonesXlsx = () => {
     const wb = XLSX.utils.book_new();
-    const sheetRows = filteredZoneJobs.map((j) => {
-      const row: Record<string, unknown> = {
-        ID: j.id,
-        Date: j.schedule_date,
-        Status: j.status,
-        LockState: j.lock_state,
-      };
-      for (const col of activeColumns) {
-        row[col.label] = j.rowData[col.key] ?? '';
-      }
-      row['Updated By'] = j.updated_by;
-      row['Override Reason'] = j.override_reason || '';
-      return row;
-    });
+    const sheetRows = filteredZoneJobs.map((j, idx) => ({
+      'S.No': idx + 1,
+      Zone: ZONE_DISPLAY_NAMES[activeZone],
+      'Schedule Date': j.schedule_date,
+      Category: Number(j.is_ongoing_pending) === 1 ? 'ONGOING PENDING' : j.job_category,
+      'New / Continued': j.job_type,
+      Unit: j.unit_name,
+      'Work Order No.': j.work_order_no,
+      'Job Description': j.job_description,
+      Status: j.status,
+      'Progress Remarks': j.progress_remarks,
+      'Forklift Requirement': j.forklift_required,
+      'Welder Requirement': j.welder_required,
+      Contractor: j.contractor,
+    }));
     XLSX.utils.book_append_sheet(
       wb,
       XLSX.utils.json_to_sheet(sheetRows.length ? sheetRows : [{ Notice: 'No jobs in view' }]),
@@ -535,6 +966,161 @@ export function WorkshopSchedulePage({
     );
     XLSX.writeFile(wb, `Rotary_${activeZone}_${selectedDate}_${rangeMode}.xlsx`);
   };
+
+  // Helper to render the exact 10-column job table for any section
+  const renderSectionJobTable = (
+    rows: ZoneJobRow[],
+    emptyLabel: string,
+    isPendingSection = false,
+  ) => (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-xs">
+        <thead className="bg-[#003B73] text-[10px] font-bold uppercase tracking-wider text-white">
+          <tr>
+            <th className="px-2.5 py-2.5 w-12">S.No</th>
+            <th className="px-2.5 py-2.5">Unit</th>
+            <th className="px-2.5 py-2.5">Work Order No.</th>
+            <th className="px-2.5 py-2.5 min-w-[210px]">Job Description</th>
+            <th className="px-2.5 py-2.5 min-w-[200px]">Status / Progress Remarks</th>
+            <th className="px-2.5 py-2.5">Forklift Requirement</th>
+            <th className="px-2.5 py-2.5">Welder Requirement</th>
+            <th className="px-2.5 py-2.5">Contractor</th>
+            <th className="px-2.5 py-2.5">New / Continued</th>
+            <th className="px-2.5 py-2.5 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[#E2E8F0] bg-white">
+          {loadingZones ? (
+            <tr>
+              <td colSpan={10} className="px-4 py-6 text-center text-[#64748B]">
+                Loading {ZONE_META[activeZone].label} schedule...
+              </td>
+            </tr>
+          ) : rows.length === 0 ? (
+            <tr>
+              <td colSpan={10} className="px-4 py-6 text-center text-[#64748B]">
+                {emptyLabel}
+              </td>
+            </tr>
+          ) : (
+            rows.map((job, idx) => {
+              const rowLocked = job.lock_state === 'LOCKED' || isCurrentDateLocked;
+              return (
+                <tr key={job.id} className="hover:bg-[#F8FAFC] align-top">
+                  <td className="px-2.5 py-2.5 font-mono font-bold text-[#334155]">
+                    {idx + 1}
+                  </td>
+                  <td className="px-2.5 py-2.5 font-bold text-[#003B73] whitespace-nowrap">
+                    {job.unit_name || '—'}
+                  </td>
+                  <td className="px-2.5 py-2.5 font-mono text-[11px] whitespace-nowrap">
+                    {job.work_order_no || <span className="text-[#94A3B8]">—</span>}
+                  </td>
+                  <td className="px-2.5 py-2.5 font-medium text-[#0F172A]">
+                    <div>{job.job_description}</div>
+                    {isPendingSection && (
+                      <div className="mt-1 text-[10px] font-bold uppercase text-[#64748B]">
+                        Orig. Category:{' '}
+                        <span className="text-[#B45309]">
+                          {job.job_category === 'UNCLASSIFIED'
+                            ? 'Not Classified – Awaiting Confirmation'
+                            : job.job_category}
+                        </span>
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-2.5 py-2.5">
+                    <div className="flex flex-col gap-1">
+                      <span
+                        className={`inline-block w-fit rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          job.status === 'COMPLETED'
+                            ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                            : job.status === 'ONGOING'
+                              ? 'border border-blue-200 bg-blue-50 text-[#003B73]'
+                              : job.status === 'HOLD'
+                                ? 'border border-red-200 bg-red-50 text-[#D9232E]'
+                                : 'border border-amber-200 bg-amber-50 text-amber-800'
+                        }`}
+                      >
+                        {job.status}
+                      </span>
+                      {job.progress_remarks && (
+                        <span className="text-[11px] text-[#475569] leading-snug">
+                          {job.progress_remarks}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-2.5 py-2.5 whitespace-nowrap">
+                    <ResourceBadge kind="forklift" value={job.forklift_required} />
+                  </td>
+                  <td className="px-2.5 py-2.5 whitespace-nowrap">
+                    <ResourceBadge kind="welder" value={job.welder_required} />
+                  </td>
+                  <td className="px-2.5 py-2.5 text-xs font-semibold text-[#334155]">
+                    {job.contractor || '—'}
+                  </td>
+                  <td className="px-2.5 py-2.5 whitespace-nowrap">
+                    <span
+                      className={`inline-block rounded border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        job.job_type === 'NEW'
+                          ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1E40AF]'
+                          : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#334155]'
+                      }`}
+                    >
+                      {job.job_type}
+                    </span>
+                  </td>
+                  <td className="px-2.5 py-2.5 text-right whitespace-nowrap">
+                    <div className="inline-flex flex-wrap items-center justify-end gap-1">
+                      <button
+                        type="button"
+                        disabled={rowLocked && !isAdmin}
+                        onClick={() => openEditJobModal(job)}
+                        className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-white px-2 py-1 text-[11px] font-semibold text-[#003B73] hover:bg-[#EFF6FF] disabled:opacity-40 cursor-pointer"
+                      >
+                        <Edit3 className="h-3 w-3" /> Edit
+                      </button>
+
+                      {Number(job.is_ongoing_pending) === 1 ? (
+                        <button
+                          type="button"
+                          disabled={rowLocked && !isAdmin}
+                          onClick={() => void handleRestorePendingJob(job)}
+                          className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-40 cursor-pointer"
+                        >
+                          <RotateCcw className="h-3 w-3" /> Restore to Schedule
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={rowLocked && !isAdmin}
+                          onClick={() => void handleMarkAsOngoingPending(job)}
+                          className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-40 cursor-pointer"
+                        >
+                          Mark as Ongoing Pending
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={rowLocked && !isAdmin}
+                        onClick={() => setDeleteTargetJob(job)}
+                        className="inline-flex items-center gap-1 rounded border border-red-200 bg-white px-2 py-1 text-[11px] font-semibold text-[#D9232E] hover:bg-red-50 disabled:opacity-40 cursor-pointer"
+                        title="Delete job"
+                      >
+                        <Trash2 className="h-3 w-3" /> Delete
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
 
   // ---------------- MODE B: LEGACY WORKSHOP TRACKERS ----------------
   const [legacyState, setLegacyState] = useState<WorkshopState>(() => loadWorkshopState());
@@ -880,6 +1466,8 @@ export function WorkshopSchedulePage({
     e.target.value = '';
   };
 
+  const latestBatch = importBatches[0] ?? null;
+
   return (
     <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-5 sm:px-6">
       {/* Header Banner */}
@@ -889,17 +1477,17 @@ export function WorkshopSchedulePage({
             <button
               type="button"
               onClick={() => onNavigate('/')}
-              className="inline-flex items-center gap-1.5 rounded border border-white/25 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/20 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded border border-white/25 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/20 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Portal Home
             </button>
             <div>
               <h1 className="text-base font-bold tracking-tight sm:text-lg">
-                5-Zone Daily Job Schedule &amp; Workshop Overhaul Status
+                6-Zone Daily Schedule &amp; Workshop Overhaul Status
               </h1>
               <p className="text-[11px] text-blue-100">
-                Doc Ref: {WORKSHOP_DOC_NUMBER} • Daily Auto-Lock Cutoff: {WORKSHOP_CUTOFF_LABEL}
+                Doc Ref: {WORKSHOP_DOC_NUMBER} • Schedule Mode: {WORKSHOP_CUTOFF_LABEL}
               </p>
             </div>
           </div>
@@ -910,16 +1498,16 @@ export function WorkshopSchedulePage({
               <button
                 type="button"
                 onClick={() => setMode('zones')}
-                className={`rounded px-3 py-1 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
+                className={`rounded px-3 py-1 text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer ${
                   mode === 'zones' ? 'bg-white text-[#003B73]' : 'text-blue-100 hover:text-white'
                 }`}
               >
-                5-Zone Scheduler (DB)
+                6-Zone Daily Schedule (DB)
               </button>
               <button
                 type="button"
                 onClick={() => setMode('legacy')}
-                className={`rounded px-3 py-1 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
+                className={`rounded px-3 py-1 text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer ${
                   mode === 'legacy' ? 'bg-white text-[#003B73]' : 'text-blue-100 hover:text-white'
                 }`}
               >
@@ -936,40 +1524,20 @@ export function WorkshopSchedulePage({
               <Clock className="h-3.5 w-3.5 text-[#D9232E]" />
               {cutoffInfo?.currentIstFull || istClock.formattedClock}
             </span>
-            <span
-              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-bold ${
-                (cutoffInfo?.isPastCutoffToday ?? istClock.isPastCutoffToday)
-                  ? 'border border-red-200 bg-red-50 text-[#D9232E]'
-                  : 'border border-emerald-200 bg-emerald-50 text-emerald-700'
-              }`}
-            >
-              {(cutoffInfo?.isPastCutoffToday ?? istClock.isPastCutoffToday) ? (
-                <>
-                  <Lock className="h-3 w-3" />
-                  Past 03:00 PM IST Cutoff — Today Locked
-                </>
-              ) : (
-                <>
-                  <Unlock className="h-3 w-3" />
-                  Editable Until 03:00 PM IST ({cutoffInfo?.minutesRemainingToday ?? istClock.minutesRemainingToLock} min left)
-                </>
-              )}
+            <span className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-bold border border-emerald-200 bg-emerald-50 text-emerald-700">
+              <Unlock className="h-3 w-3" />
+              24x7 Open Scheduling · No Time Lock
             </span>
           </div>
 
           <div className="flex items-center gap-2 text-[11px] text-[#475569]">
             <ShieldCheck className="h-3.5 w-3.5 text-[#003B73]" />
             <span>
-              {authSession ? (
-                <>
-                  Signed in as <strong className="font-mono text-[#1E293B]">{authSession.employeeId}</strong> (
-                  {isAdmin ? 'Administrator — Override & Schema Access' : 'Workshop Staff — Standard Access'})
-                </>
-              ) : (
-                <>
-                  <strong className="text-emerald-700">Open Public Access</strong> — Editable until 03:00 PM IST · Admin sign-in required for post-lock overrides
-                </>
-              )}
+              Signed in as{' '}
+              <strong className="font-mono text-[#1E293B]">
+                {authSession?.employeeId ?? '32003526'}
+              </strong>{' '}
+              (Administrator — Full 6-Zone Schedule &amp; Unit Access)
             </span>
           </div>
         </div>
@@ -983,18 +1551,33 @@ export function WorkshopSchedulePage({
             }`}
           >
             <span>{notice.text}</span>
-            <button type="button" onClick={() => setNotice(null)}>
+            <button type="button" onClick={() => setNotice(null)} className="cursor-pointer">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
         )}
       </div>
 
-      {/* ==================== MODE A: 5-ZONE SCHEDULER ==================== */}
+      {/* ==================== MODE A: 6-ZONE DAILY SCHEDULE MANAGEMENT ==================== */}
       {mode === 'zones' && (
         <div className="space-y-5">
-          {/* 5-Zone Summary Cards */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {/* 1. HIGHLIGHTED RESOURCE REQUIREMENT DASHBOARD (ABOVE DAILY JOB TABLES) */}
+          <ResourceDashboardSection
+            metrics={resourceMetrics}
+            zoneFilter={resourceZoneFilter}
+            dateFilter={resourceDateFilter}
+            categoryFilter={resourceCategoryFilter}
+            onZoneFilterChange={setResourceZoneFilter}
+            onDateFilterChange={setResourceDateFilter}
+            onCategoryFilterChange={setResourceCategoryFilter}
+            onOpenDetailsReport={() => void handleOpenResourceDetails()}
+            onJumpToImportQueue={() => {
+              importQueueRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+          />
+
+          {/* 2. SIX INDEPENDENT ZONE SELECTOR CARDS */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             {ALL_ZONES.map((z) => {
               const summary = zoneSummary.find((s) => s.zone === z);
               const selected = activeZone === z;
@@ -1004,12 +1587,14 @@ export function WorkshopSchedulePage({
                   key={z}
                   type="button"
                   onClick={() => setActiveZone(z)}
-                  className={`portal-card p-3 text-left transition ${
-                    selected ? 'ring-2 ring-[#003B73]' : 'hover:border-[#94A3B8]'
+                  className={`portal-card p-3 text-left transition cursor-pointer ${
+                    selected ? 'ring-2 ring-[#003B73] bg-[#EFF6FF]/35' : 'hover:border-[#94A3B8]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#003B73]">{ZONE_META[z].label}</span>
+                    <span className="text-xs font-extrabold text-[#003B73]">
+                      {ZONE_META[z].label}
+                    </span>
                     <span
                       className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
                         summary?.lockState === 'OVERRIDDEN'
@@ -1022,41 +1607,58 @@ export function WorkshopSchedulePage({
                       {summary?.lockState || (locked ? 'LOCKED' : 'OPEN')}
                     </span>
                   </div>
-                  <p className="mt-1 line-clamp-1 text-[11px] text-[#64748B]">{ZONE_META[z].desc}</p>
-                  <div className="mt-2.5 flex items-center justify-between border-t border-[#E2E8F0] pt-2 font-mono text-[11px] tabular-nums">
-                    <span className="font-bold text-[#1E293B]">
-                      {summary?.totalJobs ?? 0} Jobs
+                  <div className="mt-2 flex items-center justify-between text-[11px] font-mono tabular-nums text-[#334155]">
+                    <span className="font-bold">{summary?.totalJobs ?? 0} Total</span>
+                    <span>P:{summary?.plannedJobs ?? 0}</span>
+                    <span>U:{summary?.unplannedJobs ?? 0}</span>
+                    <span className="text-amber-700">OP:{summary?.ongoingPendingJobs ?? 0}</span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between border-t border-[#E2E8F0] pt-1.5 text-[10px] font-bold">
+                    <span className="text-[#1D4ED8]">
+                      Forklift: {summary?.forkliftJobs ?? 0}
                     </span>
-                    <span className="text-emerald-700">{summary?.completedJobs ?? 0} Done</span>
-                    <span className="text-amber-700">{summary?.pendingJobs ?? 0} Pend</span>
+                    <span className="text-[#15803D]">
+                      Welder: {summary?.welderJobs ?? 0}
+                    </span>
                   </div>
                 </button>
               );
             })}
           </div>
 
-          {/* Zone Workspace Controls */}
-          <div className="portal-card">
+          {/* 3. ACTIVE ZONE WORKSPACE & FILTERS */}
+          <div className="portal-card overflow-hidden">
             <div className="card-hdr-teal flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-white">
               <div className="flex flex-wrap items-center gap-2">
                 <Layers className="h-4 w-4" />
-                <span className="text-sm font-bold">{ZONE_META[activeZone].label} Schedule Sheet</span>
+                <span className="text-sm font-bold">
+                  {ZONE_META[activeZone].label} Daily Schedule Sheet
+                </span>
                 <span className="rounded bg-white/15 px-2 py-0.5 font-mono text-[11px]">
-                  {rangeMode.toUpperCase()} VIEW
+                  {formatDisplayDate(selectedDate)} · {rangeMode.toUpperCase()} VIEW
                 </span>
                 {isCurrentDateLocked && (
                   <span className="inline-flex items-center gap-1 rounded bg-[#D9232E] px-2 py-0.5 text-[11px] font-bold">
-                    <Lock className="h-3 w-3" /> 3:00 PM IST LOCKED
+                    <Lock className="h-3 w-3" /> MANUALLY LOCKED
                   </span>
                 )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {(activeZone === 'ZONE_2' || activeZone === 'RUF') && isAdmin && (
+                <button
+                  type="button"
+                  disabled={isCurrentDateLocked && !isAdmin}
+                  onClick={() => openAddJobWizard()}
+                  className="inline-flex items-center gap-1.5 rounded bg-[#D9232E] px-3 py-1.5 text-xs font-extrabold text-white hover:bg-[#b81b25] disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  ADD JOB
+                </button>
+                {isAdmin && (
                   <button
                     type="button"
                     onClick={openSchemaBuilder}
-                    className="inline-flex items-center gap-1 rounded border border-white/30 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/20 whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 rounded border border-white/30 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/20 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Settings className="h-3.5 w-3.5" />
                     Configure {ZONE_META[activeZone].label} Columns
@@ -1070,7 +1672,7 @@ export function WorkshopSchedulePage({
                       setOverrideReasonText('');
                       setOverrideModalOpen(true);
                     }}
-                    className="inline-flex items-center gap-1 rounded bg-amber-500 px-2.5 py-1 text-xs font-bold text-[#0F172A] hover:bg-amber-400 whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 rounded bg-amber-500 px-2.5 py-1 text-xs font-bold text-[#0F172A] hover:bg-amber-400 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <ShieldAlert className="h-3.5 w-3.5" />
                     {isCurrentDateLocked ? 'Admin Override Unlock' : 'Admin Manual Lock'}
@@ -1079,21 +1681,21 @@ export function WorkshopSchedulePage({
                 <button
                   type="button"
                   onClick={handleExportZonesXlsx}
-                  className="inline-flex items-center gap-1 rounded border border-white/30 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/20 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 rounded border border-white/30 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/20 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" /> .XLSX
                 </button>
                 <button
                   type="button"
                   onClick={() => setPrintOpen(true)}
-                  className="inline-flex items-center gap-1 rounded border border-white/30 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/20 whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 rounded border border-white/30 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white hover:bg-white/20 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Printer className="h-3.5 w-3.5" /> Print
                 </button>
               </div>
             </div>
 
-            {/* Filter & Action Toolbar */}
+            {/* Filter & Historical Date Navigation Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="inline-flex rounded border border-[#CBD5E1] bg-white p-0.5 text-xs">
@@ -1102,8 +1704,10 @@ export function WorkshopSchedulePage({
                       key={rm}
                       type="button"
                       onClick={() => setRangeMode(rm)}
-                      className={`rounded px-2.5 py-1 font-semibold capitalize ${
-                        rangeMode === rm ? 'bg-[#003B73] text-white' : 'text-[#475569] hover:bg-[#F1F5F9]'
+                      className={`rounded px-2.5 py-1 font-semibold capitalize cursor-pointer ${
+                        rangeMode === rm
+                          ? 'bg-[#003B73] text-white'
+                          : 'text-[#475569] hover:bg-[#F1F5F9]'
                       }`}
                     >
                       {rm}
@@ -1111,17 +1715,54 @@ export function WorkshopSchedulePage({
                   ))}
                 </div>
 
-                <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#334155]">
-                  <Calendar className="h-3.5 w-3.5 text-[#003B73]" />
-                  <input
-                    type="date"
-                    value={selectedDate}
-                    onChange={(e) => setSelectedDate(e.target.value)}
-                    className="rounded border border-[#CBD5E1] bg-white px-2 py-1 font-mono text-xs"
-                  />
-                </label>
+                {/* Date Navigation */}
+                <div className="inline-flex items-center rounded border border-[#CBD5E1] bg-white text-xs">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectScheduleDate(addDaysIso(selectedDate, -1))}
+                    title="Previous Day"
+                    className="px-2 py-1 text-[#334155] hover:bg-[#F1F5F9] cursor-pointer"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </button>
+                  <label className="inline-flex items-center gap-1.5 border-x border-[#E2E8F0] px-2 py-1 font-semibold text-[#334155]">
+                    <Calendar className="h-3.5 w-3.5 text-[#003B73]" />
+                    <input
+                      type="date"
+                      value={selectedDate}
+                      onChange={(e) => handleSelectScheduleDate(e.target.value)}
+                      className="bg-transparent font-mono text-xs outline-none"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectScheduleDate(addDaysIso(selectedDate, 1))}
+                    title="Next Day"
+                    className="px-2 py-1 text-[#334155] hover:bg-[#F1F5F9] cursor-pointer"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                {/* Historical Saved Dates Quick Switch */}
+                <select
+                  aria-label="Historical Schedule Dates"
+                  value={availableDates.includes(selectedDate) ? selectedDate : ''}
+                  onChange={(e) => {
+                    if (e.target.value) handleSelectScheduleDate(e.target.value);
+                  }}
+                  className="rounded border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-medium text-[#334155]"
+                >
+                  <option value="">Date History ({availableDates.length})</option>
+                  {availableDates.map((d) => (
+                    <option key={d} value={d}>
+                      {formatDisplayDate(d)}
+                    </option>
+                  ))}
+                </select>
 
                 <select
+                  aria-label="Status Filter"
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
                   className="rounded border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-medium"
@@ -1134,130 +1775,474 @@ export function WorkshopSchedulePage({
                   ))}
                 </select>
 
+                <select
+                  aria-label="Contractor Filter"
+                  value={contractorFilter}
+                  onChange={(e) => setContractorFilter(e.target.value)}
+                  className="rounded border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-medium"
+                >
+                  <option value="ALL">All Contractors</option>
+                  {contractorOptions.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+
                 <input
                   type="text"
                   value={zoneSearch}
                   onChange={(e) => setZoneSearch(e.target.value)}
-                  placeholder="Filter tag, work order, engineer..."
+                  placeholder="Search tag, unit, WO, contractor..."
                   className="rounded border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center gap-1.5 rounded border border-[#CBD5E1] bg-white px-2 py-1 text-xs">
-                  <span className="text-[11px] font-semibold text-[#64748B]">Carry Incomplete To:</span>
-                  <input
-                    type="date"
-                    value={carryTargetDate}
-                    onChange={(e) => setCarryTargetDate(e.target.value)}
-                    className="font-mono text-xs outline-none"
-                  />
-                  <button
-                    type="button"
-                    disabled={carryingForward}
-                    onClick={() => void handleCarryForward()}
-                    className="inline-flex items-center gap-1 rounded bg-[#166653] px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-[#115041] disabled:opacity-50 whitespace-nowrap shrink-0"
-                  >
-                    <CopyCheck className="h-3 w-3" />
-                    Carry Forward
-                  </button>
-                </div>
-
+              <div className="inline-flex items-center gap-1.5 rounded border border-[#CBD5E1] bg-white px-2 py-1 text-xs">
+                <span className="text-[11px] font-semibold text-[#64748B]">Carry Incomplete To:</span>
+                <input
+                  type="date"
+                  value={carryTargetDate}
+                  onChange={(e) => setCarryTargetDate(e.target.value)}
+                  className="font-mono text-xs outline-none"
+                />
                 <button
                   type="button"
-                  disabled={isCurrentDateLocked && !isAdmin}
-                  onClick={openAddJobModal}
-                  className="inline-flex items-center gap-1.5 rounded bg-[#003B73] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#002855] disabled:opacity-40 whitespace-nowrap shrink-0"
+                  disabled={carryingForward}
+                  onClick={() => void handleCarryForward()}
+                  className="inline-flex items-center gap-1 rounded bg-[#166653] px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-[#115041] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  Add {ZONE_META[activeZone].label} Job
+                  <CopyCheck className="h-3 w-3" />
+                  Carry Forward
                 </button>
               </div>
             </div>
 
-            {/* Dynamic Zone Schedule Table */}
+            {/* THREE STRUCTURED DAILY SECTIONS FOR SELECTED ZONE */}
+            <div className="space-y-6 p-4 bg-[#F8FAFC]/50">
+              {/* SECTION 1: PLANNED JOBS (NEW + CONTINUED) */}
+              <div className="rounded-md border border-[#CBD5E1] bg-white overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-[#E2E8F0]/70 px-4 py-2.5 border-b border-[#CBD5E1]">
+                  <div>
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#003B73]">
+                      1. PLANNED JOBS — {ZONE_META[activeZone].label}
+                    </h3>
+                    <p className="text-[11px] text-[#475569]">
+                      NEW ({groupedZoneJobs.plannedNew.length}) · CONTINUED (
+                      {groupedZoneJobs.plannedContinued.length})
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isCurrentDateLocked && !isAdmin}
+                      onClick={() => openAddJobWizard('PLANNED', 'NEW')}
+                      className="rounded border border-[#003B73]/30 bg-white px-2.5 py-1 text-[11px] font-bold text-[#003B73] hover:bg-[#EFF6FF] disabled:opacity-40 cursor-pointer"
+                    >
+                      + Planned – New
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isCurrentDateLocked && !isAdmin}
+                      onClick={() => openAddJobWizard('PLANNED', 'CONTINUED')}
+                      className="rounded border border-[#003B73]/30 bg-white px-2.5 py-1 text-[11px] font-bold text-[#003B73] hover:bg-[#EFF6FF] disabled:opacity-40 cursor-pointer"
+                    >
+                      + Planned – Continued
+                    </button>
+                  </div>
+                </div>
+
+                {/* 1A: PLANNED - NEW */}
+                <div className="border-b border-[#CBD5E1]">
+                  <div className="bg-[#EFF6FF] px-4 py-1.5 text-[11px] font-extrabold uppercase text-[#1E40AF] border-b border-[#BFDBFE]">
+                    PLANNED – NEW ({groupedZoneJobs.plannedNew.length})
+                  </div>
+                  {renderSectionJobTable(
+                    groupedZoneJobs.plannedNew,
+                    `No PLANNED – NEW jobs scheduled in ${ZONE_META[activeZone].label} for ${formatDisplayDate(selectedDate)}.`,
+                  )}
+                </div>
+
+                {/* 1B: PLANNED - CONTINUED */}
+                <div>
+                  <div className="bg-[#F1F5F9] px-4 py-1.5 text-[11px] font-extrabold uppercase text-[#334155] border-b border-[#CBD5E1]">
+                    PLANNED – CONTINUED ({groupedZoneJobs.plannedContinued.length})
+                  </div>
+                  {renderSectionJobTable(
+                    groupedZoneJobs.plannedContinued,
+                    `No PLANNED – CONTINUED jobs scheduled in ${ZONE_META[activeZone].label} for ${formatDisplayDate(selectedDate)}.`,
+                  )}
+                </div>
+              </div>
+
+              {/* SECTION 2: UNPLANNED JOBS (NEW + CONTINUED) */}
+              <div className="rounded-md border border-[#CBD5E1] bg-white overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-red-50/70 px-4 py-2.5 border-b border-[#CBD5E1]">
+                  <div>
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#D9232E]">
+                      2. UNPLANNED JOBS — {ZONE_META[activeZone].label}
+                    </h3>
+                    <p className="text-[11px] text-[#475569]">
+                      NEW ({groupedZoneJobs.unplannedNew.length}) · CONTINUED (
+                      {groupedZoneJobs.unplannedContinued.length})
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isCurrentDateLocked && !isAdmin}
+                      onClick={() => openAddJobWizard('UNPLANNED', 'NEW')}
+                      className="rounded border border-red-300 bg-white px-2.5 py-1 text-[11px] font-bold text-[#D9232E] hover:bg-red-50 disabled:opacity-40 cursor-pointer"
+                    >
+                      + Unplanned – New
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isCurrentDateLocked && !isAdmin}
+                      onClick={() => openAddJobWizard('UNPLANNED', 'CONTINUED')}
+                      className="rounded border border-red-300 bg-white px-2.5 py-1 text-[11px] font-bold text-[#D9232E] hover:bg-red-50 disabled:opacity-40 cursor-pointer"
+                    >
+                      + Unplanned – Continued
+                    </button>
+                  </div>
+                </div>
+
+                {/* 2A: UNPLANNED - NEW */}
+                <div className="border-b border-[#CBD5E1]">
+                  <div className="bg-[#FEF2F2] px-4 py-1.5 text-[11px] font-extrabold uppercase text-[#991B1B] border-b border-red-200">
+                    UNPLANNED – NEW ({groupedZoneJobs.unplannedNew.length})
+                  </div>
+                  {renderSectionJobTable(
+                    groupedZoneJobs.unplannedNew,
+                    `No UNPLANNED – NEW jobs recorded in ${ZONE_META[activeZone].label} for ${formatDisplayDate(selectedDate)}.`,
+                  )}
+                </div>
+
+                {/* 2B: UNPLANNED - CONTINUED */}
+                <div>
+                  <div className="bg-[#F1F5F9] px-4 py-1.5 text-[11px] font-extrabold uppercase text-[#334155] border-b border-[#CBD5E1]">
+                    UNPLANNED – CONTINUED ({groupedZoneJobs.unplannedContinued.length})
+                  </div>
+                  {renderSectionJobTable(
+                    groupedZoneJobs.unplannedContinued,
+                    `No UNPLANNED – CONTINUED jobs recorded in ${ZONE_META[activeZone].label} for ${formatDisplayDate(selectedDate)}.`,
+                  )}
+                </div>
+              </div>
+
+              {/* SECTION 3: ONGOING PENDING JOBS */}
+              <div className="rounded-md border border-amber-300 bg-white overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 px-4 py-2.5 border-b border-amber-300">
+                  <div>
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                      3. ONGOING PENDING JOBS — {ZONE_META[activeZone].label} (
+                      {groupedZoneJobs.ongoingPending.length})
+                    </h3>
+                    <p className="text-[11px] text-amber-800">
+                      Moving a job here preserves its permanent ID, category, type, zone, remarks, and
+                      resource requirements. Restoring returns it without duplication.
+                    </p>
+                  </div>
+                </div>
+                {renderSectionJobTable(
+                  groupedZoneJobs.ongoingPending,
+                  `No ONGOING PENDING jobs in ${ZONE_META[activeZone].label} for ${formatDisplayDate(selectedDate)}.`,
+                  true,
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* 4. DEDICATED UNASSIGNED ZONE IMPORT QUEUE */}
+          <div
+            id="unassigned-import-queue"
+            ref={importQueueRef}
+            className="portal-card overflow-hidden border-[#CBD5E1]"
+          >
+            <div className="bg-[#1E293B] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 border-b-4 border-amber-500">
+              <div className="flex items-center gap-2.5">
+                <Inbox className="h-4 w-4 text-amber-400" />
+                <div>
+                  <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-wide">
+                    UNASSIGNED ZONE IMPORT QUEUE ({unassignedJobs.length} IN VIEW · {allUnassignedCount}{' '}
+                    TOTAL PENDING ALLOCATION)
+                  </h2>
+                  <p className="text-[11px] text-slate-300">
+                    Imported jobs await explicit Administrator allocation to ZONE 1, ZONE 2, ZONE 3,
+                    ZONE 4, VRMP, or RUF and Forklift / Welder confirmation. Excluded from zone
+                    totals until assigned.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => downloadExcelScheduleTemplate(selectedDate)}
+                  className="inline-flex items-center gap-1.5 rounded border border-slate-500 bg-slate-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-600 cursor-pointer whitespace-nowrap"
+                >
+                  <Download className="h-3.5 w-3.5 text-amber-300" />
+                  Excel Template (.XLSX)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => excelFileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 cursor-pointer whitespace-nowrap shadow-xs"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                  Upload Excel Schedule
+                </button>
+                <input
+                  ref={excelFileInputRef}
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  onChange={(e) => void handleExcelFileSelected(e)}
+                  className="hidden"
+                />
+                {latestBatch && (
+                  <div className="rounded border border-slate-600 bg-slate-800/80 px-3 py-1.5 font-mono text-[11px] text-slate-200">
+                    Batch {latestBatch.batch_key}: {latestBatch.planned_imported} Planned ·{' '}
+                    {latestBatch.pending_imported} Ongoing Pending · {latestBatch.duplicates_skipped}{' '}
+                    Duplicates Skipped
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Bulk Assign Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (selectedUnassignedIds.length === unassignedJobs.length) {
+                      setSelectedUnassignedIds([]);
+                    } else {
+                      setSelectedUnassignedIds(unassignedJobs.map((j) => j.id));
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-bold text-[#334155] hover:bg-[#F1F5F9] cursor-pointer"
+                >
+                  <CheckSquare className="h-3.5 w-3.5 text-[#003B73]" />
+                  {selectedUnassignedIds.length === unassignedJobs.length && unassignedJobs.length > 0
+                    ? 'Deselect All'
+                    : `Select All (${unassignedJobs.length})`}
+                </button>
+                <span className="font-mono text-[11px] font-bold text-[#003B73]">
+                  {selectedUnassignedIds.length} selected
+                </span>
+
+                {allUnassignedCount > unassignedJobs.length &&
+                  selectedDate !== DEFAULT_INITIAL_SCHEDULE_DATE && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectScheduleDate(DEFAULT_INITIAL_SCHEDULE_DATE)}
+                      className="rounded border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                    >
+                      Jump to 18-12-2026 ({allUnassignedCount} unassigned)
+                    </button>
+                  )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Bulk Assign Target Zone"
+                  value={bulkTargetZone}
+                  onChange={(e) => setBulkTargetZone(e.target.value as ZoneKey | '')}
+                  className="rounded border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-bold text-[#0F172A]"
+                >
+                  <option value="">-- Select Target Zone --</option>
+                  {ALL_ZONES.map((z) => (
+                    <option key={z} value={z}>
+                      {ZONE_DISPLAY_NAMES[z]}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={!bulkTargetZone || selectedUnassignedIds.length === 0}
+                  onClick={() => setBulkConfirmOpen(true)}
+                  className="rounded bg-[#003B73] px-3 py-1 text-xs font-bold text-white hover:bg-[#002855] disabled:opacity-40 cursor-pointer"
+                >
+                  Bulk Assign Selected ({selectedUnassignedIds.length})
+                </button>
+              </div>
+            </div>
+
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#003B73] text-[10px] font-bold uppercase tracking-wider text-white">
+                <thead className="bg-[#334155] text-[10px] font-bold uppercase tracking-wider text-white">
                   <tr>
-                    <th className="px-3 py-2.5">Date</th>
-                    <th className="px-3 py-2.5">Status</th>
-                    {activeColumns.map((col) => (
-                      <th key={col.key} className="px-3 py-2.5">
-                        {col.label}
-                      </th>
-                    ))}
-                    <th className="px-3 py-2.5">Lock / Override</th>
-                    <th className="px-3 py-2.5 text-right">Actions</th>
+                    <th className="px-2.5 py-2 w-10">Pick</th>
+                    <th className="px-2.5 py-2 w-10">S.No</th>
+                    <th className="px-2.5 py-2">Bucket / Classification</th>
+                    <th className="px-2.5 py-2">Unit</th>
+                    <th className="px-2.5 py-2 min-w-[200px]">Job Description</th>
+                    <th className="px-2.5 py-2 min-w-[160px]">Status / Remarks</th>
+                    <th className="px-2.5 py-2">Forklift Req.</th>
+                    <th className="px-2.5 py-2">Welder Req.</th>
+                    <th className="px-2.5 py-2">Contractor</th>
+                    <th className="px-2.5 py-2 min-w-[180px]">Assign Zone</th>
+                    <th className="px-2.5 py-2 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0] bg-white">
-                  {loadingZones ? (
+                  {unassignedJobs.length === 0 ? (
                     <tr>
-                      <td colSpan={activeColumns.length + 4} className="px-4 py-8 text-center text-[#64748B]">
-                        Loading {ZONE_META[activeZone].label} schedule...
-                      </td>
-                    </tr>
-                  ) : filteredZoneJobs.length === 0 ? (
-                    <tr>
-                      <td colSpan={activeColumns.length + 4} className="px-4 py-8 text-center text-[#64748B]">
-                        No scheduled jobs found for {ZONE_META[activeZone].label} in this {rangeMode} window.
+                      <td colSpan={11} className="px-4 py-6 text-center text-[#64748B]">
+                        All imported jobs for {formatDisplayDate(selectedDate)} have been assigned to a
+                        zone.
                       </td>
                     </tr>
                   ) : (
-                    filteredZoneJobs.map((job) => {
-                      const rowLocked = job.lock_state === 'LOCKED' || isCurrentDateLocked;
+                    unassignedJobs.map((job, idx) => {
+                      const checked = selectedUnassignedIds.includes(job.id);
+                      const chosenZone = rowZoneChoice[job.id] ?? '';
                       return (
-                        <tr key={job.id} className="hover:bg-[#F8FAFC]">
-                          <td className="px-3 py-2 font-mono text-[11px] whitespace-nowrap">
-                            {job.schedule_date}
+                        <tr key={job.id} className="hover:bg-[#F8FAFC] align-top">
+                          <td className="px-2.5 py-2.5">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedUnassignedIds((prev) => [...prev, job.id]);
+                                } else {
+                                  setSelectedUnassignedIds((prev) =>
+                                    prev.filter((id) => id !== job.id),
+                                  );
+                                }
+                              }}
+                            />
                           </td>
-                          <td className="px-3 py-2">
-                            <span
-                              className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
-                                job.status === 'COMPLETED'
-                                  ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
-                                  : job.status === 'ONGOING'
-                                    ? 'border border-blue-200 bg-blue-50 text-[#003B73]'
-                                    : job.status === 'HOLD'
-                                      ? 'border border-red-200 bg-red-50 text-[#D9232E]'
-                                      : 'border border-amber-200 bg-amber-50 text-amber-800'
-                              }`}
-                            >
-                              {job.status}
-                            </span>
+                          <td className="px-2.5 py-2.5 font-mono font-bold text-[#334155]">
+                            {idx + 1}
                           </td>
-                          {activeColumns.map((col) => (
-                            <td key={col.key} className="px-3 py-2 text-xs text-[#1E293B]">
-                              {job.rowData[col.key] || '—'}
-                            </td>
-                          ))}
-                          <td className="px-3 py-2 text-[11px]">
-                            <div className="font-mono font-semibold text-[#334155]">
-                              {job.lock_state}
-                            </div>
-                            {job.override_reason && (
-                              <div className="text-[10px] text-amber-700" title={job.override_reason}>
-                                {job.override_reason}
+                          <td className="px-2.5 py-2.5 whitespace-nowrap">
+                            {Number(job.is_ongoing_pending) === 1 ? (
+                              <span className="inline-block rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                                ONGOING PENDING ({job.job_type})
+                              </span>
+                            ) : (
+                              <span className="inline-block rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-[#1E40AF]">
+                                {job.job_category} – {job.job_type}
+                              </span>
+                            )}
+                            {job.job_category === 'UNCLASSIFIED' && (
+                              <div className="mt-1 text-[10px] font-semibold text-amber-700">
+                                Not Classified – Awaiting Confirmation
                               </div>
                             )}
                           </td>
-                          <td className="px-3 py-2 text-right whitespace-nowrap">
+                          <td className="px-2.5 py-2.5 font-bold text-[#003B73] whitespace-nowrap">
+                            {job.unit_name || '—'}
+                          </td>
+                          <td className="px-2.5 py-2.5 font-medium text-[#0F172A]">
+                            {job.job_description}
+                          </td>
+                          <td className="px-2.5 py-2.5">
+                            <div className="font-bold text-[#334155] text-[10px] uppercase">
+                              {job.status}
+                            </div>
+                            <div className="text-[11px] text-[#475569]">
+                              {job.progress_remarks || '—'}
+                            </div>
+                          </td>
+                          <td className="px-2.5 py-2.5">
+                            <select
+                              aria-label={`Forklift requirement for job ${job.id}`}
+                              value={job.forklift_required}
+                              onChange={(e) =>
+                                void handleQuickUpdateUnassignedResource(
+                                  job,
+                                  'forklift_required',
+                                  e.target.value as ResourceRequirement,
+                                )
+                              }
+                              className={`rounded border px-1.5 py-1 text-[11px] font-bold ${
+                                job.forklift_required === 'YES'
+                                  ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]'
+                                  : job.forklift_required === 'NO'
+                                    ? 'border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]'
+                                    : 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]'
+                              }`}
+                            >
+                              <option value="NOT SPECIFIED">NOT SPECIFIED</option>
+                              <option value="YES">YES</option>
+                              <option value="NO">NO</option>
+                            </select>
+                          </td>
+                          <td className="px-2.5 py-2.5">
+                            <select
+                              aria-label={`Welder requirement for job ${job.id}`}
+                              value={job.welder_required}
+                              onChange={(e) =>
+                                void handleQuickUpdateUnassignedResource(
+                                  job,
+                                  'welder_required',
+                                  e.target.value as ResourceRequirement,
+                                )
+                              }
+                              className={`rounded border px-1.5 py-1 text-[11px] font-bold ${
+                                job.welder_required === 'YES'
+                                  ? 'border-[#BBF7D0] bg-[#ECFDF5] text-[#15803D]'
+                                  : job.welder_required === 'NO'
+                                    ? 'border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]'
+                                    : 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]'
+                              }`}
+                            >
+                              <option value="NOT SPECIFIED">NOT SPECIFIED</option>
+                              <option value="YES">YES</option>
+                              <option value="NO">NO</option>
+                            </select>
+                          </td>
+                          <td className="px-2.5 py-2.5 text-xs font-semibold text-[#334155]">
+                            {job.contractor || '—'}
+                          </td>
+                          <td className="px-2.5 py-2.5 whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              <select
+                                aria-label={`Target zone for job ${job.id}`}
+                                value={chosenZone}
+                                onChange={(e) =>
+                                  setRowZoneChoice((prev) => ({
+                                    ...prev,
+                                    [job.id]: e.target.value as ZoneKey | '',
+                                  }))
+                                }
+                                className="rounded border border-[#CBD5E1] bg-white px-2 py-1 text-[11px] font-bold"
+                              >
+                                <option value="">Select Zone...</option>
+                                {ALL_ZONES.map((z) => (
+                                  <option key={z} value={z}>
+                                    {ZONE_DISPLAY_NAMES[z]}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                disabled={!chosenZone}
+                                onClick={() => void handleAssignSingleUnassignedZone(job)}
+                                className="rounded bg-[#003B73] px-2 py-1 text-[11px] font-bold text-white hover:bg-[#002855] disabled:opacity-40 cursor-pointer"
+                              >
+                                Assign
+                              </button>
+                            </div>
+                          </td>
+                          <td className="px-2.5 py-2.5 text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-1">
                               <button
                                 type="button"
-                                disabled={rowLocked && !isAdmin}
                                 onClick={() => openEditJobModal(job)}
-                                className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] px-2 py-1 text-[11px] font-semibold text-[#003B73] hover:bg-[#EFF6FF] disabled:opacity-40"
+                                className="rounded border border-[#CBD5E1] px-2 py-1 text-[11px] font-semibold text-[#003B73] hover:bg-[#EFF6FF] cursor-pointer"
                               >
-                                <Edit3 className="h-3 w-3" /> Edit
+                                Edit
                               </button>
                               <button
                                 type="button"
-                                disabled={rowLocked && !isAdmin}
-                                onClick={() => void handleDeleteZoneJob(job)}
-                                className="rounded border border-red-200 p-1 text-[#D9232E] hover:bg-red-50 disabled:opacity-40"
-                                title={rowLocked ? 'Locked past 3:00 PM IST' : 'Delete job'}
+                                onClick={() => setDeleteTargetJob(job)}
+                                className="rounded border border-red-200 p-1 text-[#D9232E] hover:bg-red-50 cursor-pointer"
+                                title="Delete unassigned job"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -1272,17 +2257,17 @@ export function WorkshopSchedulePage({
             </div>
           </div>
 
-          {/* Frozen 3:00 PM IST Snapshots Register */}
+          {/* 5. SCHEDULE SNAPSHOTS REGISTER */}
           <div className="portal-card">
             <div className="card-hdr-orange flex items-center justify-between px-4 py-2.5 text-white">
               <div className="flex items-center gap-2">
                 <History className="h-4 w-4" />
                 <span className="text-xs font-bold uppercase tracking-wider">
-                  Immutable 3:00 PM IST Lock Snapshots ({snapshots.length})
+                  Schedule Audit Snapshots ({snapshots.length})
                 </span>
               </div>
               <span className="text-[11px] text-orange-100">
-                Point-in-time frozen audit snapshots captured automatically or via Admin manual lock
+                Point-in-time frozen audit snapshots captured via Admin manual lock
               </span>
             </div>
             <div className="overflow-x-auto">
@@ -1303,7 +2288,7 @@ export function WorkshopSchedulePage({
                   {snapshots.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="px-4 py-5 text-center text-[#64748B]">
-                        No frozen 3:00 PM IST snapshots captured for this filter yet.
+                        No frozen schedule snapshots captured for this filter yet.
                       </td>
                     </tr>
                   ) : (
@@ -1315,12 +2300,14 @@ export function WorkshopSchedulePage({
                         <td className="px-3 py-2 font-mono text-[11px]">{snap.lock_trigger}</td>
                         <td className="px-3 py-2 font-mono text-[11px]">{snap.locked_at_ist}</td>
                         <td className="px-3 py-2 font-mono">{snap.locked_by}</td>
-                        <td className="px-3 py-2 text-[#475569]">{snap.reason || 'Daily 3:00 PM IST Cutoff'}</td>
+                        <td className="px-3 py-2 text-[#475569]">
+                          {snap.reason || 'Manual Admin Snapshot'}
+                        </td>
                         <td className="px-3 py-2 text-right">
                           <button
                             type="button"
                             onClick={() => void handleInspectSnapshot(snap.id)}
-                            className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] px-2 py-1 text-[11px] font-semibold text-[#003B73] hover:bg-[#EFF6FF]"
+                            className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] px-2 py-1 text-[11px] font-semibold text-[#003B73] hover:bg-[#EFF6FF] cursor-pointer"
                           >
                             <Eye className="h-3 w-3" /> View Frozen Sheet
                           </button>
@@ -1344,14 +2331,17 @@ export function WorkshopSchedulePage({
                 { id: 'workshop', label: `Workshop Overhaul (${legacyState.workshopJobs.length})` },
                 { id: 'shifted', label: `Northshed Shifted (${legacyState.completedShifted.length})` },
                 { id: 'schedule', label: `Legacy Daily Sheet (${currentLegacySheet.jobs.length})` },
-                { id: 'actions', label: `Action Items & Improvements (${legacyState.actionItems.length})` },
+                {
+                  id: 'actions',
+                  label: `Action Items & Improvements (${legacyState.actionItems.length})`,
+                },
                 { id: 'audit', label: `Backup & Legacy Log (${legacyState.auditLog.length})` },
               ].map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => setLegacyTab(t.id as LegacyTab)}
-                  className={`rounded px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
+                  className={`rounded px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer ${
                     legacyTab === t.id
                       ? 'bg-[#003B73] text-white'
                       : 'border border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9]'
@@ -1376,7 +2366,7 @@ export function WorkshopSchedulePage({
               <button
                 type="button"
                 onClick={() => handleExportLegacyCsv(legacyTab)}
-                className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#334155] hover:bg-[#F1F5F9]"
+                className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#334155] hover:bg-[#F1F5F9] cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" /> CSV
               </button>
@@ -1394,7 +2384,7 @@ export function WorkshopSchedulePage({
                   <button
                     type="button"
                     onClick={handleAddLegacyWorkshopRow}
-                    className="inline-flex items-center gap-1 rounded bg-[#003B73] px-3 py-1.5 text-xs font-semibold text-white"
+                    className="inline-flex items-center gap-1 rounded bg-[#003B73] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" /> Add Workshop Job
                   </button>
@@ -1439,7 +2429,9 @@ export function WorkshopSchedulePage({
                             <td className="px-2 py-1.5">
                               <input
                                 value={row.equipment}
-                                onChange={(e) => handleLegacyWorkshopField(idx, 'equipment', e.target.value)}
+                                onChange={(e) =>
+                                  handleLegacyWorkshopField(idx, 'equipment', e.target.value)
+                                }
                                 className="w-28 rounded border border-[#CBD5E1] px-1.5 py-0.5 font-mono text-xs font-bold"
                               />
                             </td>
@@ -1501,7 +2493,7 @@ export function WorkshopSchedulePage({
                   <button
                     type="button"
                     onClick={handleAddLegacyShiftedRow}
-                    className="inline-flex items-center gap-1 rounded bg-[#003B73] px-3 py-1.5 text-xs font-semibold text-white"
+                    className="inline-flex items-center gap-1 rounded bg-[#003B73] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                   >
                     <Plus className="h-3.5 w-3.5" /> Add Shifted Entry
                   </button>
@@ -1676,7 +2668,8 @@ export function WorkshopSchedulePage({
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#CBD5E1] bg-[#F8FAFC] p-3">
                   <div className="text-xs text-[#334155]">
-                    Export or restore legacy Workshop Overhaul &amp; Northshed records (JSON) synced with SQLite.
+                    Export or restore legacy Workshop Overhaul &amp; Northshed records (JSON) synced with
+                    SQLite.
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
@@ -1688,14 +2681,14 @@ export function WorkshopSchedulePage({
                           'application/json',
                         )
                       }
-                      className="inline-flex items-center gap-1 rounded bg-[#003B73] px-3 py-1.5 text-xs font-semibold text-white"
+                      className="inline-flex items-center gap-1 rounded bg-[#003B73] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                     >
                       <FileJson className="h-3.5 w-3.5" /> Export JSON
                     </button>
                     <button
                       type="button"
                       onClick={() => jsonImportRef.current?.click()}
-                      className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#334155]"
+                      className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#334155] cursor-pointer"
                     >
                       <Upload className="h-3.5 w-3.5" /> Restore JSON
                     </button>
@@ -1710,10 +2703,13 @@ export function WorkshopSchedulePage({
                       <button
                         type="button"
                         onClick={() => {
-                          void persistLegacyState(cloneSeedWorkshopState(), 'Admin reset to seed baseline');
+                          void persistLegacyState(
+                            cloneSeedWorkshopState(),
+                            'Admin reset to seed baseline',
+                          );
                           setNotice({ type: 'ok', text: 'Reset legacy workshop data to baseline seed.' });
                         }}
-                        className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-[#D9232E]"
+                        className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-[#D9232E] cursor-pointer"
                       >
                         <RotateCcw className="h-3.5 w-3.5" /> Reset Seed
                       </button>
@@ -1751,108 +2747,198 @@ export function WorkshopSchedulePage({
         </div>
       )}
 
-      {/* ==================== MODAL: ADD / EDIT ZONE JOB ==================== */}
-      {jobModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/60 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-md border border-[#CBD5E1] bg-white shadow-2xl">
-            <div className="card-hdr-blue flex items-center justify-between px-4 py-3 text-white">
-              <h3 className="text-sm font-bold">
-                {editingJob
-                  ? `Edit ${ZONE_META[activeZone].label} Job #${editingJob.id}`
-                  : `Add Job — ${ZONE_META[activeZone].label} (${selectedDate})`}
-              </h3>
-              <button type="button" onClick={() => setJobModalOpen(false)}>
+      {/* ==================== TWO-STEP ADD / EDIT JOB MODAL ==================== */}
+      <TwoStepJobModal
+        open={jobModalOpen}
+        editingJob={editingJob}
+        defaultZone={activeZone}
+        defaultDate={selectedDate}
+        initialCategory={modalInitialCategory}
+        initialType={modalInitialType}
+        units={units}
+        onAddUnit={handleAddUnit}
+        onSave={handleSaveJobFromModal}
+        onClose={() => setJobModalOpen(false)}
+      />
+
+      {/* ==================== RESOURCE REQUIREMENT DETAILS REPORT MODAL ==================== */}
+      <ResourceDetailsModal
+        open={detailsModalOpen}
+        loading={detailsLoading}
+        rows={detailsRows}
+        metrics={detailsMetrics}
+        zoneFilter={resourceZoneFilter}
+        dateFilter={resourceDateFilter}
+        categoryFilter={resourceCategoryFilter}
+        onClose={() => setDetailsModalOpen(false)}
+      />
+
+      {/* ==================== MODAL: DELETE JOB CONFIRMATION ==================== */}
+      {deleteTargetJob && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/65 p-4">
+          <div className="w-full max-w-md rounded-md border border-[#CBD5E1] bg-white shadow-2xl">
+            <div className="card-hdr-crimson flex items-center justify-between px-4 py-3 text-white">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4" />
+                <h3 className="text-sm font-bold">Confirm Job Deletion</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeleteTargetJob(null)}
+                className="cursor-pointer"
+              >
                 <X className="h-4 w-4" />
               </button>
             </div>
-
-            <form onSubmit={handleSaveZoneJob} className="space-y-3 p-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="block text-xs">
-                  <span className="font-semibold text-[#334155]">Job Status *</span>
-                  <select
-                    value={jobFormStatus}
-                    onChange={(e) => setJobFormStatus(e.target.value)}
-                    className="mt-1 w-full rounded border border-[#CBD5E1] px-2.5 py-1.5 text-xs font-semibold"
-                  >
-                    {JOB_STATUSES.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                {activeColumns.map((col) => (
-                  <label key={col.key} className="block text-xs">
-                    <span className="font-semibold text-[#334155]">
-                      {col.label} {col.required ? '*' : ''}
-                    </span>
-                    {col.type === 'select' ? (
-                      <select
-                        required={col.required}
-                        value={jobFormData[col.key] ?? ''}
-                        onChange={(e) =>
-                          setJobFormData((prev) => ({ ...prev, [col.key]: e.target.value }))
-                        }
-                        className="mt-1 w-full rounded border border-[#CBD5E1] px-2.5 py-1.5 text-xs"
-                      >
-                        <option value="">-- Select --</option>
-                        {(col.options || []).map((opt) => (
-                          <option key={opt} value={opt}>
-                            {opt}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        type={col.type === 'number' ? 'number' : 'text'}
-                        required={col.required}
-                        value={jobFormData[col.key] ?? ''}
-                        onChange={(e) =>
-                          setJobFormData((prev) => ({ ...prev, [col.key]: e.target.value }))
-                        }
-                        className="mt-1 w-full rounded border border-[#CBD5E1] px-2.5 py-1.5 text-xs"
-                      />
-                    )}
-                  </label>
-                ))}
+            <div className="space-y-3 p-4 text-xs">
+              <p className="text-[#334155]">
+                Delete job <strong>#{deleteTargetJob.id}</strong> ({deleteTargetJob.unit_name}) from{' '}
+                <strong>{deleteTargetJob.zone}</strong>?
+              </p>
+              <div className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-[#0F172A]">
+                {deleteTargetJob.job_description}
               </div>
-
-              {(isCurrentDateLocked || editingJob?.lock_state === 'LOCKED') && (
-                <label className="block rounded border border-amber-300 bg-amber-50 p-3 text-xs">
-                  <span className="font-bold text-amber-900">
-                    Mandatory Administrator Override Reason (Schedule Locked Past 3:00 PM IST) *
-                  </span>
-                  <input
-                    type="text"
-                    required
-                    value={jobOverrideReason}
-                    onChange={(e) => setJobOverrideReason(e.target.value)}
-                    placeholder="Enter written justification for post-cutoff edit..."
-                    className="mt-1.5 w-full rounded border border-amber-300 bg-white px-2.5 py-1.5 text-xs"
-                  />
-                </label>
-              )}
-
-              <div className="flex justify-end gap-2 border-t border-[#E2E8F0] pt-3">
+              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setJobModalOpen(false)}
-                  className="rounded border border-[#CBD5E1] px-3 py-1.5 text-xs font-semibold text-[#475569]"
+                  onClick={() => setDeleteTargetJob(null)}
+                  className="rounded border border-[#CBD5E1] px-3 py-1.5 font-semibold text-[#475569] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
-                  type="submit"
-                  disabled={savingJob}
-                  className="inline-flex items-center gap-1 rounded bg-[#003B73] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#002855] disabled:opacity-50"
+                  type="button"
+                  disabled={deletingJob}
+                  onClick={() => void confirmDeleteJob()}
+                  className="rounded bg-[#D9232E] px-4 py-1.5 font-bold text-white hover:bg-[#b81b25] disabled:opacity-50 cursor-pointer"
                 >
-                  <Save className="h-3.5 w-3.5" />
-                  {savingJob ? 'Saving...' : 'Save Job'}
+                  {deletingJob ? 'Deleting...' : 'Confirm Delete'}
                 </button>
               </div>
-            </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== EXCEL SCHEDULE UPLOAD PREVIEW MODAL ==================== */}
+      <ExcelImportModal
+        open={excelModalOpen}
+        fileName={excelFileName}
+        workbook={excelWorkbook}
+        defaultDate={selectedDate}
+        importing={importingExcel}
+        onConfirmImport={handleConfirmExcelImport}
+        onClose={() => {
+          setExcelModalOpen(false);
+          setExcelWorkbook(null);
+        }}
+      />
+
+      {/* ==================== MODAL: RESTORE PENDING JOB CLASSIFICATION ==================== */}
+      {restoreTargetJob && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/65 p-4">
+          <div className="w-full max-w-md rounded-md border border-[#CBD5E1] bg-white shadow-2xl">
+            <div className="card-hdr-blue flex items-center justify-between px-4 py-3 text-white">
+              <h3 className="text-sm font-bold">Restore Pending Job to Schedule</h3>
+              <button
+                type="button"
+                onClick={() => setRestoreTargetJob(null)}
+                className="cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-4 text-xs">
+              <p className="text-[#334155]">
+                This imported Ongoing Pending job is currently awaiting classification. Select whether
+                to restore it to <strong>PLANNED</strong> or <strong>UNPLANNED</strong>:
+              </p>
+              <div className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-[#0F172A]">
+                <div className="font-bold text-[#003B73]">{restoreTargetJob.unit_name}</div>
+                <div className="mt-0.5">{restoreTargetJob.job_description}</div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {(['PLANNED', 'UNPLANNED'] as const).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setRestoreCategoryChoice(cat)}
+                    className={`rounded border px-3 py-2 text-xs font-extrabold cursor-pointer ${
+                      restoreCategoryChoice === cat
+                        ? 'border-[#003B73] bg-[#EFF6FF] text-[#003B73]'
+                        : 'border-[#CBD5E1] bg-white text-[#475569]'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setRestoreTargetJob(null)}
+                  className="rounded border border-[#CBD5E1] px-3 py-1.5 font-semibold text-[#475569] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={restoringJob}
+                  onClick={() =>
+                    void handleRestorePendingJob(restoreTargetJob, restoreCategoryChoice)
+                  }
+                  className="rounded bg-[#166653] px-4 py-1.5 font-bold text-white hover:bg-[#115041] disabled:opacity-50 cursor-pointer"
+                >
+                  {restoringJob ? 'Restoring...' : `Restore to ${restoreCategoryChoice}`}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: BULK ASSIGN CONFIRMATION ==================== */}
+      {bulkConfirmOpen && bulkTargetZone && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/65 p-4">
+          <div className="w-full max-w-md rounded-md border border-[#CBD5E1] bg-white shadow-2xl">
+            <div className="card-hdr-blue flex items-center justify-between px-4 py-3 text-white">
+              <h3 className="text-sm font-bold">Confirm Administrator Bulk Zone Assignment</h3>
+              <button
+                type="button"
+                onClick={() => setBulkConfirmOpen(false)}
+                className="cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-4 text-xs">
+              <p className="text-[#334155]">
+                Confirm assigning <strong>{selectedUnassignedIds.length}</strong> selected unassigned
+                job(s) to <strong>{ZONE_DISPLAY_NAMES[bulkTargetZone]}</strong>.
+              </p>
+              <p className="text-[11px] text-[#64748B]">
+                Only jobs marked Forklift = YES or Welder = YES will increment{' '}
+                {ZONE_DISPLAY_NAMES[bulkTargetZone]} resource totals; any NOT SPECIFIED records
+                will appear under awaiting confirmation.
+              </p>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setBulkConfirmOpen(false)}
+                  className="rounded border border-[#CBD5E1] px-3 py-1.5 font-semibold text-[#475569] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkAssigning}
+                  onClick={() => void handleExecuteBulkAssign()}
+                  className="rounded bg-[#003B73] px-4 py-1.5 font-bold text-white hover:bg-[#002855] disabled:opacity-50 cursor-pointer"
+                >
+                  {bulkAssigning ? 'Assigning...' : `Confirm Assign to ${ZONE_DISPLAY_NAMES[bulkTargetZone]}`}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -1863,20 +2949,22 @@ export function WorkshopSchedulePage({
           <div className="w-full max-w-md rounded-md border border-[#CBD5E1] bg-white shadow-2xl">
             <div className="card-hdr-crimson flex items-center justify-between px-4 py-3 text-white">
               <h3 className="text-sm font-bold">
-                Administrator Override — {ZONE_META[activeZone].label} ({selectedDate})
+                Administrator Override — {ZONE_META[activeZone].label} ({formatDisplayDate(selectedDate)})
               </h3>
-              <button type="button" onClick={() => setOverrideModalOpen(false)}>
+              <button type="button" onClick={() => setOverrideModalOpen(false)} className="cursor-pointer">
                 <X className="h-4 w-4" />
               </button>
             </div>
             <form onSubmit={handleSubmitAdminOverride} className="space-y-3 p-4 text-xs">
               <p className="text-[#475569]">
                 {overrideAction === 'UNLOCK'
-                  ? 'Unlocking overrides the 3:00 PM IST freeze and marks the zone OVERRIDDEN so authorized staff can update jobs.'
+                  ? 'Unlocking marks the zone OVERRIDDEN so all rows return to editable state.'
                   : 'Manual lock freezes all zone rows for this date and captures an immutable JSON snapshot.'}
               </p>
               <label className="block">
-                <span className="font-semibold text-[#334155]">Written Reason (Logged to Audit Trail) *</span>
+                <span className="font-semibold text-[#334155]">
+                  Written Reason (Logged to Audit Trail) *
+                </span>
                 <textarea
                   rows={3}
                   required
@@ -1890,14 +2978,14 @@ export function WorkshopSchedulePage({
                 <button
                   type="button"
                   onClick={() => setOverrideModalOpen(false)}
-                  className="rounded border border-[#CBD5E1] px-3 py-1.5 font-semibold text-[#475569]"
+                  className="rounded border border-[#CBD5E1] px-3 py-1.5 font-semibold text-[#475569] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingOverride}
-                  className="rounded bg-[#D9232E] px-4 py-1.5 font-semibold text-white hover:bg-[#b81b25]"
+                  className="rounded bg-[#D9232E] px-4 py-1.5 font-semibold text-white hover:bg-[#b81b25] cursor-pointer"
                 >
                   {savingOverride ? 'Applying...' : `Confirm ${overrideAction}`}
                 </button>
@@ -1907,7 +2995,7 @@ export function WorkshopSchedulePage({
         </div>
       )}
 
-      {/* ==================== MODAL: CUSTOM SCHEMA BUILDER (ZONE 2 & RUF) ==================== */}
+      {/* ==================== MODAL: CUSTOM SCHEMA BUILDER (ALL 6 ZONES) ==================== */}
       {schemaModalOpen && isAdmin && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/60 p-4">
           <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-md border border-[#CBD5E1] bg-white shadow-2xl">
@@ -1915,7 +3003,7 @@ export function WorkshopSchedulePage({
               <h3 className="text-sm font-bold">
                 Administrator Column Builder — {ZONE_META[activeZone].label}
               </h3>
-              <button type="button" onClick={() => setSchemaModalOpen(false)}>
+              <button type="button" onClick={() => setSchemaModalOpen(false)} className="cursor-pointer">
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -1937,7 +3025,7 @@ export function WorkshopSchedulePage({
                       },
                     ])
                   }
-                  className="inline-flex items-center gap-1 rounded bg-[#003B73] px-2.5 py-1 text-xs font-semibold text-white"
+                  className="inline-flex items-center gap-1 rounded bg-[#003B73] px-2.5 py-1 text-xs font-semibold text-white cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" /> Add Column
                 </button>
@@ -2004,7 +3092,7 @@ export function WorkshopSchedulePage({
                       onClick={() =>
                         setEditingColumns((prev) => prev.filter((_, i) => i !== idx))
                       }
-                      className="text-right text-[#D9232E] hover:underline sm:col-span-1"
+                      className="text-right text-[#D9232E] hover:underline sm:col-span-1 cursor-pointer"
                     >
                       Remove
                     </button>
@@ -2032,14 +3120,14 @@ export function WorkshopSchedulePage({
                 <button
                   type="button"
                   onClick={() => setSchemaModalOpen(false)}
-                  className="rounded border border-[#CBD5E1] px-3 py-1.5 font-semibold text-[#475569]"
+                  className="rounded border border-[#CBD5E1] px-3 py-1.5 font-semibold text-[#475569] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingSchema}
-                  className="rounded bg-[#166653] px-4 py-1.5 font-semibold text-white hover:bg-[#115041]"
+                  className="rounded bg-[#166653] px-4 py-1.5 font-semibold text-white hover:bg-[#115041] cursor-pointer"
                 >
                   {savingSchema ? 'Saving Schema...' : 'Save Column Schema'}
                 </button>
@@ -2059,17 +3147,18 @@ export function WorkshopSchedulePage({
                   Frozen Snapshot #{snapshotModal.id} — {snapshotModal.zone} ({snapshotModal.schedule_date})
                 </h3>
                 <p className="text-[11px] text-orange-100">
-                  Trigger: {snapshotModal.lock_trigger} • Locked at {snapshotModal.locked_at_ist} by {snapshotModal.locked_by}
+                  Trigger: {snapshotModal.lock_trigger} • Locked at {snapshotModal.locked_at_ist} by{' '}
+                  {snapshotModal.locked_by}
                 </p>
               </div>
-              <button type="button" onClick={() => setSnapshotModal(null)}>
+              <button type="button" onClick={() => setSnapshotModal(null)} className="cursor-pointer">
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="p-4">
               {snapshotModal.jobs.length === 0 ? (
                 <div className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-6 text-center text-xs text-[#64748B]">
-                  Zero jobs were logged at the 3:00 PM IST freeze timestamp.
+                  Zero jobs were logged at the snapshot timestamp.
                 </div>
               ) : (
                 <div className="overflow-x-auto rounded border border-[#CBD5E1]">
@@ -2077,18 +3166,29 @@ export function WorkshopSchedulePage({
                     <thead className="bg-[#003B73] text-[10px] font-bold uppercase text-white">
                       <tr>
                         <th className="px-2.5 py-2">ID</th>
+                        <th className="px-2.5 py-2">Unit</th>
+                        <th className="px-2.5 py-2">Job Description</th>
                         <th className="px-2.5 py-2">Status</th>
-                        <th className="px-2.5 py-2">Frozen Payload</th>
+                        <th className="px-2.5 py-2">Forklift / Welder</th>
                         <th className="px-2.5 py-2">Updated By</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E2E8F0]">
                       {snapshotModal.jobs.map((row, idx) => (
                         <tr key={idx}>
-                          <td className="px-2.5 py-2 font-mono font-bold">{String(row.id ?? idx + 1)}</td>
+                          <td className="px-2.5 py-2 font-mono font-bold">
+                            {String(row.id ?? idx + 1)}
+                          </td>
+                          <td className="px-2.5 py-2 font-semibold">
+                            {String(row.unit_name ?? '—')}
+                          </td>
+                          <td className="px-2.5 py-2">
+                            {String(row.job_description ?? row.row_data_json ?? JSON.stringify(row))}
+                          </td>
                           <td className="px-2.5 py-2 font-semibold">{String(row.status ?? '—')}</td>
                           <td className="px-2.5 py-2 font-mono text-[11px]">
-                            {String(row.row_data_json ?? JSON.stringify(row))}
+                            F:{String(row.forklift_required ?? '—')} · W:
+                            {String(row.welder_required ?? '—')}
                           </td>
                           <td className="px-2.5 py-2 font-mono">{String(row.updated_by ?? '—')}</td>
                         </tr>
@@ -2108,20 +3208,20 @@ export function WorkshopSchedulePage({
           <div className="max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-md border border-[#CBD5E1] bg-white p-6 shadow-2xl print:max-h-none print:border-0 print:shadow-none">
             <div className="mb-4 flex items-center justify-between border-b border-[#CBD5E1] pb-3 print:hidden">
               <span className="text-sm font-bold text-[#003B73]">
-                Print Preview — {ZONE_META[activeZone].label} ({selectedDate})
+                Print Preview — {ZONE_META[activeZone].label} ({formatDisplayDate(selectedDate)})
               </span>
               <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1 rounded bg-[#003B73] px-3 py-1.5 text-xs font-semibold text-white"
+                  className="inline-flex items-center gap-1 rounded bg-[#003B73] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                 >
                   <Printer className="h-3.5 w-3.5" /> Print / PDF
                 </button>
                 <button
                   type="button"
                   onClick={() => setPrintOpen(false)}
-                  className="rounded border border-[#CBD5E1] px-3 py-1.5 text-xs font-semibold"
+                  className="rounded border border-[#CBD5E1] px-3 py-1.5 text-xs font-semibold cursor-pointer"
                 >
                   Close
                 </button>
@@ -2134,31 +3234,49 @@ export function WorkshopSchedulePage({
                   HPCL Visakh Refinery — Rotary Maintenance Daily Schedule ({WORKSHOP_DOC_NUMBER})
                 </div>
                 <h2 className="text-base font-extrabold text-[#003B73]">
-                  {ZONE_META[activeZone].label} • Date: {selectedDate} ({rangeMode.toUpperCase()}) • Cutoff: {WORKSHOP_CUTOFF_LABEL}
+                  {ZONE_META[activeZone].label} • Date: {formatDisplayDate(selectedDate)} (
+                  {rangeMode.toUpperCase()})
                 </h2>
               </div>
               <table className="w-full border-collapse border border-[#CBD5E1] text-[11px]">
                 <thead>
                   <tr className="bg-[#F1F5F9]">
-                    <th className="border border-[#CBD5E1] px-2 py-1 text-left">Date</th>
-                    <th className="border border-[#CBD5E1] px-2 py-1 text-left">Status</th>
-                    {activeColumns.map((col) => (
-                      <th key={col.key} className="border border-[#CBD5E1] px-2 py-1 text-left">
-                        {col.label}
-                      </th>
-                    ))}
+                    <th className="border border-[#CBD5E1] px-2 py-1 text-left">S.No</th>
+                    <th className="border border-[#CBD5E1] px-2 py-1 text-left">Category</th>
+                    <th className="border border-[#CBD5E1] px-2 py-1 text-left">Unit</th>
+                    <th className="border border-[#CBD5E1] px-2 py-1 text-left">Work Order No.</th>
+                    <th className="border border-[#CBD5E1] px-2 py-1 text-left">Job Description</th>
+                    <th className="border border-[#CBD5E1] px-2 py-1 text-left">Status / Remarks</th>
+                    <th className="border border-[#CBD5E1] px-2 py-1 text-left">Forklift</th>
+                    <th className="border border-[#CBD5E1] px-2 py-1 text-left">Welder</th>
+                    <th className="border border-[#CBD5E1] px-2 py-1 text-left">Contractor</th>
+                    <th className="border border-[#CBD5E1] px-2 py-1 text-left">New / Continued</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredZoneJobs.map((j) => (
+                  {filteredZoneJobs.map((j, idx) => (
                     <tr key={j.id}>
-                      <td className="border border-[#CBD5E1] px-2 py-1 font-mono">{j.schedule_date}</td>
-                      <td className="border border-[#CBD5E1] px-2 py-1 font-bold">{j.status}</td>
-                      {activeColumns.map((col) => (
-                        <td key={col.key} className="border border-[#CBD5E1] px-2 py-1">
-                          {j.rowData[col.key] || '—'}
-                        </td>
-                      ))}
+                      <td className="border border-[#CBD5E1] px-2 py-1 font-mono">{idx + 1}</td>
+                      <td className="border border-[#CBD5E1] px-2 py-1 font-semibold">
+                        {Number(j.is_ongoing_pending) === 1 ? 'ONGOING PENDING' : j.job_category}
+                      </td>
+                      <td className="border border-[#CBD5E1] px-2 py-1 font-bold">{j.unit_name}</td>
+                      <td className="border border-[#CBD5E1] px-2 py-1 font-mono">
+                        {j.work_order_no || '—'}
+                      </td>
+                      <td className="border border-[#CBD5E1] px-2 py-1">{j.job_description}</td>
+                      <td className="border border-[#CBD5E1] px-2 py-1">
+                        <strong>{j.status}</strong>
+                        {j.progress_remarks ? ` — ${j.progress_remarks}` : ''}
+                      </td>
+                      <td className="border border-[#CBD5E1] px-2 py-1 font-bold">
+                        {j.forklift_required}
+                      </td>
+                      <td className="border border-[#CBD5E1] px-2 py-1 font-bold">
+                        {j.welder_required}
+                      </td>
+                      <td className="border border-[#CBD5E1] px-2 py-1">{j.contractor || '—'}</td>
+                      <td className="border border-[#CBD5E1] px-2 py-1">{j.job_type}</td>
                     </tr>
                   ))}
                 </tbody>

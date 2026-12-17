@@ -1,0 +1,37 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.650
+MWP-MOT-01, HT (6.6kV / 3.3kV) & LT (415V) Induction Motors Mechanical PM Checks.
+
+00:00:06.650 --> 00:00:09.930
+Bearing Sound, Vibration & Grease Purge.
+
+00:00:09.930 --> 00:00:17.240
+Check SPM/ultrasonic bearing noise & tri-axial vibration; open lower grease relief drain,
+
+00:00:17.240 --> 00:00:23.970
+purge metered lithium-complex grease on running LT motors, and check HT oil rings.
+
+00:00:23.970 --> 00:00:27.040
+NDE Bearing Insulation & Air Gap.
+
+00:00:27.040 --> 00:00:29.380
+On HT motors (>= 3.3 kV),
+
+00:00:29.380 --> 00:00:43.090
+test NDE ceramic/PEEK insulation resistance (> 10 MΩ) to prevent shaft-current bearing fluting and log 4-quadrant stator/rotor air gap within ±10%.
+
+00:00:43.090 --> 00:00:51.670
+Hold Point: Never bridge NDE insulated housing with uninsulated RTD conduit or ground strap!
+
+00:00:51.670 --> 00:00:54.620
+Ex-d Flamepath & Solo Uncoupled Run.
+
+00:00:54.620 --> 00:01:03.310
+Verify hazardous-area Ex-d spigot flamepaths free of corrosion/paint, check cooling fan cowling clearance,
+
+00:01:03.310 --> 00:01:08.720
+and run solo uncoupled 2-hour bearing soak before laser alignment.
+
+00:01:08.720 --> 00:01:18.070
+Key safety note: Confirm electrical rack-out, earth switch ON, and discharge HV capacitance before terminal check.
