@@ -198,16 +198,9 @@ function ResourceBadge({
       </span>
     );
   }
-  if (value === 'NO') {
-    return (
-      <span className="inline-block rounded border border-[#CBD5E1] bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-bold uppercase text-[#475569]">
-        NO
-      </span>
-    );
-  }
   return (
-    <span className="inline-block rounded border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[10px] font-bold uppercase text-[#B45309]">
-      NOT SPECIFIED
+    <span className="inline-block rounded border border-[#CBD5E1] bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-bold text-[#475569]">
+      –
     </span>
   );
 }

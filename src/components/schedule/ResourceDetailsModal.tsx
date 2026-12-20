@@ -228,12 +228,10 @@ export function ResourceDetailsModal({
                           className={`inline-block rounded border px-2 py-0.5 text-[10px] font-bold ${
                             r.forklift_required === 'YES'
                               ? 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]'
-                              : r.forklift_required === 'NO'
-                                ? 'border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]'
-                                : 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]'
+                              : 'border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]'
                           }`}
                         >
-                          {r.forklift_required}
+                          {r.forklift_required === 'YES' ? 'YES' : '–'}
                         </span>
                       </td>
                       <td className="px-2.5 py-2">
@@ -241,12 +239,10 @@ export function ResourceDetailsModal({
                           className={`inline-block rounded border px-2 py-0.5 text-[10px] font-bold ${
                             r.welder_required === 'YES'
                               ? 'border-[#BBF7D0] bg-[#ECFDF5] text-[#15803D]'
-                              : r.welder_required === 'NO'
-                                ? 'border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]'
-                                : 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]'
+                              : 'border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]'
                           }`}
                         >
-                          {r.welder_required}
+                          {r.welder_required === 'YES' ? 'YES' : '–'}
                         </span>
                       </td>
                       <td className="px-2.5 py-2">{r.contractor || '—'}</td>
