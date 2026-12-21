@@ -25,6 +25,7 @@ import { WorkshopSchedulePage } from './components/pages/WorkshopSchedulePage';
 import WorkshopReliabilityPage from './components/pages/WorkshopReliabilityPage';
 import { OverhaulingLibraryPage } from './components/pages/OverhaulingLibraryPage';
 import AuditTrailPage from './components/pages/AuditTrailPage';
+import { RotaryPlanningPage } from './components/pages/RotaryPlanningPage';
 import type {
   MwpVideoItem,
   RotaryEquipmentSpec,
@@ -63,6 +64,7 @@ const VALID_ROUTES: AppRoute[] = [
   '/spares',
   '/studio3d',
   '/workshop',
+  '/planning',
   '/reliability',
   '/overhauling-library',
   '/audit',
@@ -79,6 +81,7 @@ const LEGACY_HASH_MAP: Record<string, AppRoute> = {
   'equipment-demos': '/equipment-demos',
   'add-videos': '/add-videos',
   workshop: '/workshop',
+  planning: '/planning',
   reliability: '/reliability',
   'overhauling-library': '/overhauling-library',
   audit: '/audit',
@@ -628,6 +631,15 @@ export default function App() {
             initialQuery={queryText}
             onNavigate={navigateRoute}
           />
+        )}
+
+        {locationState.route === '/planning' && (
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-5">
+            <RotaryPlanningPage
+              authSession={authSession}
+              onNavigate={navigateRoute}
+            />
+          </div>
         )}
 
         {locationState.route === '/audit' && (

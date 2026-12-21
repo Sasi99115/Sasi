@@ -12,6 +12,8 @@ import {
 import type { AppRoute, AuditLogRow, AuthSession } from '../../types/rotary';
 import { apiRequest } from '../../utils/apiClient';
 import { escapeCsvCell, triggerTextDownload } from '../../utils/workshopStorage';
+import { WorkshopAdminPanel } from '../workshop/WorkshopAdminPanel';
+import { PlanningAdminPanel } from '../planning/PlanningAdminPanel';
 
 interface AuditTrailPageProps {
   authSession: AuthSession | null;
@@ -31,6 +33,13 @@ const AUDIT_MODULES = [
   'RELIABILITY_REPORT',
   'ZONE_SCHEDULING',
   'OVERHAULING_LIBRARY',
+  'WORKSHOP_AUTH',
+  'WORKSHOP_REPORT',
+  'WORKSHOP_BLOCKS',
+  'BLOCK_REQUESTS',
+  'WORKSHOP_ADMIN',
+  'WORKSHOP_TRACKERS',
+  'ROTARY_PLANNING',
 ];
 
 function prettyJson(raw: string | null): string {
@@ -51,6 +60,7 @@ export default function AuditTrailPage({ authSession, onNavigate }: AuditTrailPa
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [inspectRow, setInspectRow] = useState<AuditLogRow | null>(null);
+  const [adminTab, setAdminTab] = useState<'audit' | 'workshop_admin' | 'planning_admin'>('audit');
 
   const isAdmin = authSession?.role === 'ADMINISTRATOR';
 
@@ -89,6 +99,7 @@ export default function AuditTrailPage({ authSession, onNavigate }: AuditTrailPa
       'Timestamp (IST)',
       'Timestamp (UTC)',
       'Employee ID (Session-Attributed)',
+      'User Role',
       'Session ID',
       'Module',
       'Action',
@@ -106,6 +117,7 @@ export default function AuditTrailPage({ authSession, onNavigate }: AuditTrailPa
           e.timestamp_ist,
           e.timestamp_utc,
           e.employee_id,
+          e.user_role || '',
           e.session_id || '',
           e.module,
           e.action,
@@ -193,6 +205,48 @@ export default function AuditTrailPage({ authSession, onNavigate }: AuditTrailPa
           </div>
         ) : (
           <>
+            <div className="flex flex-wrap items-center gap-2 border-b border-[#CBD5E1] pb-2">
+              <button
+                type="button"
+                onClick={() => setAdminTab('audit')}
+                className={`rounded px-4 py-2 text-xs font-extrabold uppercase tracking-wider cursor-pointer ${
+                  adminTab === 'audit'
+                    ? 'bg-[#003B73] text-white'
+                    : 'border border-[#CBD5E1] bg-white text-[#334155] hover:bg-slate-50'
+                }`}
+              >
+                System Audit Trail
+              </button>
+              <button
+                type="button"
+                onClick={() => setAdminTab('workshop_admin')}
+                className={`rounded px-4 py-2 text-xs font-extrabold uppercase tracking-wider cursor-pointer ${
+                  adminTab === 'workshop_admin'
+                    ? 'bg-[#D9232E] text-white'
+                    : 'border border-[#CBD5E1] bg-white text-[#334155] hover:bg-slate-50'
+                }`}
+              >
+                WORKSHOP REPORT ADMINISTRATION
+              </button>
+              <button
+                type="button"
+                onClick={() => setAdminTab('planning_admin')}
+                className={`rounded px-4 py-2 text-xs font-extrabold uppercase tracking-wider cursor-pointer ${
+                  adminTab === 'planning_admin'
+                    ? 'bg-[#166653] text-white'
+                    : 'border border-[#CBD5E1] bg-white text-[#334155] hover:bg-slate-50'
+                }`}
+              >
+                ROTARY PLANNING ADMINISTRATION
+              </button>
+            </div>
+
+            {adminTab === 'workshop_admin' && authSession ? (
+              <WorkshopAdminPanel authSession={authSession} onNavigate={onNavigate} />
+            ) : adminTab === 'planning_admin' && authSession ? (
+              <PlanningAdminPanel authSession={authSession} />
+            ) : (
+              <>
             {securityNotice && (
               <div className="portal-card p-3.5 bg-amber-50 border-amber-300 text-xs text-amber-950 flex items-start gap-2">
                 <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
@@ -270,6 +324,7 @@ export default function AuditTrailPage({ authSession, onNavigate }: AuditTrailPa
                     <tr className="bg-slate-100 text-[#003B73] text-left">
                       <th className="p-2 border border-[#CBD5E1]">Timestamp (IST)</th>
                       <th className="p-2 border border-[#CBD5E1]">Employee ID</th>
+                      <th className="p-2 border border-[#CBD5E1]">User Role</th>
                       <th className="p-2 border border-[#CBD5E1]">Session ID</th>
                       <th className="p-2 border border-[#CBD5E1]">Module</th>
                       <th className="p-2 border border-[#CBD5E1]">Action</th>
@@ -281,7 +336,7 @@ export default function AuditTrailPage({ authSession, onNavigate }: AuditTrailPa
                   <tbody>
                     {entries.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="p-6 text-center text-slate-500">
+                        <td colSpan={9} className="p-6 text-center text-slate-500">
                           No audit log events match the active filters.
                         </td>
                       </tr>
@@ -293,6 +348,9 @@ export default function AuditTrailPage({ authSession, onNavigate }: AuditTrailPa
                           </td>
                           <td className="p-2 border border-[#CBD5E1] font-mono font-bold text-[#003B73]">
                             {row.employee_id}
+                          </td>
+                          <td className="p-2 border border-[#CBD5E1] font-mono text-[10px] font-bold">
+                            {row.user_role || 'ADMINISTRATOR'}
                           </td>
                           <td className="p-2 border border-[#CBD5E1] font-mono text-[11px] text-slate-500">
                             {row.session_id ? `${row.session_id.slice(0, 12)}…` : '—'}
@@ -333,6 +391,8 @@ export default function AuditTrailPage({ authSession, onNavigate }: AuditTrailPa
                 </table>
               </div>
             </div>
+              </>
+            )}
           </>
         )}
       </div>

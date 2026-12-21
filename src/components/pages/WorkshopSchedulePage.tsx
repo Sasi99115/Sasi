@@ -47,6 +47,7 @@ import type {
   ScheduleJobType,
   ScheduleUnitItem,
   SnapshotRow,
+  WorkshopEditSession,
   WorkshopState,
   ZoneJobRow,
   ZoneKey,
@@ -77,6 +78,12 @@ import {
   downloadExcelScheduleTemplate,
   type ParsedExcelScheduleRow,
 } from '../schedule/ExcelImportModal';
+import { WorkshopInchargeLoginModal } from '../workshop/WorkshopInchargeLoginModal';
+import { WorkshopBlockRegisterPanel } from '../workshop/WorkshopBlockRegisterPanel';
+import { WorkshopBlockRequestsPanel } from '../workshop/WorkshopBlockRequestsPanel';
+import { WorkshopSummaryDashboardPanel } from '../workshop/WorkshopSummaryDashboardPanel';
+import { WorkshopMonthlyDashboardPanel } from '../workshop/WorkshopMonthlyDashboardPanel';
+import { WorkshopMtbfRegisterPanel } from '../workshop/WorkshopMtbfRegisterPanel';
 
 interface WorkshopSchedulePageProps {
   authSession: AuthSession | null;
@@ -156,7 +163,17 @@ const EMPTY_METRICS: ResourceDashboardMetrics = {
 
 type TopMode = 'zones' | 'legacy';
 type RangeMode = 'daily' | 'weekly' | 'monthly';
-type LegacyTab = 'schedule' | 'workshop' | 'shifted' | 'actions' | 'audit';
+type LegacyTab =
+  | 'dashboard'
+  | 'monthly'
+  | 'mtbf'
+  | 'workshop'
+  | 'blocks'
+  | 'requests'
+  | 'shifted'
+  | 'schedule'
+  | 'actions'
+  | 'audit';
 
 function addDaysIso(isoDate: string, delta: number): string {
   const [y, m, d] = isoDate.split('-').map(Number);
@@ -1115,9 +1132,9 @@ export function WorkshopSchedulePage({
     </div>
   );
 
-  // ---------------- MODE B: LEGACY WORKSHOP TRACKERS ----------------
+  // ---------------- MODE B: DAILY WORKSHOP REPORT (DISPLAY / CHANGE ACCESS CONTROL) ----------------
   const [legacyState, setLegacyState] = useState<WorkshopState>(() => loadWorkshopState());
-  const [legacyTab, setLegacyTab] = useState<LegacyTab>('workshop');
+  const [legacyTab, setLegacyTab] = useState<LegacyTab>('dashboard');
   const [legacySearch, setLegacySearch] = useState('');
   const [selectedLegacyDate, setSelectedLegacyDate] = useState<string>(() => {
     const dates = sortScheduleDatesDesc(Object.keys(loadWorkshopState().schedules));
@@ -1127,9 +1144,79 @@ export function WorkshopSchedulePage({
   const legacyLoadedFromServer = useRef(false);
   const jsonImportRef = useRef<HTMLInputElement | null>(null);
 
+  // Strict in-memory Workshop Incharge CHANGE-mode session (never stored in localStorage/sessionStorage)
+  const [workshopMode, setWorkshopMode] = useState<'display' | 'change'>('display');
+  const [workshopEditSession, setWorkshopEditSession] = useState<WorkshopEditSession | null>(null);
+  const [workshopLoginOpen, setWorkshopLoginOpen] = useState(false);
+  const [workshopBlockSummary, setWorkshopBlockSummary] = useState({ total: 43, occupied: 0, available: 43 });
+  const [workshopReqCounts, setWorkshopReqCounts] = useState<Record<string, number>>({ ALL: 0 });
+  const editSessionRef = useRef<WorkshopEditSession | null>(null);
+  editSessionRef.current = workshopEditSession;
+
+  const canEditWorkshop =
+    workshopMode === 'change' &&
+    workshopEditSession !== null &&
+    Date.now() < workshopEditSession.expiresAt;
+  const workshopActorId = canEditWorkshop ? workshopEditSession!.employeeId : actorId;
+  const workshopEditToken = canEditWorkshop ? workshopEditSession!.token : null;
+
+  const revokeWorkshopEditSession = useCallback(async (sessionToRevoke: WorkshopEditSession | null) => {
+    if (!sessionToRevoke) return;
+    try {
+      await fetch('/api/auth/workshop-incharge/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${sessionToRevoke.token}` },
+      });
+    } catch {
+      // Already clearing client-side state
+    }
+  }, []);
+
+  const handleReturnToDisplay = useCallback(async () => {
+    const active = editSessionRef.current;
+    setWorkshopMode('display');
+    setWorkshopEditSession(null);
+    await revokeWorkshopEditSession(active);
+    setNotice({ type: 'ok', text: 'Returned to DISPLAY (read-only) mode. Editing session closed.' });
+  }, [revokeWorkshopEditSession]);
+
+  // Terminate CHANGE mode automatically on portal logout / account switch
+  useEffect(() => {
+    if (!authSession?.token) {
+      const active = editSessionRef.current;
+      setWorkshopMode('display');
+      setWorkshopEditSession(null);
+      void revokeWorkshopEditSession(active);
+    }
+  }, [authSession?.token, authSession?.employeeId, revokeWorkshopEditSession]);
+
+  // Revoke Workshop edit session on unmount
+  useEffect(() => {
+    return () => {
+      if (editSessionRef.current) {
+        void revokeWorkshopEditSession(editSessionRef.current);
+      }
+    };
+  }, [revokeWorkshopEditSession]);
+
+  // Auto-expire Workshop edit session if TTL elapses
+  useEffect(() => {
+    if (!workshopEditSession) return;
+    const msLeft = workshopEditSession.expiresAt - Date.now();
+    if (msLeft <= 0) {
+      void handleReturnToDisplay();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void handleReturnToDisplay();
+    }, Math.min(msLeft, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [handleReturnToDisplay, workshopEditSession]);
+
   useEffect(() => {
     let active = true;
-    apiRequest<{ state: WorkshopState | null }>('/api/workshop/legacy', authSession?.token)
+    const token = workshopEditSession?.token || authSession?.token;
+    apiRequest<{ state: WorkshopState | null }>('/api/workshop/legacy', token)
       .then((res) => {
         if (!active || !res.state || !res.state.schedules) return;
         setLegacyState(res.state);
@@ -1139,24 +1226,58 @@ export function WorkshopSchedulePage({
         legacyLoadedFromServer.current = true;
       })
       .catch(() => {
-        // Keep localStorage fallback
+        // Keep local fallback for display
       });
     return () => {
       active = false;
     };
-  }, [authSession?.token]);
+  }, [authSession?.token, workshopEditSession?.token]);
+
+  useEffect(() => {
+    const token = workshopEditSession?.token || authSession?.token;
+    if (!token) return;
+    let active = true;
+    Promise.all([
+      apiRequest<{ summary: { total: number; occupied: number; available: number } }>(
+        '/api/workshop/blocks',
+        token,
+      ),
+      apiRequest<{ counts: Record<string, number> }>('/api/workshop/block-requests', token),
+    ])
+      .then(([bRes, rRes]) => {
+        if (!active) return;
+        if (bRes.summary) setWorkshopBlockSummary(bRes.summary);
+        if (rRes.counts) setWorkshopReqCounts(rRes.counts);
+      })
+      .catch(() => {
+        // Summary stays current
+      });
+    return () => {
+      active = false;
+    };
+  }, [authSession?.token, workshopEditSession?.token]);
 
   const persistLegacyState = async (next: WorkshopState, auditNote?: string) => {
+    if (!canEditWorkshop || !workshopEditToken) {
+      setNotice({
+        type: 'err',
+        text: 'Daily Workshop Report is in DISPLAY (read-only) mode. Authenticate via CHANGE to edit.',
+      });
+      return;
+    }
     setLegacyState(next);
     saveWorkshopState(next);
     setSyncingLegacy(true);
     try {
-      await apiRequest('/api/workshop/legacy', authSession?.token, {
+      await apiRequest('/api/workshop/legacy', workshopEditToken, {
         method: 'PUT',
-        body: { state: next, note: auditNote || 'Workshop tracker update' },
+        body: { state: next, note: auditNote || 'Daily Workshop Report update' },
       });
-    } catch {
-      // Offline / transient save already stored locally
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Unable to save Daily Workshop Report changes.',
+      });
     } finally {
       setSyncingLegacy(false);
     }
@@ -1181,6 +1302,7 @@ export function WorkshopSchedulePage({
     field: keyof (typeof currentLegacySheet.jobs)[number],
     val: string,
   ) => {
+    if (!canEditWorkshop) return;
     const nextJobs = currentLegacySheet.jobs.map((row, i) =>
       i === idx ? { ...row, [field]: val } : row,
     );
@@ -1192,8 +1314,8 @@ export function WorkshopSchedulePage({
       },
       auditLog: [
         makeAuditEntry(
-          actorId,
-          `Legacy Schedule (${selectedLegacyDate})`,
+          workshopActorId,
+          `Daily Workshop Sheet (${selectedLegacyDate})`,
           currentLegacySheet.jobs[idx]?.woNos || `Row ${idx + 1}`,
           String(currentLegacySheet.jobs[idx]?.[field] ?? ''),
           val,
@@ -1210,6 +1332,7 @@ export function WorkshopSchedulePage({
     field: keyof (typeof legacyState.workshopJobs)[number],
     val: string,
   ) => {
+    if (!canEditWorkshop) return;
     const nextRows = legacyState.workshopJobs.map((row, i) =>
       i === idx ? { ...row, [field]: val } : row,
     );
@@ -1218,7 +1341,7 @@ export function WorkshopSchedulePage({
       workshopJobs: nextRows,
       auditLog: [
         makeAuditEntry(
-          actorId,
+          workshopActorId,
           'Workshop Overhaul',
           legacyState.workshopJobs[idx]?.equipment || `Row ${idx + 1}`,
           String(legacyState.workshopJobs[idx]?.[field] ?? ''),
@@ -1232,6 +1355,7 @@ export function WorkshopSchedulePage({
   };
 
   const handleAddLegacyWorkshopRow = () => {
+    if (!canEditWorkshop) return;
     const nextRows = [
       {
         block: `B-${legacyState.workshopJobs.length + 1}`,
@@ -1254,15 +1378,40 @@ export function WorkshopSchedulePage({
         status: 'Ongoing',
         remarks: '',
         planType: 'Planned',
-        jobEngg: actorId,
-        planner: actorId,
+        jobEngg: workshopActorId,
+        planner: workshopActorId,
       },
       ...legacyState.workshopJobs,
     ];
     void persistLegacyState({ ...legacyState, workshopJobs: nextRows }, 'Added workshop overhaul row');
   };
 
+  const handleDeleteLegacyWorkshopRow = (idx: number) => {
+    if (!canEditWorkshop) return;
+    const target = legacyState.workshopJobs[idx];
+    const nextRows = legacyState.workshopJobs.filter((_, i) => i !== idx);
+    void persistLegacyState(
+      {
+        ...legacyState,
+        workshopJobs: nextRows,
+        auditLog: [
+          makeAuditEntry(
+            workshopActorId,
+            'Workshop Overhaul',
+            target?.equipment || `Row ${idx + 1}`,
+            target?.block || '',
+            'DELETED',
+            'Deleted workshop overhaul row',
+          ),
+          ...legacyState.auditLog.slice(0, 149),
+        ],
+      },
+      `Deleted workshop overhaul ${target?.equipment || idx + 1}`,
+    );
+  };
+
   const handleAddLegacyShiftedRow = () => {
+    if (!canEditWorkshop) return;
     const nextRows = [
       {
         sno: String(legacyState.completedShifted.length + 1),
@@ -1277,7 +1426,7 @@ export function WorkshopSchedulePage({
         bay: 'Northshed Bay',
         days: '3',
         agency: 'In-House',
-        engg: actorId,
+        engg: workshopActorId,
         status: 'Shifted',
         remarks: '',
       },
@@ -1287,6 +1436,41 @@ export function WorkshopSchedulePage({
       { ...legacyState, completedShifted: nextRows },
       'Added Northshed shifted entry',
     );
+  };
+
+  const handleAddActionItem = () => {
+    if (!canEditWorkshop) return;
+    const next: WorkshopState = {
+      ...legacyState,
+      actionItems: [
+        {
+          point: 'New workshop action item',
+          target: selectedDate || '',
+          resp: 'Workshop Supervisor',
+          remarks: '',
+        },
+        ...legacyState.actionItems,
+      ],
+    };
+    void persistLegacyState(next, 'Added workshop action item');
+  };
+
+  const handleAddImprovement = () => {
+    if (!canEditWorkshop) return;
+    const next: WorkshopState = {
+      ...legacyState,
+      improvements: [
+        {
+          area: 'Workshop Area',
+          status: 'In Progress',
+          activity: 'Describe workshop improvement / Kaizen activity',
+          resp: workshopActorId,
+          remarks: '',
+        },
+        ...legacyState.improvements,
+      ],
+    };
+    void persistLegacyState(next, 'Added workshop improvement');
   };
 
   const handleExportLegacyCsv = (kind: LegacyTab) => {
@@ -1367,27 +1551,28 @@ export function WorkshopSchedulePage({
       ];
       const lines = [
         headers.map(escapeCsvCell).join(','),
-        ...legacyState.completedShifted.map((r) =>
-          [
-            r.sno,
-            r.dateIn,
-            r.woNo,
-            r.unit,
-            r.eqpt,
-            r.service,
-            r.job,
-            r.compDate,
-            r.shiftDate,
-            r.bay,
-            r.days,
-            r.agency,
-            r.engg,
-            r.status,
-            r.remarks,
+        ...legacyState.completedShifted.map((r) => {
+          const rec = r as unknown as Record<string, string>;
+          return [
+            rec.sno || '',
+            rec.dateIn || '',
+            rec.woNo || '',
+            rec.unit || '',
+            rec.equipment || rec.eqpt || '',
+            rec.service || '',
+            rec.job || '',
+            rec.compDate || rec.etc || '',
+            rec.shiftDate || '',
+            rec.block || rec.bay || '',
+            rec.days || '',
+            rec.agency || '',
+            rec.jobEngg || rec.engg || '',
+            rec.status || '',
+            rec.remarks || '',
           ]
             .map(escapeCsvCell)
-            .join(','),
-        ),
+            .join(',');
+        }),
       ];
       triggerTextDownload('Northshed_Completed_Shifted.csv', lines.join('\n'), 'text/csv;charset=utf-8;');
     } else {
@@ -1504,7 +1689,7 @@ export function WorkshopSchedulePage({
                   mode === 'legacy' ? 'bg-white text-[#003B73]' : 'text-blue-100 hover:text-white'
                 }`}
               >
-                Workshop Overhaul &amp; Northshed
+                Daily Workshop Report
               </button>
             </div>
           </div>
@@ -2315,427 +2500,774 @@ export function WorkshopSchedulePage({
         </div>
       )}
 
-      {/* ==================== MODE B: LEGACY WORKSHOP & NORTHSHED ==================== */}
+      {/* ==================== MODE B: DAILY WORKSHOP REPORT (DISPLAY / CHANGE ACCESS CONTROL) ==================== */}
       {mode === 'legacy' && (
-        <div className="portal-card">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#CBD5E1] bg-[#F8FAFC] px-4 py-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {[
-                { id: 'workshop', label: `Workshop Overhaul (${legacyState.workshopJobs.length})` },
-                { id: 'shifted', label: `Northshed Shifted (${legacyState.completedShifted.length})` },
-                { id: 'schedule', label: `Legacy Daily Sheet (${currentLegacySheet.jobs.length})` },
-                {
-                  id: 'actions',
-                  label: `Action Items & Improvements (${legacyState.actionItems.length})`,
-                },
-                { id: 'audit', label: `Backup & Legacy Log (${legacyState.auditLog.length})` },
-              ].map((t) => (
+        <div className="space-y-4">
+          {/* Prominent DISPLAY / CHANGE Access Control Header */}
+          <div className="portal-card overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-[#003B73] px-4 py-3 text-white">
+              <div>
+                <h2 className="text-base font-extrabold tracking-tight">Daily Workshop Report</h2>
+                <p className="text-[11px] text-blue-200">
+                  43 Reference Working Blocks · Block Allocation Requests · Overhaul Registers · Northshed · Actions &amp; Improvements
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded border border-white/30 bg-[#002855] p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (workshopMode === 'change') {
+                        void handleReturnToDisplay();
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider transition cursor-pointer ${
+                      !canEditWorkshop
+                        ? 'bg-emerald-500 text-white shadow-xs'
+                        : 'text-blue-100 hover:bg-white/10'
+                    }`}
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    DISPLAY
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!canEditWorkshop) {
+                        setWorkshopLoginOpen(true);
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider transition cursor-pointer ${
+                      canEditWorkshop
+                        ? 'bg-[#D9232E] text-white shadow-xs'
+                        : 'text-blue-100 hover:bg-white/10'
+                    }`}
+                  >
+                    <Lock className="h-3.5 w-3.5" />
+                    CHANGE
+                  </button>
+                </div>
+
                 <button
-                  key={t.id}
                   type="button"
-                  onClick={() => setLegacyTab(t.id as LegacyTab)}
-                  className={`rounded px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer ${
-                    legacyTab === t.id
-                      ? 'bg-[#003B73] text-white'
-                      : 'border border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9]'
-                  }`}
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1 rounded border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
                 >
-                  {t.label}
+                  <Printer className="h-3.5 w-3.5" /> Print Report
                 </button>
-              ))}
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="text"
-                value={legacySearch}
-                onChange={(e) => setLegacySearch(e.target.value)}
-                placeholder="Search equipment, unit, job..."
-                className="rounded border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs"
-              />
-              {syncingLegacy && (
-                <span className="font-mono text-[11px] text-[#003B73]">Syncing DB...</span>
-              )}
-              <button
-                type="button"
-                onClick={() => handleExportLegacyCsv(legacyTab)}
-                className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#334155] hover:bg-[#F1F5F9] cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5" /> CSV
-              </button>
-            </div>
+            {canEditWorkshop ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-red-300 bg-red-50 px-4 py-2.5 text-xs">
+                <div className="flex items-center gap-2 font-extrabold text-[#D9232E]">
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>
+                    {workshopEditSession?.role === 'ADMINISTRATOR'
+                      ? 'ADMINISTRATOR – EDIT MODE'
+                      : 'WORKSHOP INCHARGE – EDIT MODE'}
+                  </span>
+                  <span className="font-mono text-[11px] font-bold text-slate-700">
+                    (ID: {workshopEditSession?.employeeId})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleReturnToDisplay()}
+                  className="inline-flex items-center gap-1.5 rounded bg-[#003B73] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#002855] cursor-pointer"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  RETURN TO DISPLAY MODE
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-xs text-emerald-900">
+                <span className="font-semibold">
+                  READ-ONLY DISPLAY MODE — All workshop registers, 43 blocks, allocation requests, and KPIs are visible. Click <strong>CHANGE</strong> to authenticate as Workshop Incharge.
+                </span>
+              </div>
+            )}
           </div>
 
-          <div className="p-4">
-            {/* LEGACY TAB: WORKSHOP OVERHAUL */}
-            {legacyTab === 'workshop' && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-[#003B73]">
-                    Workshop Overhaul Bay Occupancy &amp; Status Tracker
-                  </h3>
+          <div className="portal-card">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#CBD5E1] bg-[#F8FAFC] px-4 py-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: 'dashboard', label: 'Summary Dashboard' },
+                  { id: 'monthly', label: 'Monthly & Archives' },
+                  {
+                    id: 'blocks',
+                    label: `Block / Bay Register (${workshopBlockSummary.occupied}/${workshopBlockSummary.total})`,
+                  },
+                  { id: 'mtbf', label: 'MTBF Register' },
+                  { id: 'workshop', label: `Legacy Jobs (${legacyState.workshopJobs.length})` },
+                  {
+                    id: 'requests',
+                    label: `Block Requests (${workshopReqCounts.ALL || 0})`,
+                  },
+                  { id: 'shifted', label: `Shifted Log (${legacyState.completedShifted.length})` },
+                  { id: 'schedule', label: `Daily Workshop Sheet (${currentLegacySheet.jobs.length})` },
+                  {
+                    id: 'actions',
+                    label: `Actions & Improvements (${legacyState.actionItems.length})`,
+                  },
+                  { id: 'audit', label: `Backup & Log (${legacyState.auditLog.length})` },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setLegacyTab(t.id as LegacyTab)}
+                    className={`rounded px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer ${
+                      legacyTab === t.id
+                        ? 'bg-[#003B73] text-white'
+                        : 'border border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {legacyTab !== 'blocks' &&
+                  legacyTab !== 'requests' &&
+                  legacyTab !== 'dashboard' &&
+                  legacyTab !== 'monthly' &&
+                  legacyTab !== 'mtbf' && (
+                  <input
+                    type="text"
+                    value={legacySearch}
+                    onChange={(e) => setLegacySearch(e.target.value)}
+                    placeholder="Search equipment, unit, job..."
+                    className="rounded border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs"
+                  />
+                )}
+                {syncingLegacy && (
+                  <span className="font-mono text-[11px] text-[#003B73]">Saving...</span>
+                )}
+                {(legacyTab === 'workshop' || legacyTab === 'shifted' || legacyTab === 'schedule') && (
                   <button
                     type="button"
-                    onClick={handleAddLegacyWorkshopRow}
-                    className="inline-flex items-center gap-1 rounded bg-[#003B73] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                    onClick={() => handleExportLegacyCsv(legacyTab)}
+                    className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#334155] hover:bg-[#F1F5F9] cursor-pointer"
                   >
-                    <Plus className="h-3.5 w-3.5" /> Add Workshop Job
+                    <Download className="h-3.5 w-3.5" /> CSV
                   </button>
-                </div>
-                <div className="overflow-x-auto rounded border border-[#CBD5E1]">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-[#003B73] text-[10px] font-bold uppercase text-white">
-                      <tr>
-                        <th className="px-2 py-2">Block</th>
-                        <th className="px-2 py-2">Unit</th>
-                        <th className="px-2 py-2">Equipment</th>
-                        <th className="px-2 py-2">Service</th>
-                        <th className="px-2 py-2">Job Scope</th>
-                        <th className="px-2 py-2">Date In</th>
-                        <th className="px-2 py-2">ETC</th>
-                        <th className="px-2 py-2">M/C Shop / Matl</th>
-                        <th className="px-2 py-2">Status</th>
-                        <th className="px-2 py-2">Engg</th>
-                        <th className="px-2 py-2">Remarks</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E2E8F0] bg-white">
-                      {legacyState.workshopJobs
-                        .map((row, idx) => ({ row, idx }))
-                        .filter(({ row }) =>
-                          !legacySearch.trim()
-                            ? true
-                            : `${row.equipment} ${row.unit} ${row.service} ${row.job} ${row.status}`
-                                .toLowerCase()
-                                .includes(legacySearch.toLowerCase()),
-                        )
-                        .map(({ row, idx }) => (
-                          <tr key={`${row.block}-${idx}`} className="hover:bg-[#F8FAFC]">
-                            <td className="px-2 py-1.5 font-mono font-bold text-[#003B73]">{row.block}</td>
-                            <td className="px-2 py-1.5">
-                              <input
-                                value={row.unit}
-                                onChange={(e) => handleLegacyWorkshopField(idx, 'unit', e.target.value)}
-                                className="w-20 rounded border border-[#CBD5E1] px-1.5 py-0.5 text-xs"
-                              />
-                            </td>
-                            <td className="px-2 py-1.5">
-                              <input
-                                value={row.equipment}
-                                onChange={(e) =>
-                                  handleLegacyWorkshopField(idx, 'equipment', e.target.value)
-                                }
-                                className="w-28 rounded border border-[#CBD5E1] px-1.5 py-0.5 font-mono text-xs font-bold"
-                              />
-                            </td>
-                            <td className="px-2 py-1.5">
-                              <input
-                                value={row.service}
-                                onChange={(e) => handleLegacyWorkshopField(idx, 'service', e.target.value)}
-                                className="w-36 rounded border border-[#CBD5E1] px-1.5 py-0.5 text-xs"
-                              />
-                            </td>
-                            <td className="px-2 py-1.5">
-                              <input
-                                value={row.job}
-                                onChange={(e) => handleLegacyWorkshopField(idx, 'job', e.target.value)}
-                                className="w-48 rounded border border-[#CBD5E1] px-1.5 py-0.5 text-xs"
-                              />
-                            </td>
-                            <td className="px-2 py-1.5 font-mono text-[11px]">{row.dateIn}</td>
-                            <td className="px-2 py-1.5">
-                              <input
-                                value={row.etc}
-                                onChange={(e) => handleLegacyWorkshopField(idx, 'etc', e.target.value)}
-                                className="w-24 rounded border border-[#CBD5E1] px-1.5 py-0.5 font-mono text-[11px]"
-                              />
-                            </td>
-                            <td className="px-2 py-1.5 text-[11px] text-[#475569]">
-                              {row.mcShop} / {row.matlWait}
-                            </td>
-                            <td className="px-2 py-1.5">
-                              <input
-                                value={row.status}
-                                onChange={(e) => handleLegacyWorkshopField(idx, 'status', e.target.value)}
-                                className="w-24 rounded border border-[#CBD5E1] px-1.5 py-0.5 text-xs font-semibold"
-                              />
-                            </td>
-                            <td className="px-2 py-1.5 text-[11px]">{row.jobEngg}</td>
-                            <td className="px-2 py-1.5">
-                              <input
-                                value={row.remarks}
-                                onChange={(e) => handleLegacyWorkshopField(idx, 'remarks', e.target.value)}
-                                className="w-40 rounded border border-[#CBD5E1] px-1.5 py-0.5 text-xs"
-                              />
-                            </td>
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                </div>
+                )}
               </div>
-            )}
+            </div>
 
-            {/* LEGACY TAB: NORTHSHED SHIFTED */}
-            {legacyTab === 'shifted' && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-[#003B73]">
-                    Completed &amp; Shifted to Northshed Log
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={handleAddLegacyShiftedRow}
-                    className="inline-flex items-center gap-1 rounded bg-[#003B73] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> Add Shifted Entry
-                  </button>
-                </div>
-                <div className="overflow-x-auto rounded border border-[#CBD5E1]">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-[#003B73] text-[10px] font-bold uppercase text-white">
-                      <tr>
-                        <th className="px-2.5 py-2">SNo</th>
-                        <th className="px-2.5 py-2">WO No</th>
-                        <th className="px-2.5 py-2">Unit</th>
-                        <th className="px-2.5 py-2">Equipment</th>
-                        <th className="px-2.5 py-2">Service</th>
-                        <th className="px-2.5 py-2">Job</th>
-                        <th className="px-2.5 py-2">Comp / Shift</th>
-                        <th className="px-2.5 py-2">Bay</th>
-                        <th className="px-2.5 py-2">Engg</th>
-                        <th className="px-2.5 py-2">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E2E8F0] bg-white">
-                      {legacyState.completedShifted.map((s, idx) => (
-                        <tr key={`${s.woNo}-${idx}`} className="hover:bg-[#F8FAFC]">
-                          <td className="px-2.5 py-2 font-mono">{s.sno}</td>
-                          <td className="px-2.5 py-2 font-mono">{s.woNo}</td>
-                          <td className="px-2.5 py-2 font-semibold">{s.unit}</td>
-                          <td className="px-2.5 py-2 font-mono font-bold text-[#003B73]">{s.eqpt}</td>
-                          <td className="px-2.5 py-2">{s.service}</td>
-                          <td className="px-2.5 py-2">{s.job}</td>
-                          <td className="px-2.5 py-2 font-mono text-[11px]">
-                            {s.compDate} / {s.shiftDate}
-                          </td>
-                          <td className="px-2.5 py-2">{s.bay}</td>
-                          <td className="px-2.5 py-2">{s.engg}</td>
-                          <td className="px-2.5 py-2">
-                            <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                              {s.status}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
+            <div className="p-4">
+              {/* TAB: SUMMARY DASHBOARD */}
+              {legacyTab === 'dashboard' && (
+                <WorkshopSummaryDashboardPanel
+                  readToken={workshopEditSession?.token || authSession?.token || null}
+                  editToken={workshopEditToken}
+                  canEdit={canEditWorkshop}
+                  isAdmin={isAdmin || workshopEditSession?.role === 'ADMINISTRATOR'}
+                  onNotice={setNotice}
+                  onNavigate={(route) => onNavigate(route)}
+                  onOpenMtbfTab={() => setLegacyTab('mtbf')}
+                  onLegacyDataChanged={() => {
+                    const token = workshopEditSession?.token || authSession?.token;
+                    if (!token) return;
+                    apiRequest<{ state: WorkshopState | null }>('/api/workshop/legacy', token)
+                      .then((res) => {
+                        if (!res.state || !res.state.schedules) return;
+                        setLegacyState(res.state);
+                        saveWorkshopState(res.state);
+                        const dates = sortScheduleDatesDesc(Object.keys(res.state.schedules));
+                        if (dates[0]) setSelectedLegacyDate(dates[0]);
+                      })
+                      .catch(() => {
+                        // Keep current view
+                      });
+                  }}
+                />
+              )}
 
-            {/* LEGACY TAB: DAILY SCHEDULE */}
-            {legacyTab === 'schedule' && (
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-[#003B73]">Legacy Sheet Date:</span>
-                    <select
-                      value={selectedLegacyDate}
-                      onChange={(e) => setSelectedLegacyDate(e.target.value)}
-                      className="rounded border border-[#CBD5E1] px-2.5 py-1 font-mono text-xs"
-                    >
-                      {legacyDates.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="text-xs text-[#64748B]">
-                    {currentLegacySheet.subStore} • Leave: {currentLegacySheet.leaveInfo || 'Nil'}
-                  </div>
-                </div>
+              {/* TAB: MONTHLY WORKSHOP DASHBOARD & ARCHIVES */}
+              {legacyTab === 'monthly' && (
+                <WorkshopMonthlyDashboardPanel
+                  readToken={workshopEditSession?.token || authSession?.token || null}
+                  editToken={workshopEditToken}
+                  canEdit={canEditWorkshop}
+                  onNotice={setNotice}
+                />
+              )}
 
-                <div className="overflow-x-auto rounded border border-[#CBD5E1]">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-[#003B73] text-[10px] font-bold uppercase text-white">
-                      <tr>
-                        <th className="px-2 py-2">SNo</th>
-                        <th className="px-2 py-2">Unit</th>
-                        <th className="px-2 py-2">WO Nos</th>
-                        <th className="px-2 py-2">Job Description</th>
-                        <th className="px-2 py-2">Tomorrow Plan</th>
-                        <th className="px-2 py-2">Manpower</th>
-                        <th className="px-2 py-2">Engg</th>
-                        <th className="px-2 py-2">Status</th>
-                        <th className="px-2 py-2">Remarks</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E2E8F0] bg-white">
-                      {currentLegacySheet.jobs.map((r, idx) => (
-                        <tr key={`${r.woNos}-${idx}`} className="hover:bg-[#F8FAFC]">
-                          <td className="px-2 py-1.5 font-mono">{r.sno}</td>
-                          <td className="px-2 py-1.5 font-semibold">{r.unit}</td>
-                          <td className="px-2 py-1.5 font-mono">{r.woNos}</td>
-                          <td className="px-2 py-1.5">
-                            <input
-                              value={r.desc}
-                              onChange={(e) => handleLegacyScheduleField(idx, 'desc', e.target.value)}
-                              className="w-56 rounded border border-[#CBD5E1] px-1.5 py-0.5 text-xs"
-                            />
-                          </td>
-                          <td className="px-2 py-1.5">{r.jobTomorrow}</td>
-                          <td className="px-2 py-1.5 font-mono">
-                            {r.manpower} (+{r.clw} CLW)
-                          </td>
-                          <td className="px-2 py-1.5">{r.jobEngg}</td>
-                          <td className="px-2 py-1.5">
-                            <input
-                              value={r.status}
-                              onChange={(e) => handleLegacyScheduleField(idx, 'status', e.target.value)}
-                              className="w-24 rounded border border-[#CBD5E1] px-1.5 py-0.5 text-xs font-semibold"
-                            />
-                          </td>
-                          <td className="px-2 py-1.5">
-                            <input
-                              value={r.remarks}
-                              onChange={(e) => handleLegacyScheduleField(idx, 'remarks', e.target.value)}
-                              className="w-40 rounded border border-[#CBD5E1] px-1.5 py-0.5 text-xs"
-                            />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
+              {/* TAB: DEDICATED MTBF DATA REGISTER */}
+              {legacyTab === 'mtbf' && (
+                <WorkshopMtbfRegisterPanel
+                  readToken={workshopEditSession?.token || authSession?.token || null}
+                  editToken={workshopEditToken}
+                  canEdit={canEditWorkshop}
+                  isAdmin={isAdmin || workshopEditSession?.role === 'ADMINISTRATOR'}
+                  onNotice={setNotice}
+                />
+              )}
 
-            {/* LEGACY TAB: ACTION ITEMS & IMPROVEMENTS */}
-            {legacyTab === 'actions' && (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <div className="rounded border border-[#CBD5E1] p-3">
-                  <h4 className="mb-2 text-xs font-bold uppercase text-[#003B73]">
-                    Workshop Action Items ({legacyState.actionItems.length})
-                  </h4>
-                  <div className="space-y-2">
-                    {legacyState.actionItems.map((a, idx) => (
-                      <div key={idx} className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-xs">
-                        <div className="flex justify-between font-bold text-[#1E293B]">
-                          <span>{a.point}</span>
-                          <span className="font-mono text-[#003B73]">{a.target}</span>
-                        </div>
-                        <div className="mt-1 text-[11px] text-[#64748B]">
-                          Resp: {a.resp} • {a.remarks}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+              {/* TAB: 43 WORKING BLOCKS REGISTER */}
+              {legacyTab === 'blocks' && (
+                <WorkshopBlockRegisterPanel
+                  readToken={workshopEditSession?.token || authSession?.token || null}
+                  editToken={workshopEditToken}
+                  canEdit={canEditWorkshop}
+                  onNotice={setNotice}
+                  onBlocksChanged={setWorkshopBlockSummary}
+                />
+              )}
 
-                <div className="rounded border border-[#CBD5E1] p-3">
-                  <h4 className="mb-2 text-xs font-bold uppercase text-[#166653]">
-                    Workshop Improvements &amp; Kaizens ({legacyState.improvements.length})
-                  </h4>
-                  <div className="space-y-2">
-                    {legacyState.improvements.map((im, idx) => (
-                      <div key={idx} className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-xs">
-                        <div className="flex justify-between font-bold text-[#1E293B]">
-                          <span>{im.area}</span>
-                          <span className="font-mono text-[#166653]">{im.status}</span>
-                        </div>
-                        <div className="mt-1 text-[11px] text-[#334155]">{im.activity}</div>
-                        <div className="mt-0.5 text-[11px] text-[#64748B]">
-                          Resp: {im.resp} • {im.remarks}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
+              {/* TAB: BLOCK ALLOCATION REQUESTS */}
+              {legacyTab === 'requests' && (
+                <WorkshopBlockRequestsPanel
+                  readToken={workshopEditSession?.token || authSession?.token || null}
+                  editToken={workshopEditToken}
+                  canEdit={canEditWorkshop}
+                  onNotice={setNotice}
+                  onRequestsChanged={setWorkshopReqCounts}
+                />
+              )}
 
-            {/* LEGACY TAB: BACKUP & AUDIT */}
-            {legacyTab === 'audit' && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#CBD5E1] bg-[#F8FAFC] p-3">
-                  <div className="text-xs text-[#334155]">
-                    Export or restore legacy Workshop Overhaul &amp; Northshed records (JSON) synced with
-                    SQLite.
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        triggerTextDownload(
-                          'Rotary_Workshop_Backup.json',
-                          JSON.stringify(legacyState, null, 2),
-                          'application/json',
-                        )
-                      }
-                      className="inline-flex items-center gap-1 rounded bg-[#003B73] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
-                    >
-                      <FileJson className="h-3.5 w-3.5" /> Export JSON
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => jsonImportRef.current?.click()}
-                      className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#334155] cursor-pointer"
-                    >
-                      <Upload className="h-3.5 w-3.5" /> Restore JSON
-                    </button>
-                    <input
-                      ref={jsonImportRef}
-                      type="file"
-                      accept="application/json"
-                      onChange={handleJsonImport}
-                      className="hidden"
-                    />
-                    {isAdmin && (
+              {/* LEGACY TAB: WORKSHOP OVERHAUL */}
+              {legacyTab === 'workshop' && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-[#003B73]">
+                      Workshop Overhaul Bay Occupancy &amp; Status Register
+                    </h3>
+                    {canEditWorkshop && (
                       <button
                         type="button"
-                        onClick={() => {
-                          void persistLegacyState(
-                            cloneSeedWorkshopState(),
-                            'Admin reset to seed baseline',
-                          );
-                          setNotice({ type: 'ok', text: 'Reset legacy workshop data to baseline seed.' });
-                        }}
-                        className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-[#D9232E] cursor-pointer"
+                        onClick={handleAddLegacyWorkshopRow}
+                        className="inline-flex items-center gap-1 rounded bg-[#003B73] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
                       >
-                        <RotateCcw className="h-3.5 w-3.5" /> Reset Seed
+                        <Plus className="h-3.5 w-3.5" /> Add Workshop Job
                       </button>
                     )}
                   </div>
-                </div>
-
-                <div className="max-h-72 overflow-y-auto rounded border border-[#CBD5E1]">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-[#003B73] text-[10px] font-bold uppercase text-white">
-                      <tr>
-                        <th className="px-3 py-2">Timestamp (IST)</th>
-                        <th className="px-3 py-2">User</th>
-                        <th className="px-3 py-2">Sheet</th>
-                        <th className="px-3 py-2">Record</th>
-                        <th className="px-3 py-2">Note</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E2E8F0] bg-white">
-                      {legacyState.auditLog.map((entry, idx) => (
-                        <tr key={idx}>
-                          <td className="px-3 py-1.5 font-mono text-[11px]">{entry.timestamp}</td>
-                          <td className="px-3 py-1.5 font-mono">{entry.user}</td>
-                          <td className="px-3 py-1.5">{entry.sheet}</td>
-                          <td className="px-3 py-1.5 font-mono">{entry.record}</td>
-                          <td className="px-3 py-1.5 text-[#475569]">{entry.note}</td>
+                  <div className="overflow-x-auto rounded border border-[#CBD5E1]">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-[#003B73] text-[10px] font-bold uppercase text-white">
+                        <tr>
+                          <th className="px-2 py-2">Block</th>
+                          <th className="px-2 py-2">Unit</th>
+                          <th className="px-2 py-2">Equipment</th>
+                          <th className="px-2 py-2">Service</th>
+                          <th className="px-2 py-2">Job Scope</th>
+                          <th className="px-2 py-2">Date In / ETC</th>
+                          <th className="px-2 py-2">Manpower</th>
+                          <th className="px-2 py-2">M/C / Matl</th>
+                          <th className="px-2 py-2">Elec / Weld / Fab</th>
+                          <th className="px-2 py-2">Status</th>
+                          <th className="px-2 py-2">Remarks</th>
+                          {canEditWorkshop && <th className="px-2 py-2 text-right">Action</th>}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-[#E2E8F0] bg-white">
+                        {legacyState.workshopJobs
+                          .map((row, idx) => ({ row, idx }))
+                          .filter(({ row }) =>
+                            !legacySearch.trim()
+                              ? true
+                              : `${row.equipment} ${row.unit} ${row.service} ${row.job} ${row.status}`
+                                  .toLowerCase()
+                                  .includes(legacySearch.toLowerCase()),
+                          )
+                          .map(({ row, idx }) => (
+                            <tr key={`${row.block}-${idx}`} className="hover:bg-[#F8FAFC] align-top">
+                              <td className="px-2 py-1.5 font-mono font-bold text-[#003B73]">{row.block}</td>
+                              <td className="px-2 py-1.5">
+                                {canEditWorkshop ? (
+                                  <input
+                                    value={row.unit}
+                                    onChange={(e) => handleLegacyWorkshopField(idx, 'unit', e.target.value)}
+                                    className="w-16 rounded border border-[#CBD5E1] px-1.5 py-0.5 text-xs"
+                                  />
+                                ) : (
+                                  row.unit
+                                )}
+                              </td>
+                              <td className="px-2 py-1.5 font-mono font-bold">
+                                {canEditWorkshop ? (
+                                  <input
+                                    value={row.equipment}
+                                    onChange={(e) =>
+                                      handleLegacyWorkshopField(idx, 'equipment', e.target.value)
+                                    }
+                                    className="w-24 rounded border border-[#CBD5E1] px-1.5 py-0.5 font-mono text-xs font-bold"
+                                  />
+                                ) : (
+                                  row.equipment
+                                )}
+                              </td>
+                              <td className="px-2 py-1.5">
+                                {canEditWorkshop ? (
+                                  <input
+                                    value={row.service}
+                                    onChange={(e) => handleLegacyWorkshopField(idx, 'service', e.target.value)}
+                                    className="w-32 rounded border border-[#CBD5E1] px-1.5 py-0.5 text-xs"
+                                  />
+                                ) : (
+                                  row.service
+                                )}
+                              </td>
+                              <td className="px-2 py-1.5">
+                                {canEditWorkshop ? (
+                                  <input
+                                    value={row.job}
+                                    onChange={(e) => handleLegacyWorkshopField(idx, 'job', e.target.value)}
+                                    className="w-40 rounded border border-[#CBD5E1] px-1.5 py-0.5 text-xs"
+                                  />
+                                ) : (
+                                  row.job
+                                )}
+                              </td>
+                              <td className="px-2 py-1.5 font-mono text-[11px] whitespace-nowrap">
+                                <div>In: {row.dateIn || '—'}</div>
+                                {canEditWorkshop ? (
+                                  <input
+                                    value={row.etc}
+                                    onChange={(e) => handleLegacyWorkshopField(idx, 'etc', e.target.value)}
+                                    placeholder="ETC"
+                                    className="mt-0.5 w-24 rounded border border-[#CBD5E1] px-1 py-0.5 font-mono text-[11px]"
+                                  />
+                                ) : (
+                                  <div>ETC: {row.etc || '—'}</div>
+                                )}
+                              </td>
+                              <td className="px-2 py-1.5 font-mono text-[11px]">
+                                {canEditWorkshop ? (
+                                  <input
+                                    value={row.manpower}
+                                    onChange={(e) => handleLegacyWorkshopField(idx, 'manpower', e.target.value)}
+                                    className="w-12 rounded border border-[#CBD5E1] px-1 py-0.5 font-mono text-[11px]"
+                                  />
+                                ) : (
+                                  row.manpower
+                                )}
+                              </td>
+                              <td className="px-2 py-1.5 text-[11px]">
+                                {canEditWorkshop ? (
+                                  <div className="space-y-0.5">
+                                    <input
+                                      value={row.mcShop}
+                                      onChange={(e) => handleLegacyWorkshopField(idx, 'mcShop', e.target.value)}
+                                      placeholder="M/C"
+                                      className="w-24 rounded border border-[#CBD5E1] px-1 py-0.5 text-[11px]"
+                                    />
+                                    <input
+                                      value={row.matlWait}
+                                      onChange={(e) => handleLegacyWorkshopField(idx, 'matlWait', e.target.value)}
+                                      placeholder="Matl"
+                                      className="w-24 rounded border border-[#CBD5E1] px-1 py-0.5 text-[11px]"
+                                    />
+                                  </div>
+                                ) : (
+                                  <span>
+                                    {row.mcShop} / {row.matlWait}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-2 py-1.5 text-[11px]">
+                                {canEditWorkshop ? (
+                                  <div className="space-y-0.5">
+                                    <input
+                                      value={row.elecRep}
+                                      onChange={(e) => handleLegacyWorkshopField(idx, 'elecRep', e.target.value)}
+                                      placeholder="Elec"
+                                      className="w-24 rounded border border-[#CBD5E1] px-1 py-0.5 text-[11px]"
+                                    />
+                                    <input
+                                      value={row.weldRep}
+                                      onChange={(e) => handleLegacyWorkshopField(idx, 'weldRep', e.target.value)}
+                                      placeholder="Weld"
+                                      className="w-24 rounded border border-[#CBD5E1] px-1 py-0.5 text-[11px]"
+                                    />
+                                    <input
+                                      value={row.sparesFab}
+                                      onChange={(e) => handleLegacyWorkshopField(idx, 'sparesFab', e.target.value)}
+                                      placeholder="Fab"
+                                      className="w-24 rounded border border-[#CBD5E1] px-1 py-0.5 text-[11px]"
+                                    />
+                                  </div>
+                                ) : (
+                                  <span>
+                                    {row.elecRep} / {row.weldRep} / {row.sparesFab}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-2 py-1.5">
+                                {canEditWorkshop ? (
+                                  <input
+                                    value={row.status}
+                                    onChange={(e) => handleLegacyWorkshopField(idx, 'status', e.target.value)}
+                                    className="w-24 rounded border border-[#CBD5E1] px-1.5 py-0.5 text-xs font-semibold"
+                                  />
+                                ) : (
+                                  <span className="rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-[#003B73]">
+                                    {row.status}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-2 py-1.5">
+                                {canEditWorkshop ? (
+                                  <input
+                                    value={row.remarks}
+                                    onChange={(e) => handleLegacyWorkshopField(idx, 'remarks', e.target.value)}
+                                    className="w-32 rounded border border-[#CBD5E1] px-1.5 py-0.5 text-xs"
+                                  />
+                                ) : (
+                                  row.remarks || '—'
+                                )}
+                              </td>
+                              {canEditWorkshop && (
+                                <td className="px-2 py-1.5 text-right">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteLegacyWorkshopRow(idx)}
+                                    className="inline-flex items-center rounded border border-red-200 px-1.5 py-1 text-[#D9232E] hover:bg-red-50 cursor-pointer"
+                                    title="Delete row"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </button>
+                                </td>
+                              )}
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+
+              {/* LEGACY TAB: NORTHSHED SHIFTED */}
+              {legacyTab === 'shifted' && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-[#003B73]">
+                      Completed &amp; Shifted to Northshed Log
+                    </h3>
+                    {canEditWorkshop && (
+                      <button
+                        type="button"
+                        onClick={handleAddLegacyShiftedRow}
+                        className="inline-flex items-center gap-1 rounded bg-[#003B73] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> Add Shifted Entry
+                      </button>
+                    )}
+                  </div>
+                  <div className="overflow-x-auto rounded border border-[#CBD5E1]">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-[#003B73] text-[10px] font-bold uppercase text-white">
+                        <tr>
+                          <th className="px-2.5 py-2">SNo</th>
+                          <th className="px-2.5 py-2">WO No</th>
+                          <th className="px-2.5 py-2">Unit</th>
+                          <th className="px-2.5 py-2">Equipment</th>
+                          <th className="px-2.5 py-2">Service</th>
+                          <th className="px-2.5 py-2">Job</th>
+                          <th className="px-2.5 py-2">Comp / Shift</th>
+                          <th className="px-2.5 py-2">Bay</th>
+                          <th className="px-2.5 py-2">Engg</th>
+                          <th className="px-2.5 py-2">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E2E8F0] bg-white">
+                        {legacyState.completedShifted.map((s, idx) => {
+                          const rec = s as unknown as Record<string, string>;
+                          const eqpt = rec.equipment || rec.eqpt || '—';
+                          const bay = rec.block || rec.bay || '—';
+                          const engg = rec.jobEngg || rec.engg || '—';
+                          const dateIn = rec.dateIn || '—';
+                          const compOrEtc = rec.compDate || rec.etc || '—';
+                          const shiftDt = rec.shiftDate || '—';
+                          return (
+                            <tr key={`${rec.woNo || eqpt}-${idx}`} className="hover:bg-[#F8FAFC]">
+                              <td className="px-2.5 py-2 font-mono">{rec.sno || idx + 1}</td>
+                              <td className="px-2.5 py-2 font-mono">{rec.woNo || '—'}</td>
+                              <td className="px-2.5 py-2 font-semibold">{rec.unit || '—'}</td>
+                              <td className="px-2.5 py-2 font-mono font-bold text-[#003B73]">{eqpt}</td>
+                              <td className="px-2.5 py-2">{rec.service || '—'}</td>
+                              <td className="px-2.5 py-2">{rec.job || '—'}</td>
+                              <td className="px-2.5 py-2 font-mono text-[11px]">
+                                {rec.shiftDate ? `${compOrEtc} / ${shiftDt}` : `In: ${dateIn} · ETC: ${compOrEtc}`}
+                              </td>
+                              <td className="px-2.5 py-2 font-mono">{bay}</td>
+                              <td className="px-2.5 py-2">{engg}</td>
+                              <td className="px-2.5 py-2">
+                                <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                                  {rec.status || 'Completed'}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* LEGACY TAB: DAILY SCHEDULE */}
+              {legacyTab === 'schedule' && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-[#003B73]">Workshop Sheet Date:</span>
+                      <select
+                        value={selectedLegacyDate}
+                        onChange={(e) => setSelectedLegacyDate(e.target.value)}
+                        className="rounded border border-[#CBD5E1] px-2.5 py-1 font-mono text-xs"
+                      >
+                        {legacyDates.map((d) => (
+                          <option key={d} value={d}>
+                            {d}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="text-xs text-[#64748B]">
+                      {currentLegacySheet.subStore} • Leave: {currentLegacySheet.leaveInfo || 'Nil'}
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto rounded border border-[#CBD5E1]">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-[#003B73] text-[10px] font-bold uppercase text-white">
+                        <tr>
+                          <th className="px-2 py-2">SNo</th>
+                          <th className="px-2 py-2">Unit</th>
+                          <th className="px-2 py-2">WO Nos</th>
+                          <th className="px-2 py-2">Job Description</th>
+                          <th className="px-2 py-2">Tomorrow Plan</th>
+                          <th className="px-2 py-2">Manpower</th>
+                          <th className="px-2 py-2">Engg</th>
+                          <th className="px-2 py-2">Status</th>
+                          <th className="px-2 py-2">Remarks</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E2E8F0] bg-white">
+                        {currentLegacySheet.jobs.map((r, idx) => (
+                          <tr key={`${r.woNos}-${idx}`} className="hover:bg-[#F8FAFC]">
+                            <td className="px-2 py-1.5 font-mono">{r.sno}</td>
+                            <td className="px-2 py-1.5 font-semibold">{r.unit}</td>
+                            <td className="px-2 py-1.5 font-mono">{r.woNos}</td>
+                            <td className="px-2 py-1.5">
+                              {canEditWorkshop ? (
+                                <input
+                                  value={r.desc}
+                                  onChange={(e) => handleLegacyScheduleField(idx, 'desc', e.target.value)}
+                                  className="w-56 rounded border border-[#CBD5E1] px-1.5 py-0.5 text-xs"
+                                />
+                              ) : (
+                                r.desc
+                              )}
+                            </td>
+                            <td className="px-2 py-1.5">{r.jobTomorrow}</td>
+                            <td className="px-2 py-1.5 font-mono">
+                              {r.manpower} (+{r.clw} CLW)
+                            </td>
+                            <td className="px-2 py-1.5">{r.jobEngg}</td>
+                            <td className="px-2 py-1.5">
+                              {canEditWorkshop ? (
+                                <input
+                                  value={r.status}
+                                  onChange={(e) => handleLegacyScheduleField(idx, 'status', e.target.value)}
+                                  className="w-24 rounded border border-[#CBD5E1] px-1.5 py-0.5 text-xs font-semibold"
+                                />
+                              ) : (
+                                r.status
+                              )}
+                            </td>
+                            <td className="px-2 py-1.5">
+                              {canEditWorkshop ? (
+                                <input
+                                  value={r.remarks}
+                                  onChange={(e) => handleLegacyScheduleField(idx, 'remarks', e.target.value)}
+                                  className="w-40 rounded border border-[#CBD5E1] px-1.5 py-0.5 text-xs"
+                                />
+                              ) : (
+                                r.remarks || '—'
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* LEGACY TAB: ACTION ITEMS & IMPROVEMENTS */}
+              {legacyTab === 'actions' && (
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <div className="rounded border border-[#CBD5E1] p-3">
+                    <div className="mb-2 flex items-center justify-between">
+                      <h4 className="text-xs font-bold uppercase text-[#003B73]">
+                        Workshop Action Items ({legacyState.actionItems.length})
+                      </h4>
+                      {canEditWorkshop && (
+                        <button
+                          type="button"
+                          onClick={handleAddActionItem}
+                          className="inline-flex items-center gap-1 rounded bg-[#003B73] px-2 py-1 text-[11px] font-bold text-white cursor-pointer"
+                        >
+                          <Plus className="h-3 w-3" /> Add
+                        </button>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      {legacyState.actionItems.map((a, idx) => {
+                        const rec = a as unknown as Record<string, string>;
+                        const title = rec.item || rec.point || '—';
+                        const badge = rec.target || rec.status || 'Pending';
+                        return (
+                          <div key={idx} className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-xs">
+                            <div className="flex justify-between gap-2 font-bold text-[#1E293B]">
+                              <span>{title}</span>
+                              <span className="shrink-0 font-mono text-[#003B73]">{badge}</span>
+                            </div>
+                            <div className="mt-1 text-[11px] text-[#64748B]">
+                              Resp: {rec.resp || '—'}
+                              {rec.remarks ? ` • ${rec.remarks}` : ''}
+                              {rec.status && rec.target ? ` • ${rec.status}` : ''}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="rounded border border-[#CBD5E1] p-3">
+                    <div className="mb-2 flex items-center justify-between">
+                      <h4 className="text-xs font-bold uppercase text-[#166653]">
+                        Workshop Improvements &amp; Kaizens ({legacyState.improvements.length})
+                      </h4>
+                      {canEditWorkshop && (
+                        <button
+                          type="button"
+                          onClick={handleAddImprovement}
+                          className="inline-flex items-center gap-1 rounded bg-[#166653] px-2 py-1 text-[11px] font-bold text-white cursor-pointer"
+                        >
+                          <Plus className="h-3 w-3" /> Add
+                        </button>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      {legacyState.improvements.map((im, idx) => {
+                        const rec = im as unknown as Record<string, string>;
+                        const heading = rec.desc || rec.area || '—';
+                        const detail = rec.action || rec.activity || '—';
+                        const badge = rec.status || rec.etc || 'Ongoing';
+                        return (
+                          <div key={idx} className="rounded border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-xs">
+                            <div className="flex justify-between gap-2 font-bold text-[#1E293B]">
+                              <span>{heading}</span>
+                              <span className="shrink-0 font-mono text-[#166653]">{badge}</span>
+                            </div>
+                            <div className="mt-1 text-[11px] text-[#334155]">{detail}</div>
+                            <div className="mt-0.5 text-[11px] text-[#64748B]">
+                              {rec.etc ? `ETC: ${rec.etc}` : ''}
+                              {rec.etc && (rec.resp || rec.remarks) ? ' • ' : ''}
+                              {rec.resp ? `Resp: ${rec.resp}` : ''}
+                              {rec.resp && rec.remarks ? ' • ' : ''}
+                              {rec.remarks || ''}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* LEGACY TAB: BACKUP & AUDIT */}
+              {legacyTab === 'audit' && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#CBD5E1] bg-[#F8FAFC] p-3">
+                    <div className="text-xs text-[#334155]">
+                      Export Daily Workshop Report records (JSON). Restore &amp; Reset controls require <strong>CHANGE</strong> mode.
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          triggerTextDownload(
+                            'Rotary_Workshop_Backup.json',
+                            JSON.stringify(legacyState, null, 2),
+                            'application/json',
+                          )
+                        }
+                        className="inline-flex items-center gap-1 rounded bg-[#003B73] px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                      >
+                        <FileJson className="h-3.5 w-3.5" /> Export JSON
+                      </button>
+                      {canEditWorkshop && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => jsonImportRef.current?.click()}
+                            className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#334155] cursor-pointer"
+                          >
+                            <Upload className="h-3.5 w-3.5" /> Restore JSON
+                          </button>
+                          <input
+                            ref={jsonImportRef}
+                            type="file"
+                            accept="application/json"
+                            onChange={handleJsonImport}
+                            className="hidden"
+                          />
+                        </>
+                      )}
+                      {canEditWorkshop && workshopEditSession?.role === 'ADMINISTRATOR' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void persistLegacyState(
+                              cloneSeedWorkshopState(),
+                              'Admin reset to seed baseline',
+                            );
+                            setNotice({ type: 'ok', text: 'Reset workshop data to baseline seed.' });
+                          }}
+                          className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-[#D9232E] cursor-pointer"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" /> Reset Seed
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="max-h-72 overflow-y-auto rounded border border-[#CBD5E1]">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-[#003B73] text-[10px] font-bold uppercase text-white">
+                        <tr>
+                          <th className="px-3 py-2">Timestamp (IST)</th>
+                          <th className="px-3 py-2">User</th>
+                          <th className="px-3 py-2">Sheet</th>
+                          <th className="px-3 py-2">Record</th>
+                          <th className="px-3 py-2">Note</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E2E8F0] bg-white">
+                        {legacyState.auditLog.map((entry, idx) => (
+                          <tr key={idx}>
+                            <td className="px-3 py-1.5 font-mono text-[11px]">{entry.timestamp}</td>
+                            <td className="px-3 py-1.5 font-mono">{entry.user}</td>
+                            <td className="px-3 py-1.5">{entry.sheet}</td>
+                            <td className="px-3 py-1.5 font-mono">{entry.record}</td>
+                            <td className="px-3 py-1.5 text-[#475569]">{entry.note}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -3278,6 +3810,20 @@ export function WorkshopSchedulePage({
           </div>
         </div>
       )}
+
+      <WorkshopInchargeLoginModal
+        open={workshopLoginOpen}
+        onClose={() => setWorkshopLoginOpen(false)}
+        onAuthenticated={(session) => {
+          setWorkshopLoginOpen(false);
+          setWorkshopEditSession(session);
+          setWorkshopMode('change');
+          setNotice({
+            type: 'ok',
+            text: `${session.role === 'ADMINISTRATOR' ? 'ADMINISTRATOR' : 'WORKSHOP INCHARGE'} authenticated (${session.employeeId}). CHANGE mode unlocked for Daily Workshop Report.`,
+          });
+        }}
+      />
     </div>
   );
 }

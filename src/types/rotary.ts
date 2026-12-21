@@ -109,6 +109,7 @@ export type AppRoute =
   | '/spares'
   | '/studio3d'
   | '/workshop'
+  | '/planning'
   | '/reliability'
   | '/overhauling-library'
   | '/audit'
@@ -239,11 +240,116 @@ export interface WorkshopState {
   auditLog: WorkshopAuditEntry[];
 }
 
+export type PortalUserRole = 'ADMINISTRATOR' | 'WORKSHOP_INCHARGE';
+
 export interface AuthSession {
   token: string;
   employeeId: string;
-  role: 'ADMINISTRATOR';
+  role: PortalUserRole;
   expiresAt: number;
+}
+
+export interface WorkshopEditSession {
+  token: string;
+  employeeId: string;
+  displayName: string;
+  role: PortalUserRole;
+  expiresAt: number;
+}
+
+export interface WorkshopBlockRow {
+  block_code: string;
+  block_no: number;
+  block_name: string;
+  bay_area: string;
+  occupancy_status: 'AVAILABLE' | 'OCCUPIED';
+  current_request_id: string | null;
+  equipment_tag: string;
+  unit: string;
+  service: string;
+  job_description: string;
+  agency: string;
+  allocated_by: string | null;
+  allocated_at: string | null;
+  release_date: string | null;
+  released_by: string | null;
+  remarks: string;
+  updated_by: string | null;
+  updated_at: string;
+  excel_baseline_status?: string | null;
+  excel_baseline_occupancy_raw?: string | null;
+  excel_baseline_date?: string | null;
+  has_reconciliation_conflict?: number;
+  conflict_note?: string | null;
+  active_jobs_count?: number;
+  shifted_jobs_count?: number;
+  historical_jobs_count?: number;
+  linked_equipment?: Array<{
+    block_code: string;
+    equipment: string;
+    record_scope: string;
+    job_status: string;
+    source_origin: string;
+  }>;
+}
+
+export type BlockRequestStatus =
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'APPROVED'
+  | 'BLOCK_ALLOCATED'
+  | 'REJECTED'
+  | 'CANCELLED';
+
+export interface WorkshopBlockRequestRow {
+  request_id: string;
+  engineer_name: string;
+  equipment_tag: string;
+  unit: string;
+  job_description: string;
+  plan_type: 'PLANNED' | 'UNPLANNED';
+  agency: string;
+  spares_readiness: string;
+  etc_completion: string;
+  service: string;
+  status: BlockRequestStatus;
+  allocated_block_code: string | null;
+  incharge_remarks: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  allocated_by: string | null;
+  allocated_at: string | null;
+  released_at: string | null;
+  created_by: string;
+  created_at: string;
+  updated_by: string;
+  updated_at: string;
+}
+
+export interface WorkshopBlockRequestHistoryRow {
+  id: number;
+  request_id: string;
+  action: string;
+  actor_employee_id: string;
+  actor_role: string;
+  previous_status: string | null;
+  new_status: string | null;
+  notes: string | null;
+  snapshot_json: string | null;
+  timestamp_utc: string;
+  timestamp_ist: string;
+}
+
+export interface WorkshopInchargeAccountMeta {
+  employee_id: string;
+  display_name: string;
+  role: 'WORKSHOP_INCHARGE';
+  is_active: boolean;
+  activeSessions?: number;
+  created_at: string;
+  updated_at: string;
+  updated_by: string | null;
 }
 
 export interface EquipmentMasterExt {
@@ -704,6 +810,7 @@ export interface AuditLogRow {
   timestamp_utc: string;
   timestamp_ist: string;
   employee_id: string;
+  user_role?: string | null;
   session_id: string | null;
   module: string;
   action: string;
@@ -748,3 +855,552 @@ export interface DashboardSummary {
     completedModulesByUser: number;
   };
 }
+
+export interface WorkshopMttrJobRow {
+  jobId?: number;
+  block: string;
+  equipment: string;
+  unit: string;
+  service: string;
+  agency: string;
+  status: string;
+  dateInRaw: string;
+  actualOutRaw: string;
+  dateInIso: string | null;
+  actualOutIso: string | null;
+  turnaroundDays: number | null;
+  openDaysInWorkshop?: number | null;
+  mttrStatus: 'COMPUTED' | 'IN_PROGRESS_EXCLUDED' | 'MISSING_DATE_IN' | 'INVALID_DATE_RANGE';
+}
+
+export interface WorkshopMttrResult {
+  label?: string;
+  formula: string;
+  totalJobsEvaluated: number;
+  completedWithDatesCount: number;
+  excludedInProgressCount: number;
+  missingDateInCount: number;
+  invalidDateRangeCount: number;
+  averageMttrDays: number | null;
+  monthlyAverageMttrDays?: number | null;
+  monthlyCompletedCount?: number;
+  ytdAverageMttrDays?: number | null;
+  ytdCompletedCount?: number;
+  minDays: number | null;
+  maxDays: number | null;
+  totalTurnaroundDays: number;
+  status: string;
+  byUnit: Array<{
+    unit: string;
+    completedCount: number;
+    inProgressCount: number;
+    totalDays: number;
+    avgMttrDays: number | null;
+  }>;
+  byEquipment?: Array<{
+    equipment: string;
+    unit: string;
+    completedCount: number;
+    avgMttrDays: number | null;
+    openDaysInWorkshop: number | null;
+  }>;
+  jobs: WorkshopMttrJobRow[];
+}
+
+export type WorkshopHousekeepingStatus =
+  | 'NOT_INSPECTED'
+  | 'COMPLIANT'
+  | 'GOOD'
+  | 'NEEDS_ATTENTION'
+  | 'CRITICAL';
+
+export interface WorkshopHousekeepingRow {
+  id: number;
+  area_name: string;
+  bay_group: string;
+  block_range?: string;
+  status: WorkshopHousekeepingStatus;
+  score_pct: number | null;
+  pending_observation: string;
+  responsible: string;
+  last_checked_date: string | null;
+  remarks: string;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface WorkshopBlockJobRow {
+  id: number;
+  external_key: string | null;
+  block_code: string | null;
+  block_no: number | null;
+  occupancy_raw: string;
+  equipment: string;
+  service: string;
+  unit: string;
+  agency: string;
+  job_description: string;
+  date_in: string;
+  etc_by_engg: string;
+  days_in_workshop: string;
+  date_in_electrical: string;
+  actual_outdate: string;
+  manpower_deployed: string;
+  manpower_na: string;
+  mc_shop_jobs: string;
+  waiting_material: string;
+  electrical_repairs: string;
+  weld_repairs: string;
+  spares_fabrication: string;
+  job_status: string;
+  remarks: string;
+  mttr_days: number | null;
+  plan_type: string;
+  job_engineer: string;
+  planner: string;
+  project_info: string;
+  record_scope: 'ACTIVE' | 'COMPLETED_TO_SHIFT' | 'HISTORICAL';
+  source_origin: string;
+  source_sheet: string;
+  is_continuation_row: number;
+  has_conflict: number;
+  conflict_note: string;
+  is_shifted: number;
+  shifted_at: string | null;
+  shifted_by: string | null;
+  request_id: string | null;
+  created_by: string;
+  created_at: string;
+  updated_by: string;
+  updated_at: string;
+}
+
+export interface WorkshopBlockHistoryRow {
+  id: number;
+  block_code: string;
+  event_type: string;
+  job_id: number | null;
+  equipment: string;
+  previous_status: string | null;
+  new_status: string | null;
+  notes: string;
+  actor_employee_id: string;
+  actor_role: string;
+  timestamp_utc: string;
+  timestamp_ist: string;
+}
+
+export interface WorkshopReconciliationFlagRow {
+  flag_code: string;
+  severity: 'HIGH' | 'MEDIUM' | 'INFO';
+  category: string;
+  block_code: string | null;
+  title: string;
+  source_a_label: string;
+  source_a_value: string;
+  source_b_label: string;
+  source_b_value: string;
+  status: 'OPEN' | 'VERIFIED' | 'RESOLVED';
+  verified_by: string | null;
+  verified_at: string | null;
+  resolution_notes: string;
+  updated_at: string;
+}
+
+export interface WorkshopMtbfEventRow {
+  id: number;
+  failure_event_id: string;
+  equipment_tag: string;
+  unit: string;
+  failure_dt: string;
+  failure_description: string;
+  restored_dt: string | null;
+  running_hours_at_failure: number | null;
+  verified_operating_hours: number | null;
+  workshop_job_ref: string;
+  previous_failure_ref: string;
+  remarks: string;
+}
+
+export interface WorkshopMtbfRegisterPayload {
+  formula: string;
+  totalEventsLogged: number;
+  qualifyingFailuresCount: number;
+  totalVerifiedOperatingHours: number;
+  mtbfHours: number | null;
+  status: string;
+  note: string;
+  byEquipment: Array<{
+    equipment: string;
+    unit: string;
+    qualifyingFailures: number;
+    verifiedOperatingHours: number;
+    mtbfHours: number | null;
+  }>;
+  events: WorkshopMtbfEventRow[];
+}
+
+export interface WorkshopSummaryDashboard {
+  generatedAtUtc: string;
+  generatedAtIst: string;
+  excelBaselineDate?: string;
+  periodScope: string;
+  sourceUpdatedBy: string | null;
+  sourceUpdatedAt: string | null;
+  excelSourceReference?: {
+    reportDate: string;
+    totalWorkingBlocks: number;
+    workingBlocksOccupied: number;
+    availableBlocks: number;
+    occupancyPct: number;
+    summaryEquipmentCount: number;
+    jobsListEquipmentCount: number;
+    manpowerDeployed: number;
+    awaitingMaterial: number;
+    machiningPending: number;
+    electricalRepairs: number;
+    manpowerNotDeployed: number;
+    weldRepairs: number;
+    sparesFabrication: number;
+    inflow: number;
+    outflow: number;
+    ageBands: { '0-10': number; '11-30': number; '31-50': number; '50+': number };
+    expectedActionItemsCount: number;
+    expectedImprovementsCount: number;
+    improvementsStatusNote: string;
+  };
+  dataDisclosure: string;
+  kpis: {
+    totalWorkshopJobs: number;
+    excelJobsListEquipmentCount?: number;
+    completedToBeShiftedCount: number;
+    completedShiftedLogCount?: number;
+    unallocatedJobsCount?: number;
+    openConflictsCount?: number;
+    totalWorkingBlocks: number;
+    occupiedBlocks: number;
+    availableBlocks: number;
+    blockUtilizationPct: number;
+    scheduleDatesCount: number;
+    expectedScheduleDatesCount?: number;
+    missingScheduleDatesCount?: number;
+    dailyScheduleJobsCount: number;
+    welderJobsCount: number;
+    forkliftMovesCount: number;
+    actionItemsCount: number;
+    improvementsCount: number;
+    housekeepingAreasCount: number;
+    housekeepingInspectedCount: number;
+    housekeepingCompliantCount: number;
+    averageDailyOccupancyPct?: number | null;
+    dailySnapshotsCount?: number;
+    monthlyDataQuality?: string;
+  };
+  jobActivityDetails?: {
+    manpowerDeployedJobs: number;
+    awaitingMaterial: number;
+    awaitingMachining: number;
+    awaitingElectrical: number;
+    manpowerNotDeployed: number;
+    weldRepairs: number;
+    sparesFabrication: number;
+  };
+  jobFlow?: {
+    inflow: number;
+    outflow: number;
+  };
+  jobRangeAgeBands?: {
+    '0-10': number;
+    '11-30': number;
+    '31-50': number;
+    '50+': number;
+    undated: number;
+  };
+  statusDistribution: Array<{ label: string; count: number }>;
+  planTypeDistribution: Array<{ label: string; count: number }>;
+  unitBreakdown: Array<{ label: string; count: number }>;
+  agencyBreakdown: Array<{ label: string; count: number }>;
+  supportDependencies: {
+    mcShopActive: number;
+    matlWaitPending: number;
+    elecRepActive: number;
+    weldRepActive: number;
+    sparesFabActive: number;
+  };
+  manpowerSummary: {
+    fittersTotal: number;
+    helpersTotal: number;
+    numericHeadcountTotal: number;
+    note: string;
+  };
+  bayOccupancy: Array<{
+    bayArea: string;
+    total: number;
+    occupied: number;
+    available: number;
+  }>;
+  blockRequestsSummary: Record<string, number>;
+  dailySchedulesSummary: Array<{
+    date: string;
+    isoDate: string | null;
+    dataStatus?: 'AVAILABLE' | 'DATA NOT PROVIDED';
+    jobsCount: number;
+    welderCount: number;
+    forkliftCount: number;
+    leaveInfo: string;
+    actingInfo: string;
+    subStore: string;
+  }>;
+  actionItemsSummary: {
+    total: number;
+    completed: number;
+    inProgress: number;
+    pending: number;
+  };
+  improvementsSummary: {
+    total: number;
+    completed: number;
+    mailGiven?: number;
+    inProgress: number;
+  };
+  housekeeping: WorkshopHousekeepingRow[];
+  reconciliationFlags?: WorkshopReconciliationFlagRow[];
+  workshopMttr: WorkshopMttrResult;
+  mtbfRegister?: WorkshopMtbfRegisterPayload;
+  reliabilityMtbf?: {
+    totalEventsLogged: number;
+    correctiveFailuresCount: number;
+    nonCorrectiveExcludedCount: number;
+    totalRecordedOperatingHours: number;
+    mttrRepairHours: number | null;
+    mttrStatus: string;
+    mtbfOperatingHours: number | null;
+    mtbfMethodAStatus: string;
+    calendarExposureHours: number;
+    mtbfCalendarHours: number | null;
+    recurringAssetCount: number;
+    note: string;
+  };
+  rawRegisters: {
+    workshopJobs: Array<Record<string, unknown>>;
+    completedShifted: Array<Record<string, unknown>>;
+    actionItems: Array<Record<string, unknown>>;
+    improvements: Array<Record<string, unknown>>;
+    blocks: Array<{
+      block_code: string;
+      bay_area: string;
+      occupancy_status: string;
+      equipment_tag: string;
+      unit: string;
+      current_request_id: string | null;
+    }>;
+  };
+}
+
+export interface WorkshopMonthlyArchiveMeta {
+  archive_key: string;
+  report_month: number;
+  report_year: number;
+  generation_mode: 'AUTO_END_OF_MONTH' | 'MANUAL';
+  generated_by: string;
+  generated_at: string;
+  updated_at: string;
+}
+
+export interface WorkshopMonthlyArchiveDetail extends WorkshopMonthlyArchiveMeta {
+  snapshot: WorkshopSummaryDashboard | null;
+}
+
+// ---------------- ROTARY PLANNING MODULE TYPES ----------------
+
+export type PlanningCategory = 'MATERIALS' | 'ADDITIONAL_FL' | 'SERVICES' | 'POS_QUERIES';
+
+export type PlanningStatus =
+  | 'PENDING_PLANNING_ACTION'
+  | 'ACTION_TAKEN_MATL_PENDING'
+  | 'COMMENTS_OPEN'
+  | 'SETTLED';
+
+export type ApprovedPlannerName =
+  | 'VARMA'
+  | 'Suresh'
+  | 'PHANI'
+  | 'RAK'
+  | 'KALYAN'
+  | 'UVA'
+  | 'VS'
+  | 'MA';
+
+export interface PlanningRequestRow {
+  id: number;
+  sl_no: number;
+  ref_no: string;
+  financial_year: string;
+  category: PlanningCategory;
+  request_date: string;
+  requested_by: string;
+  unit: string;
+  planner_name: string;
+  is_legacy_planner: number;
+  mail_sent_to: string;
+  equipment: string;
+  work_order_no: string;
+  material_category: string;
+  justification: string;
+  amount_approx: string;
+  po_number: string;
+  po_description: string;
+  agency: string;
+  query_details: string;
+  planning_action: string;
+  responsibility: string;
+  comments: string;
+  status: PlanningStatus;
+  source_sheet: string;
+  source_color_hex: string;
+  source_origin: string;
+  import_batch_id: string | null;
+  is_deleted: number;
+  last_action_date: string | null;
+  last_action_by: string | null;
+  created_by: string;
+  created_at: string;
+  updated_by: string;
+  updated_at: string;
+}
+
+export interface PlanningActionHistoryRow {
+  id: number;
+  request_id: number;
+  ref_no: string;
+  category: PlanningCategory;
+  planner_name: string;
+  authenticated_user: string;
+  authenticated_role: string;
+  action_type: string;
+  previous_action: string;
+  updated_action: string;
+  previous_status: string;
+  new_status: string;
+  previous_comments: string;
+  updated_comments: string;
+  responsibility: string;
+  action_date: string;
+  action_time: string;
+  timestamp_utc: string;
+  timestamp_ist: string;
+}
+
+export interface PlanningAuditLogRow {
+  id: number;
+  event_type: string;
+  request_id: number | null;
+  ref_no: string | null;
+  actor_employee_id: string;
+  actor_role: string;
+  selected_planner: string | null;
+  previous_json: string | null;
+  new_json: string | null;
+  reason: string | null;
+  timestamp_utc: string;
+  timestamp_ist: string;
+}
+
+export interface PlanningPlannerPerformanceRow {
+  plannerName: string;
+  isApproved: boolean;
+  received: number;
+  settled: number;
+  pending: number;
+  settlementPct: number;
+  latestAction: string;
+  lastActionDate: string | null;
+}
+
+export interface PlanningDashboardPayload {
+  currentFy: string;
+  availableFys: string[];
+  kpis: {
+    totalRequests: number;
+    settledRequests: number;
+    pendingRequests: number;
+    settlementPct: number;
+  };
+  statusBreakdown: Record<PlanningStatus, number>;
+  categoryBreakdown: Array<{
+    category: PlanningCategory;
+    label: string;
+    total: number;
+    settled: number;
+    pending: number;
+    settlementPct: number;
+  }>;
+  plannerPerformance: PlanningPlannerPerformanceRow[];
+  legacyPlanners: PlanningPlannerPerformanceRow[];
+  reconciliation: {
+    overallTotal: number;
+    approvedPlannersTotal: number;
+    legacyOrUnassignedTotal: number;
+    reconciled: boolean;
+  };
+  monthlyTrend: Array<{
+    month: string;
+    total: number;
+    settled: number;
+    pending: number;
+  }>;
+  sequenceInfo: {
+    financialYear: string;
+    maxExistingSeq: number;
+    maxExistingRef: string | null;
+    storedLastSeq: number;
+    nextRefNo: string;
+  };
+}
+
+export interface PlanningImportRowCandidate {
+  sl_no?: number | string;
+  ref_no: string;
+  category: PlanningCategory;
+  request_date: string;
+  requested_by: string;
+  unit: string;
+  planner_name: string;
+  mail_sent_to: string;
+  equipment: string;
+  work_order_no: string;
+  material_category: string;
+  justification: string;
+  amount_approx: string;
+  po_number: string;
+  po_description: string;
+  agency: string;
+  query_details: string;
+  planning_action: string;
+  responsibility: string;
+  comments: string;
+  source_sheet: string;
+  source_color_hex: string;
+  status: PlanningStatus;
+  reviewFlags: string[];
+}
+
+export interface PlanningImportPreview {
+  fileName: string;
+  totalRows: number;
+  validRows: number;
+  blankOrInvalidRows: number;
+  duplicateRefRows: number;
+  legacyPlannerRows: number;
+  sheetBreakdown: Array<{
+    sheetName: string;
+    category: PlanningCategory | null;
+    rowsFound: number;
+    validCount: number;
+    colorCounts: Record<PlanningStatus, number>;
+  }>;
+  reviewItems: Array<{ sheet: string; refNo: string; issue: string }>;
+  rows: PlanningImportRowCandidate[];
+}
+
+

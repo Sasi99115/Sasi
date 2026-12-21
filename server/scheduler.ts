@@ -1,4 +1,8 @@
 import { db, getIstClock, logAudit } from './db.ts';
+import {
+  captureDailyWorkshopSnapshot,
+  ensurePreviousMonthWorkshopArchive,
+} from './workshopAnalytics.ts';
 
 export const ALL_ZONES = ['ZONE_1', 'ZONE_2', 'ZONE_3', 'ZONE_4', 'VRMP', 'RUF'] as const;
 
@@ -42,6 +46,8 @@ export function lockExpiredZoneSchedules(): number {
   return Number(res.changes || 0);
 }
 
+let monthlyArchiveIntervalStarted = false;
+
 export function startDailyLockScheduler(): void {
   try {
     const unlocked = lockExpiredZoneSchedules();
@@ -50,5 +56,38 @@ export function startDailyLockScheduler(): void {
     }
   } catch (err) {
     console.error('Schedule lock cleanup failed:', err);
+  }
+
+  const runMonthlyArchiveCheck = () => {
+    try {
+      captureDailyWorkshopSnapshot('SYSTEM_DAILY_SNAPSHOT');
+    } catch (err) {
+      console.error('Daily workshop snapshot capture failed:', err);
+    }
+    try {
+      const archivedKey = ensurePreviousMonthWorkshopArchive();
+      if (archivedKey) {
+        logAudit({
+          employeeId: 'SYSTEM_AUTO_EOM',
+          userRole: 'SYSTEM',
+          module: 'WORKSHOP_REPORT',
+          action: 'ADD',
+          recordType: 'WORKSHOP_MONTHLY_ARCHIVE',
+          recordId: archivedKey,
+          reason: `Automatic end-of-month Workshop Dashboard archive generated for ${archivedKey}`,
+        });
+        console.log(`Generated automatic Monthly Workshop Archive for ${archivedKey}.`);
+      }
+    } catch (err) {
+      console.error('Monthly workshop archive check failed:', err);
+    }
+  };
+
+  runMonthlyArchiveCheck();
+  if (!monthlyArchiveIntervalStarted) {
+    monthlyArchiveIntervalStarted = true;
+    const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+    const timer = setInterval(runMonthlyArchiveCheck, SIX_HOURS_MS);
+    if (typeof timer.unref === 'function') timer.unref();
   }
 }

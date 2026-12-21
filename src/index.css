@@ -155,13 +155,125 @@ body {
   animation: textSplashReveal 1s 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* ---------------- ROTARY PLANNING 3D INDUSTRIAL UI ---------------- */
+@keyframes rpGearSpinCW {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes rpGearSpinCCW {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes rpFloatBox {
+  0%, 100% { transform: translate3d(0, 0px, 0) rotateX(6deg) rotateY(-10deg); }
+  50% { transform: translate3d(0, -10px, 12px) rotateX(10deg) rotateY(-4deg); }
+}
+
+@keyframes rpFlowPulse {
+  0%, 100% { opacity: 0.45; transform: translateX(0); }
+  50% { opacity: 1; transform: translateX(3px); }
+}
+
+@keyframes rpRefReveal {
+  0% { opacity: 0; transform: perspective(600px) rotateX(-40deg) scale(0.92); }
+  65% { opacity: 1; transform: perspective(600px) rotateX(6deg) scale(1.03); }
+  100% { opacity: 1; transform: perspective(600px) rotateX(0deg) scale(1); }
+}
+
+.rp-scene-3d {
+  perspective: 1100px;
+  transform-style: preserve-3d;
+}
+
+.rp-gear-cw {
+  transform-origin: center;
+  animation: rpGearSpinCW 18s linear infinite;
+}
+
+.rp-gear-ccw {
+  transform-origin: center;
+  animation: rpGearSpinCCW 13s linear infinite;
+}
+
+.rp-float-box {
+  animation: rpFloatBox 4.6s ease-in-out infinite;
+  transform-style: preserve-3d;
+}
+
+.rp-flow-arrow {
+  animation: rpFlowPulse 1.9s ease-in-out infinite;
+}
+
+.rp-ref-reveal {
+  animation: rpRefReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.rp-card-3d {
+  transform-style: preserve-3d;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.2s ease;
+  box-shadow: 0 8px 20px -6px rgba(0, 40, 85, 0.2), 0 2px 4px rgba(15, 23, 42, 0.08);
+}
+
+.rp-card-3d:hover {
+  transform: perspective(900px) translateY(-4px) rotateX(2.5deg) rotateY(-1.5deg);
+  box-shadow: 0 18px 34px -10px rgba(0, 40, 85, 0.3), 0 4px 10px rgba(15, 23, 42, 0.12);
+}
+
+.rp-card-3d-active {
+  transform: perspective(900px) translateY(-2px);
+  box-shadow: 0 14px 28px -8px rgba(0, 59, 115, 0.35), 0 0 0 2px #003B73;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-s-emblem,
   .animate-s-text,
-  .ticker-content {
+  .ticker-content,
+  .rp-gear-cw,
+  .rp-gear-ccw,
+  .rp-float-box,
+  .rp-flow-arrow,
+  .rp-ref-reveal {
     animation: none !important;
     padding-left: 0;
     opacity: 1 !important;
     transform: none !important;
   }
+  .rp-card-3d:hover {
+    transform: none !important;
+  }
 }
+
+@media print {
+  body {
+    background: #FFFFFF !important;
+  }
+  .no-print,
+  .myhpcl-top-bar,
+  .myhpcl-subnav,
+  .ticker-strip {
+    display: none !important;
+  }
+  .workshop-print-root {
+    position: static !important;
+    inset: auto !important;
+    background: #FFFFFF !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  .workshop-print-sheet {
+    max-width: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+

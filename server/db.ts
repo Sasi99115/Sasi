@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { applyExcelBlockBayMigration } from './workshopExcelBaseline.ts';
+import { applyRotaryPlanningMigration } from './rotaryPlanning.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DATA_DIR = path.resolve(__dirname, '../data');
@@ -398,6 +400,7 @@ export function getIstClock(date: Date = new Date()): {
 export function logAudit(entry: {
   employeeId: string;
   sessionId?: string | null;
+  userRole?: string | null;
   module: string;
   action: string;
   recordType: string;
@@ -422,11 +425,12 @@ export function logAudit(entry: {
 
   db.prepare(
     `INSERT INTO audit_log
-      (employee_id, session_id, module, action, record_type, record_id, timestamp_utc, timestamp_ist, previous_value, new_value, reason)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (employee_id, session_id, user_role, module, action, record_type, record_id, timestamp_utc, timestamp_ist, previous_value, new_value, reason)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     entry.employeeId,
     entry.sessionId ?? null,
+    entry.userRole ?? null,
     entry.module,
     entry.action,
     entry.recordType,
@@ -1188,4 +1192,200 @@ function seedDefaults() {
   }
 }
 
+export const WORKSHOP_INCHARGE_EMPLOYEE_ID = '32000040';
+const INITIAL_WORKSHOP_INCHARGE_SALT = '2250f6435b9bc6b3fb84f35a240b0c52';
+const INITIAL_WORKSHOP_INCHARGE_HASH =
+  'a2fc6f6ebb112d7e4c1339c69418fcb4da78446d3239d0a31fb56e3e2ca47bf559a523348c93c6c1d409d3e40dbf2765f65f9c0a2a14a353474d5a15035c6a63';
+
+export function hashPasswordScrypt(password: string): { saltHex: string; hashHex: string } {
+  const saltHex = crypto.randomBytes(16).toString('hex');
+  const hashHex = crypto.scryptSync(password, saltHex, 64).toString('hex');
+  return { saltHex, hashHex };
+}
+
+function migrateWorkshopAccessControl(): void {
+  // 1. Safely add user_role column to audit_log if missing
+  const auditCols = db.prepare('PRAGMA table_info(audit_log)').all() as Array<{ name: string }>;
+  if (!auditCols.some((c) => c.name === 'user_role')) {
+    db.exec('ALTER TABLE audit_log ADD COLUMN user_role TEXT');
+  }
+
+  // 2. Create portal_users, workshop_blocks, workshop_block_requests, workshop_block_request_history
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS portal_users (
+      employee_id TEXT PRIMARY KEY,
+      display_name TEXT NOT NULL,
+      role TEXT NOT NULL,
+      password_salt TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      updated_by TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS workshop_blocks (
+      block_code TEXT PRIMARY KEY,
+      block_no INTEGER UNIQUE NOT NULL,
+      block_name TEXT NOT NULL,
+      bay_area TEXT NOT NULL DEFAULT 'Central Workshop',
+      occupancy_status TEXT NOT NULL DEFAULT 'AVAILABLE' CHECK(occupancy_status IN ('AVAILABLE','OCCUPIED')),
+      current_request_id TEXT,
+      equipment_tag TEXT NOT NULL DEFAULT '',
+      unit TEXT NOT NULL DEFAULT '',
+      service TEXT NOT NULL DEFAULT '',
+      job_description TEXT NOT NULL DEFAULT '',
+      agency TEXT NOT NULL DEFAULT '',
+      allocated_by TEXT,
+      allocated_at TEXT,
+      release_date TEXT,
+      released_by TEXT,
+      remarks TEXT NOT NULL DEFAULT '',
+      updated_by TEXT,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS workshop_block_requests (
+      request_id TEXT PRIMARY KEY,
+      engineer_name TEXT NOT NULL,
+      equipment_tag TEXT NOT NULL,
+      unit TEXT NOT NULL,
+      job_description TEXT NOT NULL,
+      plan_type TEXT NOT NULL CHECK(plan_type IN ('PLANNED','UNPLANNED')),
+      agency TEXT NOT NULL,
+      spares_readiness TEXT NOT NULL,
+      etc_completion TEXT NOT NULL,
+      service TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'SUBMITTED' CHECK(status IN ('DRAFT','SUBMITTED','UNDER_REVIEW','APPROVED','BLOCK_ALLOCATED','REJECTED','CANCELLED')),
+      allocated_block_code TEXT,
+      incharge_remarks TEXT NOT NULL DEFAULT '',
+      reviewed_by TEXT,
+      reviewed_at TEXT,
+      allocated_by TEXT,
+      allocated_at TEXT,
+      released_at TEXT,
+      created_by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_by TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_wbr_status ON workshop_block_requests(status);
+
+    CREATE TABLE IF NOT EXISTS workshop_block_request_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      request_id TEXT NOT NULL,
+      action TEXT NOT NULL,
+      actor_employee_id TEXT NOT NULL,
+      actor_role TEXT NOT NULL,
+      previous_status TEXT,
+      new_status TEXT,
+      notes TEXT,
+      snapshot_json TEXT,
+      timestamp_utc TEXT NOT NULL,
+      timestamp_ist TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_wbrh_req ON workshop_block_request_history(request_id);
+  `);
+
+  const now = new Date().toISOString();
+
+  // 3. Provision initial WORKSHOP_INCHARGE account idempotently (never overwrites Admin changes)
+  const envOverride = process.env.WORKSHOP_INCHARGE_INITIAL_PASSWORD?.trim();
+  const creds = envOverride
+    ? hashPasswordScrypt(envOverride)
+    : {
+        saltHex: INITIAL_WORKSHOP_INCHARGE_SALT,
+        hashHex: INITIAL_WORKSHOP_INCHARGE_HASH,
+      };
+
+  db.prepare(
+    `INSERT OR IGNORE INTO portal_users
+      (employee_id, display_name, role, password_salt, password_hash, is_active, created_at, updated_at, updated_by)
+     VALUES (?, ?, ?, ?, ?, 1, ?, ?, 'SYSTEM_SEED')`,
+  ).run(
+    WORKSHOP_INCHARGE_EMPLOYEE_ID,
+    'Workshop Incharge',
+    'WORKSHOP_INCHARGE',
+    creds.saltHex,
+    creds.hashHex,
+    now,
+    now,
+  );
+
+  // 4. Seed exactly 43 reference working blocks (B-1 .. B-43) idempotently
+  const insertBlock = db.prepare(
+    `INSERT OR IGNORE INTO workshop_blocks
+      (block_code, block_no, block_name, bay_area, occupancy_status, updated_by, updated_at)
+     VALUES (?, ?, ?, ?, 'AVAILABLE', 'SYSTEM_SEED', ?)`,
+  );
+
+  for (let i = 1; i <= 43; i += 1) {
+    const bayArea =
+      i <= 12
+        ? 'Bay A — Heavy Overhaul'
+        : i <= 24
+          ? 'Bay B — Medium Pump & Seal'
+          : i <= 34
+            ? 'Bay C — Rotor & Machining'
+            : 'Bay D — Assembly & Northshed';
+    insertBlock.run(`B-${i}`, i, `Working Block ${i}`, bayArea, now);
+  }
+
+  // 5. Additive Housekeeping / 5S & Bay Readiness + Monthly Workshop Archives tables
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS workshop_housekeeping (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      area_name TEXT UNIQUE NOT NULL,
+      bay_group TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'NOT_INSPECTED' CHECK(status IN ('NOT_INSPECTED','COMPLIANT','GOOD','NEEDS_ATTENTION','CRITICAL')),
+      score_pct REAL,
+      pending_observation TEXT NOT NULL DEFAULT '',
+      responsible TEXT NOT NULL DEFAULT '',
+      last_checked_date TEXT,
+      remarks TEXT NOT NULL DEFAULT '',
+      updated_by TEXT,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS workshop_monthly_archives (
+      archive_key TEXT PRIMARY KEY,
+      report_month INTEGER NOT NULL,
+      report_year INTEGER NOT NULL,
+      generation_mode TEXT NOT NULL CHECK(generation_mode IN ('AUTO_END_OF_MONTH','MANUAL')),
+      snapshot_json TEXT NOT NULL,
+      generated_by TEXT NOT NULL,
+      generated_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+  `);
+
+  const insertHousekeeping = db.prepare(
+    `INSERT OR IGNORE INTO workshop_housekeeping
+      (area_name, bay_group, status, updated_by, updated_at)
+     VALUES (?, ?, 'NOT_INSPECTED', 'SYSTEM_SEED', ?)`,
+  );
+  const housekeepingAreas: Array<[string, string]> = [
+    ['Bay-1 (Overhaul & Strip-Down)', 'Main Workshop'],
+    ['Bay-2 (Bearing & Seal Assembly)', 'Main Workshop'],
+    ['Bay-3 (High-Speed Gearbox & Pumps)', 'Main Workshop'],
+    ['Bay-4 (Horizontal Pump Bay)', 'Main Workshop'],
+    ['Heavy Bay & Dynamic Balancing Bench', 'Heavy Overhaul'],
+    ['Machining Shop & Lathe Bay', 'Support Shop'],
+    ['Seal Shop & Sub-Store NKM', 'Critical Spares'],
+    ['Dispatch Yard & Northshed Staging', 'Staging & Dispatch'],
+  ];
+  for (const [area, grp] of housekeepingAreas) {
+    insertHousekeeping.run(area, grp, now);
+  }
+
+  // 6. Unified 43 Block/Bay Register, 39 Excel Equipment entries, 4 Completed-to-be-Shifted,
+  //    5 Excel Housekeeping areas, Reconciliation Flags, MTBF Register & Daily Snapshots
+  applyExcelBlockBayMigration(db);
+}
+
 seedDefaults();
+migrateWorkshopAccessControl();
+applyRotaryPlanningMigration(db);
+

@@ -12,7 +12,16 @@ import {
   ROTARY_EQUIPMENT_TYPES,
   SAFETY_PILLARS,
 } from './src/data/mwpContent.ts';
-import { db, getIstClock, logAudit, saveBase64Upload, UPLOADS_DIR } from './server/db.ts';
+import {
+  db,
+  getIstClock,
+  hashPasswordScrypt,
+  logAudit,
+  saveBase64Upload,
+  UPLOADS_DIR,
+  WORKSHOP_INCHARGE_EMPLOYEE_ID,
+} from './server/db.ts';
+import { registerRotaryPlanningRoutes } from './server/rotaryPlanning.ts';
 import {
   buildMonthlyReliabilityReportPayload,
   computeBreakdownDurations,
@@ -26,6 +35,13 @@ import {
   getCutoffInfo,
   startDailyLockScheduler,
 } from './server/scheduler.ts';
+import {
+  buildWorkshopSummaryDashboard,
+  computeWorkshopMtbfRegister,
+  ensurePreviousMonthWorkshopArchive,
+  generateMonthlyWorkshopArchive,
+  parseWorkshopDate,
+} from './server/workshopAnalytics.ts';
 
 dotenv.config();
 
@@ -42,10 +58,12 @@ const DEFAULT_PIN_SCRYPT_HASH =
 const SESSION_SECRET =
   process.env.SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
 
+export type UserRole = 'ADMINISTRATOR' | 'WORKSHOP_INCHARGE';
+
 export interface AuthContext {
   sessionId: string | null;
   employeeId: string;
-  role: 'ADMINISTRATOR';
+  role: UserRole;
   expiresAt: number;
 }
 
@@ -106,10 +124,6 @@ function verifyScryptSecret(
   return crypto.timingSafeEqual(derived, expected);
 }
 
-function deriveRole(_employeeId: string): 'ADMINISTRATOR' {
-  return 'ADMINISTRATOR';
-}
-
 function normalizeEmployeeId(raw: unknown): string {
   return typeof raw === 'string' ? raw.trim().toUpperCase() : '';
 }
@@ -118,14 +132,13 @@ function isValidEmployeeId(employeeId: string): boolean {
   return /^[A-Z0-9][A-Z0-9._-]{1,31}$/.test(employeeId);
 }
 
-function createServerSession(employeeId: string): {
+function createServerSession(employeeId: string, role: UserRole): {
   token: string;
   sessionId: string;
-  role: 'ADMINISTRATOR';
+  role: UserRole;
   expiresAt: number;
 } {
   const sessionId = crypto.randomUUID();
-  const role = deriveRole(employeeId);
   const expiresAt = Date.now() + SESSION_TTL_MS;
   const createdAt = new Date().toISOString();
 
@@ -189,16 +202,38 @@ function verifySessionToken(token: string): AuthContext | null {
         }
       | undefined;
 
-    if (!row || row.revoked_at !== null || Date.now() >= row.expires_at || row.employee_id !== ADMIN_EMPLOYEE_ID) {
+    if (!row || row.revoked_at !== null || Date.now() >= row.expires_at) {
       return null;
     }
 
-    return {
-      sessionId: row.session_id,
-      employeeId: row.employee_id,
-      role: deriveRole(row.employee_id),
-      expiresAt: row.expires_at,
-    };
+    if (row.role === 'ADMINISTRATOR') {
+      if (row.employee_id !== ADMIN_EMPLOYEE_ID) return null;
+      return {
+        sessionId: row.session_id,
+        employeeId: row.employee_id,
+        role: 'ADMINISTRATOR',
+        expiresAt: row.expires_at,
+      };
+    }
+
+    if (row.role === 'WORKSHOP_INCHARGE') {
+      const user = db
+        .prepare('SELECT employee_id, role, is_active FROM portal_users WHERE employee_id = ?')
+        .get(row.employee_id) as
+        | { employee_id: string; role: string; is_active: number }
+        | undefined;
+      if (!user || user.role !== 'WORKSHOP_INCHARGE' || Number(user.is_active) !== 1) {
+        return null;
+      }
+      return {
+        sessionId: row.session_id,
+        employeeId: user.employee_id,
+        role: 'WORKSHOP_INCHARGE',
+        expiresAt: row.expires_at,
+      };
+    }
+
+    return null;
   } catch {
     return null;
   }
@@ -207,7 +242,7 @@ function verifySessionToken(token: string): AuthContext | null {
 function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    res.status(401).json({ error: 'Administrator session required. Please sign in.' });
+    res.status(401).json({ error: 'Authentication required. Please sign in.' });
     return;
   }
   const token = authHeader.slice('Bearer '.length).trim();
@@ -228,6 +263,32 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction): vo
   if (req.auth.employeeId !== ADMIN_EMPLOYEE_ID || req.auth.role !== 'ADMINISTRATOR') {
     res.status(403).json({
       error: `Administrator privileges (Employee ID ${ADMIN_EMPLOYEE_ID}) required for this action.`,
+    });
+    return;
+  }
+  next();
+}
+
+function requireWorkshopViewer(req: AuthedRequest, res: Response, next: NextFunction): void {
+  if (!req.auth) {
+    res.status(401).json({ error: 'Authentication required.' });
+    return;
+  }
+  if (req.auth.role !== 'ADMINISTRATOR' && req.auth.role !== 'WORKSHOP_INCHARGE') {
+    res.status(403).json({ error: 'Authorized portal access required to view Daily Workshop Report.' });
+    return;
+  }
+  next();
+}
+
+function requireWorkshopEditor(req: AuthedRequest, res: Response, next: NextFunction): void {
+  if (!req.auth) {
+    res.status(401).json({ error: 'Authentication required.' });
+    return;
+  }
+  if (req.auth.role !== 'ADMINISTRATOR' && req.auth.role !== 'WORKSHOP_INCHARGE') {
+    res.status(403).json({
+      error: 'Workshop Incharge or Administrator authorization is required to modify workshop records.',
     });
     return;
   }
@@ -318,10 +379,11 @@ async function startServer() {
     }
 
     clearRateLimit(ip);
-    const session = createServerSession(ADMIN_EMPLOYEE_ID);
+    const session = createServerSession(ADMIN_EMPLOYEE_ID, 'ADMINISTRATOR');
     logAudit({
       employeeId: ADMIN_EMPLOYEE_ID,
       sessionId: session.sessionId,
+      userRole: session.role,
       module: 'AUTH',
       action: 'LOGIN',
       recordType: 'SESSION',
@@ -349,10 +411,187 @@ async function startServer() {
     logAudit({
       employeeId: auth.employeeId,
       sessionId: auth.sessionId,
-      module: 'AUTH',
+      userRole: auth.role,
+      module: auth.role === 'WORKSHOP_INCHARGE' ? 'WORKSHOP_AUTH' : 'AUTH',
       action: 'LOGOUT',
       recordType: 'SESSION',
       recordId: auth.sessionId ?? auth.employeeId,
+    });
+    res.json({ ok: true });
+  });
+
+  // Dedicated Workshop Incharge CHANGE-mode login (verifies salted scrypt hash in portal_users; also allows Admin)
+  app.post('/api/auth/workshop-incharge/login', (req: Request, res: Response) => {
+    const ip = getClientIp(req);
+    const rate = checkRateLimit(ip);
+    if (!rate.allowed) {
+      res.status(429).json({
+        error: `Too many incorrect attempts. Try again in ${rate.retryAfterSec}s.`,
+      });
+      return;
+    }
+
+    const employeeId = normalizeEmployeeId(req.body?.employeeId);
+    const rawPassword = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
+
+    if (!isValidEmployeeId(employeeId) || !rawPassword || rawPassword.length > 64) {
+      res.status(400).json({ error: 'Please enter a valid Employee ID and password.' });
+      return;
+    }
+
+    // Option 1: Administrator authenticating into Workshop CHANGE mode
+    if (employeeId === ADMIN_EMPLOYEE_ID) {
+      const ok = verifyScryptSecret(rawPassword, {
+        saltHex: DEFAULT_PIN_SCRYPT_SALT,
+        hashHex: DEFAULT_PIN_SCRYPT_HASH,
+      });
+      if (!ok) {
+        recordFailedAttempt(ip);
+        logAudit({
+          employeeId,
+          userRole: 'UNKNOWN',
+          module: 'WORKSHOP_AUTH',
+          action: 'LOGIN_FAILED',
+          recordType: 'WORKSHOP_EDIT_SESSION',
+          recordId: employeeId,
+          reason: 'Invalid Administrator password attempted for Workshop CHANGE mode',
+        });
+        res.status(401).json({ error: 'Invalid credentials. Editing remains locked.' });
+        return;
+      }
+      clearRateLimit(ip);
+      const session = createServerSession(ADMIN_EMPLOYEE_ID, 'ADMINISTRATOR');
+      logAudit({
+        employeeId: ADMIN_EMPLOYEE_ID,
+        sessionId: session.sessionId,
+        userRole: session.role,
+        module: 'WORKSHOP_AUTH',
+        action: 'LOGIN',
+        recordType: 'WORKSHOP_EDIT_SESSION',
+        recordId: session.sessionId,
+        newValue: { employeeId: ADMIN_EMPLOYEE_ID, role: session.role, scope: 'DAILY_WORKSHOP_REPORT' },
+      });
+      res.json({
+        token: session.token,
+        employeeId: ADMIN_EMPLOYEE_ID,
+        displayName: 'Administrator',
+        role: session.role,
+        expiresAt: session.expiresAt,
+      });
+      return;
+    }
+
+    // Option 2: Workshop Incharge authenticating from portal_users
+    const user = db
+      .prepare(
+        `SELECT employee_id, display_name, role, password_salt, password_hash, is_active
+         FROM portal_users
+         WHERE employee_id = ?`,
+      )
+      .get(employeeId) as
+      | {
+          employee_id: string;
+          display_name: string;
+          role: string;
+          password_salt: string;
+          password_hash: string;
+          is_active: number;
+        }
+      | undefined;
+
+    if (!user || user.role !== 'WORKSHOP_INCHARGE') {
+      recordFailedAttempt(ip);
+      logAudit({
+        employeeId,
+        userRole: 'UNKNOWN',
+        module: 'WORKSHOP_AUTH',
+        action: 'LOGIN_FAILED',
+        recordType: 'WORKSHOP_EDIT_SESSION',
+        recordId: employeeId,
+        reason: 'Unauthorized Employee ID attempted for Workshop CHANGE mode',
+      });
+      res.status(401).json({ error: 'Invalid Employee ID or password. Editing remains locked.' });
+      return;
+    }
+
+    if (Number(user.is_active) !== 1) {
+      logAudit({
+        employeeId: user.employee_id,
+        userRole: 'WORKSHOP_INCHARGE',
+        module: 'WORKSHOP_AUTH',
+        action: 'LOGIN_FAILED',
+        recordType: 'WORKSHOP_EDIT_SESSION',
+        recordId: user.employee_id,
+        reason: 'Workshop Incharge account is disabled by Administrator',
+      });
+      res.status(403).json({
+        error: 'Workshop Incharge account is currently disabled. Contact the Administrator.',
+      });
+      return;
+    }
+
+    const passwordMatches = verifyScryptSecret(rawPassword, {
+      saltHex: user.password_salt,
+      hashHex: user.password_hash,
+    });
+
+    if (!passwordMatches) {
+      recordFailedAttempt(ip);
+      logAudit({
+        employeeId: user.employee_id,
+        userRole: 'WORKSHOP_INCHARGE',
+        module: 'WORKSHOP_AUTH',
+        action: 'LOGIN_FAILED',
+        recordType: 'WORKSHOP_EDIT_SESSION',
+        recordId: user.employee_id,
+        reason: 'Invalid Workshop Incharge password submitted',
+      });
+      res.status(401).json({ error: 'Invalid Employee ID or password. Editing remains locked.' });
+      return;
+    }
+
+    clearRateLimit(ip);
+    const session = createServerSession(user.employee_id, 'WORKSHOP_INCHARGE');
+    logAudit({
+      employeeId: user.employee_id,
+      sessionId: session.sessionId,
+      userRole: 'WORKSHOP_INCHARGE',
+      module: 'WORKSHOP_AUTH',
+      action: 'LOGIN',
+      recordType: 'WORKSHOP_EDIT_SESSION',
+      recordId: session.sessionId,
+      newValue: {
+        employeeId: user.employee_id,
+        displayName: user.display_name,
+        role: 'WORKSHOP_INCHARGE',
+        scope: 'DAILY_WORKSHOP_REPORT',
+      },
+    });
+
+    res.json({
+      token: session.token,
+      employeeId: user.employee_id,
+      displayName: user.display_name,
+      role: 'WORKSHOP_INCHARGE',
+      expiresAt: session.expiresAt,
+    });
+  });
+
+  app.post('/api/auth/workshop-incharge/logout', requireAuth, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    db.prepare('UPDATE sessions SET revoked_at = ? WHERE session_id = ?').run(
+      new Date().toISOString(),
+      auth.sessionId,
+    );
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      userRole: auth.role,
+      module: 'WORKSHOP_AUTH',
+      action: 'LOGOUT',
+      recordType: 'WORKSHOP_EDIT_SESSION',
+      recordId: auth.sessionId ?? auth.employeeId,
+      reason: 'Exited CHANGE mode / session terminated',
     });
     res.json({ ok: true });
   });
@@ -2761,7 +3000,7 @@ async function startServer() {
   );
 
   // Legacy Workshop State (preserves Workshop Overhaul / Northshed / Action Items / Improvements)
-  app.get('/api/workshop/legacy', requireAuth, requireAdmin, (_req: Request, res: Response) => {
+  app.get('/api/workshop/legacy', requireAuth, requireWorkshopViewer, (_req: Request, res: Response) => {
     const row = db
       .prepare('SELECT state_json, updated_by, updated_at FROM workshop_legacy_state WHERE id = ?')
       .get('default') as { state_json: string; updated_by: string; updated_at: string } | undefined;
@@ -2776,13 +3015,50 @@ async function startServer() {
     });
   });
 
-  app.put('/api/workshop/legacy', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+  app.put('/api/workshop/legacy', requireAuth, requireWorkshopEditor, (req: AuthedRequest, res: Response) => {
     const auth = req.auth!;
     const state = req.body?.state;
     if (!state || typeof state !== 'object') {
       res.status(400).json({ error: 'Valid workshop state object is required.' });
       return;
     }
+    const prevRow = db
+      .prepare('SELECT state_json FROM workshop_legacy_state WHERE id = ?')
+      .get('default') as { state_json: string } | undefined;
+
+    let prevSummary: Record<string, unknown> | null = null;
+    if (prevRow) {
+      try {
+        const parsed = JSON.parse(prevRow.state_json) as {
+          workshopJobs?: unknown[];
+          completedShifted?: unknown[];
+          actionItems?: unknown[];
+          improvements?: unknown[];
+        };
+        prevSummary = {
+          workshopJobsCount: Array.isArray(parsed.workshopJobs) ? parsed.workshopJobs.length : 0,
+          completedShiftedCount: Array.isArray(parsed.completedShifted) ? parsed.completedShifted.length : 0,
+          actionItemsCount: Array.isArray(parsed.actionItems) ? parsed.actionItems.length : 0,
+          improvementsCount: Array.isArray(parsed.improvements) ? parsed.improvements.length : 0,
+        };
+      } catch {
+        prevSummary = null;
+      }
+    }
+
+    const nextObj = state as {
+      workshopJobs?: unknown[];
+      completedShifted?: unknown[];
+      actionItems?: unknown[];
+      improvements?: unknown[];
+    };
+    const nextSummary = {
+      workshopJobsCount: Array.isArray(nextObj.workshopJobs) ? nextObj.workshopJobs.length : 0,
+      completedShiftedCount: Array.isArray(nextObj.completedShifted) ? nextObj.completedShifted.length : 0,
+      actionItemsCount: Array.isArray(nextObj.actionItems) ? nextObj.actionItems.length : 0,
+      improvementsCount: Array.isArray(nextObj.improvements) ? nextObj.improvements.length : 0,
+    };
+
     const now = new Date().toISOString();
     db.prepare(
       `INSERT INTO workshop_legacy_state (id, state_json, updated_by, updated_at)
@@ -2796,13 +3072,2194 @@ async function startServer() {
     logAudit({
       employeeId: auth.employeeId,
       sessionId: auth.sessionId,
-      module: 'WORKSHOP_TRACKERS',
-      action: 'SYNC_STATE',
+      userRole: auth.role,
+      module: 'WORKSHOP_REPORT',
+      action: 'REPORT_MODIFICATION',
       recordType: 'WORKSHOP_LEGACY_STATE',
       recordId: 'default',
-      reason: String(req.body?.note || 'Workshop & overhauling tracker update'),
+      previousValue: prevSummary,
+      newValue: nextSummary,
+      reason: String(req.body?.note || 'Daily Workshop Report update').slice(0, 300),
     });
     res.json({ ok: true, updatedBy: auth.employeeId, updatedAt: now });
+  });
+
+  // ---------------- WORKSHOP SUMMARY DASHBOARD, MONTHLY ARCHIVES, HOUSEKEEPING & EXCEL IMPORT ----------------
+  const ALLOWED_HK_STATUSES = new Set([
+    'NOT_INSPECTED',
+    'COMPLIANT',
+    'GOOD',
+    'NEEDS_ATTENTION',
+    'CRITICAL',
+  ]);
+
+  function parseOptionalMonthYear(req: Request): { month: number | null; year: number | null; error?: string } {
+    const rawM = req.query.month;
+    const rawY = req.query.year;
+    let month: number | null = null;
+    let year: number | null = null;
+    if (rawM !== undefined && String(rawM).trim() !== '') {
+      const m = Number(rawM);
+      if (!Number.isInteger(m) || m < 1 || m > 12) {
+        return { month: null, year: null, error: 'Month must be an integer between 1 and 12.' };
+      }
+      month = m;
+    }
+    if (rawY !== undefined && String(rawY).trim() !== '') {
+      const y = Number(rawY);
+      if (!Number.isInteger(y) || y < 2000 || y > 2100) {
+        return { month: null, year: null, error: 'Year must be an integer between 2000 and 2100.' };
+      }
+      year = y;
+    }
+    return { month, year };
+  }
+
+  app.get('/api/workshop/summary-dashboard', requireAuth, requireWorkshopViewer, (req: Request, res: Response) => {
+    const parsed = parseOptionalMonthYear(req);
+    if (parsed.error) {
+      res.status(400).json({ error: parsed.error });
+      return;
+    }
+    const dashboard = buildWorkshopSummaryDashboard({
+      month: parsed.month,
+      year: parsed.year,
+    });
+    res.json(dashboard);
+  });
+
+  app.get('/api/workshop/monthly-dashboard', requireAuth, requireWorkshopViewer, (req: Request, res: Response) => {
+    // Generate previous month's archive automatically on first open if missing (no duplicates)
+    try {
+      const autoKey = ensurePreviousMonthWorkshopArchive();
+      if (autoKey) {
+        logAudit({
+          employeeId: 'SYSTEM_AUTO_EOM',
+          userRole: 'SYSTEM',
+          module: 'WORKSHOP_REPORT',
+          action: 'ADD',
+          recordType: 'WORKSHOP_MONTHLY_ARCHIVE',
+          recordId: autoKey,
+          reason: `Auto-generated previous month workshop dashboard on first open (${autoKey})`,
+        });
+      }
+    } catch {
+      // Non-fatal
+    }
+
+    const ist = getIstClock();
+    const [defaultYear, defaultMonth] = ist.istDate.split('-').map(Number);
+    const parsed = parseOptionalMonthYear(req);
+    if (parsed.error) {
+      res.status(400).json({ error: parsed.error });
+      return;
+    }
+    const month = parsed.month ?? defaultMonth;
+    const year = parsed.year ?? defaultYear;
+    const archiveKey = `${year}-${String(month).padStart(2, '0')}`;
+
+    const archiveMeta = db
+      .prepare(
+        'SELECT archive_key, report_month, report_year, generation_mode, generated_by, generated_at, updated_at FROM workshop_monthly_archives WHERE archive_key = ?',
+      )
+      .get(archiveKey) as Record<string, unknown> | undefined;
+
+    const dashboard = buildWorkshopSummaryDashboard({ month, year });
+    res.json({
+      month,
+      year,
+      archiveKey,
+      isArchived: Boolean(archiveMeta),
+      archiveMeta: archiveMeta ?? null,
+      dashboard,
+    });
+  });
+
+  app.get('/api/workshop/monthly-archives', requireAuth, requireWorkshopViewer, (_req: Request, res: Response) => {
+    const archives = db
+      .prepare(
+        'SELECT archive_key, report_month, report_year, generation_mode, generated_by, generated_at, updated_at FROM workshop_monthly_archives ORDER BY archive_key DESC',
+      )
+      .all();
+    res.json({ archives });
+  });
+
+  app.get('/api/workshop/monthly-archives/:archiveKey', requireAuth, requireWorkshopViewer, (req: Request, res: Response) => {
+    const archiveKey = String(req.params.archiveKey || '').trim();
+    if (!/^\d{4}-\d{2}$/.test(archiveKey)) {
+      res.status(400).json({ error: 'Invalid archive key format. Expected YYYY-MM.' });
+      return;
+    }
+    const row = db
+      .prepare(
+        'SELECT archive_key, report_month, report_year, generation_mode, snapshot_json, generated_by, generated_at, updated_at FROM workshop_monthly_archives WHERE archive_key = ?',
+      )
+      .get(archiveKey) as
+      | {
+          archive_key: string;
+          report_month: number;
+          report_year: number;
+          generation_mode: string;
+          snapshot_json: string;
+          generated_by: string;
+          generated_at: string;
+          updated_at: string;
+        }
+      | undefined;
+    if (!row) {
+      res.status(404).json({ error: `Monthly archive ${archiveKey} not found.` });
+      return;
+    }
+    let snapshot: unknown = null;
+    try {
+      snapshot = JSON.parse(row.snapshot_json);
+    } catch {
+      snapshot = null;
+    }
+    res.json({
+      archive: {
+        archive_key: row.archive_key,
+        report_month: row.report_month,
+        report_year: row.report_year,
+        generation_mode: row.generation_mode,
+        generated_by: row.generated_by,
+        generated_at: row.generated_at,
+        updated_at: row.updated_at,
+        snapshot,
+      },
+    });
+  });
+
+  app.post('/api/workshop/monthly-archives/generate', requireAuth, requireWorkshopEditor, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const month = Number(req.body?.month);
+    const year = Number(req.body?.year);
+    if (!Number.isInteger(month) || month < 1 || month > 12) {
+      res.status(400).json({ error: 'Month must be an integer between 1 and 12.' });
+      return;
+    }
+    if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+      res.status(400).json({ error: 'Year must be an integer between 2000 and 2100.' });
+      return;
+    }
+    const archiveKey = `${year}-${String(month).padStart(2, '0')}`;
+    const existingArchive = db
+      .prepare('SELECT archive_key, generation_mode, generated_by, generated_at FROM workshop_monthly_archives WHERE archive_key = ?')
+      .get(archiveKey) as Record<string, unknown> | undefined;
+
+    if (existingArchive && auth.role !== 'ADMINISTRATOR') {
+      res.status(403).json({
+        error: `Monthly snapshot ${archiveKey} is finalized. Corrections or re-generation require Administrator authorization.`,
+      });
+      return;
+    }
+
+    const archive = generateMonthlyWorkshopArchive({
+      month,
+      year,
+      mode: 'MANUAL',
+      generatedBy: auth.employeeId,
+    });
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      userRole: auth.role,
+      module: 'WORKSHOP_REPORT',
+      action: existingArchive ? 'EDIT' : 'ADD',
+      recordType: 'WORKSHOP_MONTHLY_ARCHIVE',
+      recordId: archive.archive_key,
+      previousValue: existingArchive ?? null,
+      newValue: {
+        archiveKey: archive.archive_key,
+        generationMode: archive.generation_mode,
+        totalWorkshopJobs: archive.snapshot.kpis.totalWorkshopJobs,
+        mttrDays: archive.snapshot.workshopMttr.averageMttrDays,
+      },
+      reason: existingArchive
+        ? `Administrator corrected finalized monthly archive ${archive.archive_key}`
+        : `Generated monthly workshop archive for ${archive.archive_key}`,
+    });
+    res.json({ ok: true, archive });
+  });
+
+  app.get('/api/workshop/housekeeping', requireAuth, requireWorkshopViewer, (_req: Request, res: Response) => {
+    const items = db
+      .prepare(
+        `SELECT * FROM workshop_housekeeping
+         WHERE source_type = 'EXCEL_5_AREAS'
+         ORDER BY area_name ASC`,
+      )
+      .all();
+    res.json({ items });
+  });
+
+  app.put('/api/workshop/housekeeping/:id', requireAuth, requireWorkshopEditor, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'Valid housekeeping area ID is required.' });
+      return;
+    }
+    const existing = db
+      .prepare('SELECT * FROM workshop_housekeeping WHERE id = ?')
+      .get(id) as Record<string, unknown> | undefined;
+    if (!existing) {
+      res.status(404).json({ error: 'Housekeeping area not found.' });
+      return;
+    }
+
+    const status = String(req.body?.status ?? existing.status).trim().toUpperCase();
+    if (!ALLOWED_HK_STATUSES.has(status)) {
+      res.status(400).json({ error: 'Invalid housekeeping status.' });
+      return;
+    }
+
+    let scorePct: number | null = null;
+    if (req.body?.score_pct !== undefined) {
+      if (req.body.score_pct === null || String(req.body.score_pct).trim() === '') {
+        scorePct = null;
+      } else {
+        const parsedScore = Number(req.body.score_pct);
+        if (!Number.isFinite(parsedScore) || parsedScore < 0 || parsedScore > 100) {
+          res.status(400).json({ error: 'Housekeeping score must be between 0 and 100.' });
+          return;
+        }
+        scorePct = Number(parsedScore.toFixed(1));
+      }
+    } else {
+      scorePct = (existing.score_pct as number | null) ?? null;
+    }
+
+    const pendingObservation = String(
+      req.body?.pending_observation ?? existing.pending_observation ?? '',
+    ).slice(0, 500);
+    const responsible = String(req.body?.responsible ?? existing.responsible ?? '').slice(0, 120);
+    const lastCheckedRaw = req.body?.last_checked_date;
+    const lastCheckedDate =
+      lastCheckedRaw === undefined
+        ? (existing.last_checked_date as string | null)
+        : String(lastCheckedRaw ?? '').trim() || null;
+    const remarks = String(req.body?.remarks ?? existing.remarks ?? '').slice(0, 500);
+    const now = new Date().toISOString();
+
+    db.prepare(
+      `UPDATE workshop_housekeeping
+       SET status = ?, score_pct = ?, pending_observation = ?, responsible = ?,
+           last_checked_date = ?, remarks = ?, updated_by = ?, updated_at = ?
+       WHERE id = ?`,
+    ).run(status, scorePct, pendingObservation, responsible, lastCheckedDate, remarks, auth.employeeId, now, id);
+
+    const updated = db.prepare('SELECT * FROM workshop_housekeeping WHERE id = ?').get(id);
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      userRole: auth.role,
+      module: 'WORKSHOP_REPORT',
+      action: 'EDIT',
+      recordType: 'WORKSHOP_HOUSEKEEPING',
+      recordId: String(existing.area_name || id),
+      previousValue: {
+        status: existing.status,
+        score_pct: existing.score_pct,
+        pending_observation: existing.pending_observation,
+        responsible: existing.responsible,
+        last_checked_date: existing.last_checked_date,
+        remarks: existing.remarks,
+      },
+      newValue: {
+        status,
+        score_pct: scorePct,
+        pending_observation: pendingObservation,
+        responsible,
+        last_checked_date: lastCheckedDate,
+        remarks,
+      },
+      reason: `Updated housekeeping status for ${String(existing.area_name || id)}`,
+    });
+
+    res.json({ ok: true, item: updated });
+  });
+
+  app.post('/api/workshop/import-excel', requireAuth, requireWorkshopEditor, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const body = req.body as Record<string, unknown> | undefined;
+    if (!body || typeof body !== 'object') {
+      res.status(400).json({ error: 'Invalid Excel import payload.' });
+      return;
+    }
+
+    const sourceWorkbook = String(body.sourceWorkbook || 'Uploaded Workbook.xlsx').trim().slice(0, 180);
+    const mergeMode = body.mergeMode === 'upsert' ? 'upsert' : 'append';
+    const inSchedules =
+      body.schedules && typeof body.schedules === 'object' && !Array.isArray(body.schedules)
+        ? (body.schedules as Record<string, Record<string, unknown>>)
+        : {};
+    const inWorkshopJobs = Array.isArray(body.workshopJobs)
+      ? (body.workshopJobs as Array<Record<string, unknown>>)
+      : [];
+    const inShifted = Array.isArray(body.completedShifted)
+      ? (body.completedShifted as Array<Record<string, unknown>>)
+      : [];
+    const inActions = Array.isArray(body.actionItems)
+      ? (body.actionItems as Array<Record<string, unknown>>)
+      : [];
+    const inImprovements = Array.isArray(body.improvements)
+      ? (body.improvements as Array<Record<string, unknown>>)
+      : [];
+
+    const scheduleDateKeys = Object.keys(inSchedules);
+    if (
+      scheduleDateKeys.length === 0 &&
+      inWorkshopJobs.length === 0 &&
+      inShifted.length === 0 &&
+      inActions.length === 0 &&
+      inImprovements.length === 0
+    ) {
+      res.status(400).json({ error: 'No recognized workshop rows or schedule sheets found in payload.' });
+      return;
+    }
+
+    const row = db
+      .prepare('SELECT state_json FROM workshop_legacy_state WHERE id = ?')
+      .get('default') as { state_json: string } | undefined;
+
+    let currentState: {
+      schedules: Record<string, { jobs: Array<Record<string, unknown>>; welder: Array<Record<string, unknown>>; forklift: Array<Record<string, unknown>>; leaveInfo: string; actingInfo: string; subStore: string }>;
+      workshopJobs: Array<Record<string, unknown>>;
+      completedShifted: Array<Record<string, unknown>>;
+      actionItems: Array<Record<string, unknown>>;
+      improvements: Array<Record<string, unknown>>;
+      auditLog: Array<Record<string, unknown>>;
+    } = {
+      schedules: {},
+      workshopJobs: [],
+      completedShifted: [],
+      actionItems: [],
+      improvements: [],
+      auditLog: [],
+    };
+    if (row) {
+      try {
+        const parsed = JSON.parse(row.state_json) as Record<string, unknown>;
+        currentState = {
+          schedules: (parsed.schedules as typeof currentState.schedules) || {},
+          workshopJobs: Array.isArray(parsed.workshopJobs) ? (parsed.workshopJobs as Array<Record<string, unknown>>) : [],
+          completedShifted: Array.isArray(parsed.completedShifted) ? (parsed.completedShifted as Array<Record<string, unknown>>) : [],
+          actionItems: Array.isArray(parsed.actionItems) ? (parsed.actionItems as Array<Record<string, unknown>>) : [],
+          improvements: Array.isArray(parsed.improvements) ? (parsed.improvements as Array<Record<string, unknown>>) : [],
+          auditLog: Array.isArray(parsed.auditLog) ? (parsed.auditLog as Array<Record<string, unknown>>) : [],
+        };
+      } catch {
+        // Use empty base if unreadable
+      }
+    }
+
+    const normKey = (...parts: unknown[]) =>
+      parts.map((p) => String(p ?? '').trim().toLowerCase().replace(/\s+/g, ' ')).join('|');
+
+    const imported = { scheduleDates: 0, scheduleJobs: 0, welder: 0, forklift: 0, workshopJobs: 0, completedShifted: 0, actionItems: 0, improvements: 0 };
+    const skipped = { scheduleJobs: 0, welder: 0, forklift: 0, workshopJobs: 0, completedShifted: 0, actionItems: 0, improvements: 0 };
+
+    // Merge daily schedule sheets
+    for (const dateKey of scheduleDateKeys) {
+      const incoming = inSchedules[dateKey];
+      if (!incoming || typeof incoming !== 'object') continue;
+      if (!currentState.schedules[dateKey]) {
+        currentState.schedules[dateKey] = {
+          jobs: [],
+          welder: [],
+          forklift: [],
+          leaveInfo: '',
+          actingInfo: '',
+          subStore: 'Sub Store: NKM',
+        };
+        imported.scheduleDates += 1;
+      }
+      const target = currentState.schedules[dateKey];
+      if (!Array.isArray(target.jobs)) target.jobs = [];
+      if (!Array.isArray(target.welder)) target.welder = [];
+      if (!Array.isArray(target.forklift)) target.forklift = [];
+
+      const existingJobKeys = new Set(target.jobs.map((j) => normKey(j.unit, j.woNos, j.desc)));
+      for (const j of Array.isArray(incoming.jobs) ? (incoming.jobs as Array<Record<string, unknown>>) : []) {
+        const k = normKey(j.unit, j.woNos, j.desc);
+        if (!k.replace(/\|/g, '')) continue;
+        if (existingJobKeys.has(k)) {
+          skipped.scheduleJobs += 1;
+        } else {
+          target.jobs.push(j);
+          existingJobKeys.add(k);
+          imported.scheduleJobs += 1;
+        }
+      }
+
+      const existingWeldKeys = new Set(target.welder.map((w) => normKey(w.job, w.area)));
+      for (const w of Array.isArray(incoming.welder) ? (incoming.welder as Array<Record<string, unknown>>) : []) {
+        const k = normKey(w.job, w.area);
+        if (!k.replace(/\|/g, '')) continue;
+        if (existingWeldKeys.has(k)) {
+          skipped.welder += 1;
+        } else {
+          target.welder.push(w);
+          existingWeldKeys.add(k);
+          imported.welder += 1;
+        }
+      }
+
+      const existingForkKeys = new Set(target.forklift.map((f) => normKey(f.equipment, f.remarks)));
+      for (const f of Array.isArray(incoming.forklift) ? (incoming.forklift as Array<Record<string, unknown>>) : []) {
+        const k = normKey(f.equipment, f.remarks);
+        if (!k.replace(/\|/g, '')) continue;
+        if (existingForkKeys.has(k)) {
+          skipped.forklift += 1;
+        } else {
+          target.forklift.push(f);
+          existingForkKeys.add(k);
+          imported.forklift += 1;
+        }
+      }
+
+      if (!target.leaveInfo && incoming.leaveInfo) target.leaveInfo = String(incoming.leaveInfo);
+      if (!target.actingInfo && incoming.actingInfo) target.actingInfo = String(incoming.actingInfo);
+      if ((!target.subStore || target.subStore === 'Sub Store: NKM') && incoming.subStore) {
+        target.subStore = String(incoming.subStore);
+      }
+    }
+
+    // Merge workshopJobs
+    const existingWjIndex = new Map<string, number>();
+    currentState.workshopJobs.forEach((j, i) => {
+      existingWjIndex.set(normKey(j.block, j.equipment, j.dateIn, j.job), i);
+    });
+    for (const j of inWorkshopJobs) {
+      const k = normKey(j.block, j.equipment, j.dateIn, j.job);
+      if (!k.replace(/\|/g, '')) continue;
+      if (existingWjIndex.has(k)) {
+        if (mergeMode === 'upsert') {
+          currentState.workshopJobs[existingWjIndex.get(k)!] = {
+            ...currentState.workshopJobs[existingWjIndex.get(k)!],
+            ...j,
+          };
+          imported.workshopJobs += 1;
+        } else {
+          skipped.workshopJobs += 1;
+        }
+      } else {
+        existingWjIndex.set(k, currentState.workshopJobs.length);
+        currentState.workshopJobs.push(j);
+        imported.workshopJobs += 1;
+      }
+    }
+
+    // Merge completedShifted
+    const existingShiftedKeys = new Set(
+      currentState.completedShifted.map((s) => normKey(s.equipment ?? s.eqpt, s.unit, s.dateIn, s.job)),
+    );
+    for (const s of inShifted) {
+      const k = normKey(s.equipment ?? s.eqpt, s.unit, s.dateIn, s.job);
+      if (!k.replace(/\|/g, '')) continue;
+      if (existingShiftedKeys.has(k)) {
+        skipped.completedShifted += 1;
+      } else {
+        currentState.completedShifted.push(s);
+        existingShiftedKeys.add(k);
+        imported.completedShifted += 1;
+      }
+    }
+
+    // Merge actionItems
+    const existingActionKeys = new Set(
+      currentState.actionItems.map((a) => normKey(a.item ?? a.point)),
+    );
+    for (const a of inActions) {
+      const k = normKey(a.item ?? a.point);
+      if (!k) continue;
+      if (existingActionKeys.has(k)) {
+        skipped.actionItems += 1;
+      } else {
+        currentState.actionItems.push(a);
+        existingActionKeys.add(k);
+        imported.actionItems += 1;
+      }
+    }
+
+    // Merge improvements
+    const existingImpKeys = new Set(
+      currentState.improvements.map((im) => normKey(im.desc ?? im.area, im.action ?? im.activity)),
+    );
+    for (const im of inImprovements) {
+      const k = normKey(im.desc ?? im.area, im.action ?? im.activity);
+      if (!k.replace(/\|/g, '')) continue;
+      if (existingImpKeys.has(k)) {
+        skipped.improvements += 1;
+      } else {
+        currentState.improvements.push(im);
+        existingImpKeys.add(k);
+        imported.improvements += 1;
+      }
+    }
+
+    const now = new Date().toISOString();
+    currentState.auditLog = [
+      {
+        timestamp: getIstClock().istString,
+        user: auth.employeeId,
+        sheet: 'Excel Import',
+        record: sourceWorkbook,
+        oldVal: 'Previous state',
+        newVal: `Imported WJ:${imported.workshopJobs}, Shifted:${imported.completedShifted}, SchedJobs:${imported.scheduleJobs}, Actions:${imported.actionItems}, Imp:${imported.improvements}`,
+        note: `Excel workbook merge (${mergeMode})`,
+      },
+      ...currentState.auditLog,
+    ].slice(0, 300);
+
+    db.prepare(
+      `INSERT INTO workshop_legacy_state (id, state_json, updated_by, updated_at)
+       VALUES ('default', ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+        state_json = excluded.state_json,
+        updated_by = excluded.updated_by,
+        updated_at = excluded.updated_at`,
+    ).run(JSON.stringify(currentState), auth.employeeId, now);
+
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      userRole: auth.role,
+      module: 'WORKSHOP_REPORT',
+      action: 'REPORT_MODIFICATION',
+      recordType: 'WORKSHOP_EXCEL_IMPORT',
+      recordId: sourceWorkbook,
+      previousValue: null,
+      newValue: { sourceWorkbook, mergeMode, imported, skipped },
+      reason: `Merged workshop Excel workbook: ${sourceWorkbook}`,
+    });
+
+    // Also sync imported workshopJobs & completedShifted idempotently into unified workshop_block_jobs
+    const syncUpsertBlockJob = (rec: Record<string, unknown>, scope: 'ACTIVE' | 'COMPLETED_TO_SHIFT', sourceSheet: string) => {
+      const eq = String(rec.equipment ?? rec.eqpt ?? '').trim();
+      if (!eq) return;
+      const rawBlock = String(rec.block ?? rec.bay ?? '').trim();
+      const bNumMatch = rawBlock.match(/\d+/);
+      const bNo = bNumMatch ? Number(bNumMatch[0]) : null;
+      const bCode = bNo && bNo >= 1 && bNo <= 43 ? `B-${bNo}` : null;
+
+      const dIn = parseWorkshopDate(rec.dateIn);
+      const dOut = parseWorkshopDate(rec.actualOut);
+      const mttrDays =
+        dIn && dOut && dOut.ms >= dIn.ms ? Number(((dOut.ms - dIn.ms) / 86400000).toFixed(2)) : null;
+
+      const existing = bCode
+        ? (db
+            .prepare(
+              `SELECT id FROM workshop_block_jobs
+               WHERE block_code = ? AND LOWER(TRIM(equipment)) = LOWER(?) AND record_scope = ?
+               LIMIT 1`,
+            )
+            .get(bCode, eq, scope) as { id: number } | undefined)
+        : (db
+            .prepare(
+              `SELECT id FROM workshop_block_jobs
+               WHERE block_code IS NULL AND LOWER(TRIM(equipment)) = LOWER(?) AND record_scope = ?
+               LIMIT 1`,
+            )
+            .get(eq, scope) as { id: number } | undefined);
+
+      if (existing) {
+        db.prepare(
+          `UPDATE workshop_block_jobs
+           SET service = COALESCE(NULLIF(?, ''), service),
+               unit = COALESCE(NULLIF(?, ''), unit),
+               agency = COALESCE(NULLIF(?, ''), agency),
+               job_description = COALESCE(NULLIF(?, ''), job_description),
+               date_in = COALESCE(NULLIF(?, ''), date_in),
+               etc_by_engg = COALESCE(NULLIF(?, ''), etc_by_engg),
+               days_in_workshop = COALESCE(NULLIF(?, ''), days_in_workshop),
+               date_in_electrical = COALESCE(NULLIF(?, ''), date_in_electrical),
+               actual_outdate = COALESCE(NULLIF(?, ''), actual_outdate),
+               manpower_deployed = COALESCE(NULLIF(?, ''), manpower_deployed),
+               manpower_na = COALESCE(NULLIF(?, ''), manpower_na),
+               mc_shop_jobs = COALESCE(NULLIF(?, ''), mc_shop_jobs),
+               waiting_material = COALESCE(NULLIF(?, ''), waiting_material),
+               electrical_repairs = COALESCE(NULLIF(?, ''), electrical_repairs),
+               weld_repairs = COALESCE(NULLIF(?, ''), weld_repairs),
+               spares_fabrication = COALESCE(NULLIF(?, ''), spares_fabrication),
+               job_status = COALESCE(NULLIF(?, ''), job_status),
+               remarks = COALESCE(NULLIF(?, ''), remarks),
+               mttr_days = COALESCE(?, mttr_days),
+               plan_type = COALESCE(NULLIF(?, ''), plan_type),
+               job_engineer = COALESCE(NULLIF(?, ''), job_engineer),
+               planner = COALESCE(NULLIF(?, ''), planner),
+               project_info = COALESCE(NULLIF(?, ''), project_info),
+               source_origin = 'EXCEL_IMPORT',
+               source_sheet = ?,
+               updated_by = ?,
+               updated_at = ?
+           WHERE id = ?`,
+        ).run(
+          String(rec.service || ''),
+          String(rec.unit || ''),
+          String(rec.agency || ''),
+          String(rec.job || ''),
+          String(rec.dateIn || ''),
+          String(rec.etc || ''),
+          String(rec.days || ''),
+          String(rec.dateInElec || ''),
+          String(rec.actualOut || ''),
+          String(rec.manpower || ''),
+          String(rec.manpowerNa || ''),
+          String(rec.mcShop || ''),
+          String(rec.matlWait || ''),
+          String(rec.elecRep || ''),
+          String(rec.weldRep || ''),
+          String(rec.sparesFab || ''),
+          String(rec.status || ''),
+          String(rec.remarks || ''),
+          mttrDays,
+          String(rec.planType || ''),
+          String(rec.jobEngg || rec.engg || ''),
+          String(rec.planner || ''),
+          String(rec.project || ''),
+          sourceSheet,
+          auth.employeeId,
+          now,
+          existing.id,
+        );
+      } else {
+        const extKey = `EXCEL_IMP_${scope}_${bCode || 'UNALLOC'}_${eq.replace(/\s+/g, '_')}`;
+        db.prepare(
+          `INSERT OR IGNORE INTO workshop_block_jobs
+            (external_key, block_code, block_no, occupancy_raw, equipment, service, unit, agency,
+             job_description, date_in, etc_by_engg, days_in_workshop, date_in_electrical, actual_outdate,
+             manpower_deployed, manpower_na, mc_shop_jobs, waiting_material, electrical_repairs,
+             weld_repairs, spares_fabrication, job_status, remarks, mttr_days, plan_type,
+             job_engineer, planner, project_info, record_scope, source_origin, source_sheet,
+             created_by, created_at, updated_by, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'EXCEL_IMPORT', ?, ?, ?, ?, ?)`,
+        ).run(
+          extKey,
+          bCode,
+          bNo,
+          String(rec.occupancy || ''),
+          eq,
+          String(rec.service || ''),
+          String(rec.unit || ''),
+          String(rec.agency || ''),
+          String(rec.job || ''),
+          String(rec.dateIn || ''),
+          String(rec.etc || ''),
+          String(rec.days || ''),
+          String(rec.dateInElec || ''),
+          String(rec.actualOut || ''),
+          String(rec.manpower || ''),
+          String(rec.manpowerNa || ''),
+          String(rec.mcShop || ''),
+          String(rec.matlWait || ''),
+          String(rec.elecRep || ''),
+          String(rec.weldRep || ''),
+          String(rec.sparesFab || ''),
+          String(rec.status || ''),
+          String(rec.remarks || ''),
+          mttrDays,
+          String(rec.planType || ''),
+          String(rec.jobEngg || rec.engg || ''),
+          String(rec.planner || ''),
+          String(rec.project || ''),
+          scope,
+          sourceSheet,
+          auth.employeeId,
+          now,
+          auth.employeeId,
+          now,
+        );
+      }
+    };
+    for (const j of inWorkshopJobs) syncUpsertBlockJob(j, 'ACTIVE', 'Jobs list');
+    for (const s of inShifted) syncUpsertBlockJob(s, 'COMPLETED_TO_SHIFT', 'Completed to be shifted jobs');
+
+    res.json({
+      ok: true,
+      sourceWorkbook,
+      imported,
+      skippedDuplicates: skipped,
+      totals: {
+        scheduleDates: Object.keys(currentState.schedules).length,
+        workshopJobs: currentState.workshopJobs.length,
+        completedShifted: currentState.completedShifted.length,
+        actionItems: currentState.actionItems.length,
+        improvements: currentState.improvements.length,
+      },
+    });
+  });
+
+  // ---------------- WORKSHOP 43 WORKING BLOCKS / BAYS UNIFIED MASTER REGISTER ----------------
+  app.get('/api/workshop/blocks', requireAuth, requireWorkshopViewer, (_req: Request, res: Response) => {
+    const blocks = db
+      .prepare('SELECT * FROM workshop_blocks ORDER BY block_no ASC')
+      .all() as Array<Record<string, unknown>>;
+
+    const jobCounts = db
+      .prepare(
+        `SELECT block_code,
+                SUM(CASE WHEN record_scope = 'ACTIVE' THEN 1 ELSE 0 END) AS active_jobs_count,
+                SUM(CASE WHEN record_scope = 'COMPLETED_TO_SHIFT' THEN 1 ELSE 0 END) AS shifted_jobs_count,
+                SUM(CASE WHEN record_scope = 'HISTORICAL' THEN 1 ELSE 0 END) AS historical_jobs_count
+         FROM workshop_block_jobs
+         WHERE block_code IS NOT NULL
+         GROUP BY block_code`,
+      )
+      .all() as Array<{ block_code: string; active_jobs_count: number; shifted_jobs_count: number; historical_jobs_count: number }>;
+    const countMap = new Map(jobCounts.map((r) => [r.block_code, r]));
+
+    const equipByBlock = db
+      .prepare(
+        `SELECT block_code, equipment, record_scope, job_status, source_origin
+         FROM workshop_block_jobs
+         WHERE block_code IS NOT NULL AND record_scope IN ('ACTIVE','COMPLETED_TO_SHIFT')
+         ORDER BY id ASC`,
+      )
+      .all() as Array<{ block_code: string; equipment: string; record_scope: string; job_status: string; source_origin: string }>;
+    const eqMap = new Map<string, typeof equipByBlock>();
+    for (const row of equipByBlock) {
+      const arr = eqMap.get(row.block_code) || [];
+      arr.push(row);
+      eqMap.set(row.block_code, arr);
+    }
+
+    const enriched = blocks.map((b) => {
+      const code = String(b.block_code);
+      const cnt = countMap.get(code);
+      return {
+        ...b,
+        active_jobs_count: cnt?.active_jobs_count || 0,
+        shifted_jobs_count: cnt?.shifted_jobs_count || 0,
+        historical_jobs_count: cnt?.historical_jobs_count || 0,
+        linked_equipment: eqMap.get(code) || [],
+      };
+    });
+
+    const occupied = blocks.filter((b) => String(b.occupancy_status) === 'OCCUPIED').length;
+    const totalActiveJobs = (
+      db.prepare(`SELECT COUNT(*) c FROM workshop_block_jobs WHERE record_scope = 'ACTIVE'`).get() as { c: number }
+    ).c;
+    const totalShifted = (
+      db.prepare(`SELECT COUNT(*) c FROM workshop_block_jobs WHERE record_scope = 'COMPLETED_TO_SHIFT'`).get() as { c: number }
+    ).c;
+    const unallocatedCount = (
+      db.prepare(`SELECT COUNT(*) c FROM workshop_block_jobs WHERE block_code IS NULL AND record_scope = 'ACTIVE'`).get() as { c: number }
+    ).c;
+    const openConflictsCount = (
+      db.prepare(`SELECT COUNT(*) c FROM workshop_reconciliation_flags WHERE status = 'OPEN'`).get() as { c: number }
+    ).c;
+
+    res.json({
+      blocks: enriched,
+      summary: {
+        total: enriched.length,
+        occupied,
+        available: enriched.length - occupied,
+        occupancyPct: enriched.length > 0 ? Number(((occupied / enriched.length) * 100).toFixed(2)) : 0,
+        totalActiveJobs,
+        totalShifted,
+        unallocatedCount,
+        openConflictsCount,
+      },
+    });
+  });
+
+  app.get('/api/workshop/blocks/:blockCode/detail', requireAuth, requireWorkshopViewer, (req: Request, res: Response) => {
+    const blockCode = String(req.params.blockCode || '').trim().toUpperCase();
+    const block = db.prepare('SELECT * FROM workshop_blocks WHERE block_code = ?').get(blockCode);
+    if (!block) {
+      res.status(404).json({ error: `Block / Bay ${blockCode} not found.` });
+      return;
+    }
+    const jobs = db
+      .prepare('SELECT * FROM workshop_block_jobs WHERE block_code = ? ORDER BY record_scope ASC, id ASC')
+      .all(blockCode);
+    const history = db
+      .prepare('SELECT * FROM workshop_block_history WHERE block_code = ? ORDER BY id DESC')
+      .all(blockCode);
+    const flags = db
+      .prepare('SELECT * FROM workshop_reconciliation_flags WHERE block_code = ? ORDER BY severity ASC')
+      .all(blockCode);
+    res.json({ block, jobs, history, flags });
+  });
+
+  app.get('/api/workshop/block-jobs', requireAuth, requireWorkshopViewer, (req: Request, res: Response) => {
+    const scope = String(req.query.scope || 'ALL').trim().toUpperCase();
+    let rows: unknown[];
+    if (scope === 'UNALLOCATED') {
+      rows = db
+        .prepare(`SELECT * FROM workshop_block_jobs WHERE block_code IS NULL ORDER BY id DESC`)
+        .all();
+    } else if (scope === 'ACTIVE' || scope === 'COMPLETED_TO_SHIFT' || scope === 'HISTORICAL') {
+      rows = db
+        .prepare(`SELECT * FROM workshop_block_jobs WHERE record_scope = ? ORDER BY COALESCE(block_no, 999) ASC, id ASC`)
+        .all(scope);
+    } else {
+      rows = db
+        .prepare(`SELECT * FROM workshop_block_jobs ORDER BY COALESCE(block_no, 999) ASC, id ASC`)
+        .all();
+    }
+    res.json({ jobs: rows });
+  });
+
+  app.post('/api/workshop/block-jobs', requireAuth, requireWorkshopEditor, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const body = req.body as Record<string, unknown> | undefined;
+    const equipment = String(body?.equipment || '').trim().slice(0, 120);
+    if (!equipment) {
+      res.status(400).json({ error: 'Equipment name/tag is required.' });
+      return;
+    }
+    const rawCode = String(body?.block_code || '').trim().toUpperCase();
+    let blockCode: string | null = null;
+    let blockNo: number | null = null;
+    if (rawCode && rawCode !== 'UNALLOCATED') {
+      const blk = db.prepare('SELECT block_code, block_no, occupancy_status FROM workshop_blocks WHERE block_code = ?').get(rawCode) as
+        | { block_code: string; block_no: number; occupancy_status: string }
+        | undefined;
+      if (!blk) {
+        res.status(404).json({ error: `Invalid Block/Bay code: ${rawCode}. Must be B-1 through B-43.` });
+        return;
+      }
+      blockCode = blk.block_code;
+      blockNo = blk.block_no;
+    }
+
+    const dIn = parseWorkshopDate(body?.date_in);
+    const dOut = parseWorkshopDate(body?.actual_outdate);
+    const mttrDays =
+      dIn && dOut && dOut.ms >= dIn.ms ? Number(((dOut.ms - dIn.ms) / 86400000).toFixed(2)) : null;
+
+    const recordScope =
+      body?.record_scope === 'COMPLETED_TO_SHIFT' || body?.record_scope === 'HISTORICAL'
+        ? String(body.record_scope)
+        : 'ACTIVE';
+    const now = new Date().toISOString();
+    const istNow = getIstClock().istString;
+
+    const result = db
+      .prepare(
+        `INSERT INTO workshop_block_jobs
+          (block_code, block_no, occupancy_raw, equipment, service, unit, agency, job_description,
+           date_in, etc_by_engg, days_in_workshop, date_in_electrical, actual_outdate,
+           manpower_deployed, manpower_na, mc_shop_jobs, waiting_material, electrical_repairs,
+           weld_repairs, spares_fabrication, job_status, remarks, mttr_days, plan_type,
+           job_engineer, planner, project_info, record_scope, source_origin, source_sheet,
+           created_by, created_at, updated_by, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PORTAL_MANUAL', 'Portal Entry', ?, ?, ?, ?)`,
+      )
+      .run(
+        blockCode,
+        blockNo,
+        blockCode ? 'Occupied' : '',
+        equipment,
+        String(body?.service || '').trim().slice(0, 200),
+        String(body?.unit || '').trim().slice(0, 80),
+        String(body?.agency || '').trim().slice(0, 80),
+        String(body?.job_description || '').trim().slice(0, 500),
+        String(body?.date_in || '').trim().slice(0, 40),
+        String(body?.etc_by_engg || '').trim().slice(0, 40),
+        String(body?.days_in_workshop || '').trim().slice(0, 20),
+        String(body?.date_in_electrical || '').trim().slice(0, 40),
+        String(body?.actual_outdate || '').trim().slice(0, 40),
+        String(body?.manpower_deployed || '').trim().slice(0, 80),
+        String(body?.manpower_na || '').trim().slice(0, 80),
+        String(body?.mc_shop_jobs || '').trim().slice(0, 120),
+        String(body?.waiting_material || '').trim().slice(0, 120),
+        String(body?.electrical_repairs || '').trim().slice(0, 120),
+        String(body?.weld_repairs || '').trim().slice(0, 120),
+        String(body?.spares_fabrication || '').trim().slice(0, 120),
+        String(body?.job_status || '').trim().slice(0, 120),
+        String(body?.remarks || '').trim().slice(0, 500),
+        mttrDays,
+        String(body?.plan_type || '').trim().slice(0, 60),
+        String(body?.job_engineer || '').trim().slice(0, 80),
+        String(body?.planner || '').trim().slice(0, 80),
+        String(body?.project_info || '').trim().slice(0, 200),
+        recordScope,
+        auth.employeeId,
+        now,
+        auth.employeeId,
+        now,
+      );
+
+    const jobId = Number(result.lastInsertRowid);
+    if (blockCode) {
+      db.prepare(
+        `UPDATE workshop_blocks
+         SET occupancy_status = 'OCCUPIED',
+             equipment_tag = CASE WHEN equipment_tag = '' THEN ? ELSE equipment_tag || ' / ' || ? END,
+             updated_by = ?, updated_at = ?
+         WHERE block_code = ?`,
+      ).run(equipment, equipment, auth.employeeId, now, blockCode);
+
+      db.prepare(
+        `INSERT INTO workshop_block_history
+          (block_code, event_type, job_id, equipment, previous_status, new_status, notes, actor_employee_id, actor_role, timestamp_utc, timestamp_ist)
+         VALUES (?, 'JOB_ADDED', ?, ?, null, ?, ?, ?, ?, ?, ?)`,
+      ).run(blockCode, jobId, equipment, String(body?.job_status || 'ACTIVE'), `Added associated job for ${equipment}`, auth.employeeId, auth.role, now, istNow);
+    }
+
+    const created = db.prepare('SELECT * FROM workshop_block_jobs WHERE id = ?').get(jobId);
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      userRole: auth.role,
+      module: 'WORKSHOP_BLOCKS',
+      action: 'ADD',
+      recordType: 'WORKSHOP_BLOCK_JOB',
+      recordId: String(jobId),
+      previousValue: null,
+      newValue: created,
+      reason: `Added workshop job ${equipment}${blockCode ? ` to ${blockCode}` : ' (Unallocated)'}`,
+    });
+    res.status(201).json({ job: created });
+  });
+
+  app.put('/api/workshop/block-jobs/:id', requireAuth, requireWorkshopEditor, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ error: 'Valid job ID is required.' });
+      return;
+    }
+    const existing = db.prepare('SELECT * FROM workshop_block_jobs WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    if (!existing) {
+      res.status(404).json({ error: 'Workshop job record not found.' });
+      return;
+    }
+
+    const body = (req.body || {}) as Record<string, unknown>;
+    let blockCode = (existing.block_code as string | null) ?? null;
+    let blockNo = (existing.block_no as number | null) ?? null;
+    if (body.block_code !== undefined) {
+      const rawCode = String(body.block_code || '').trim().toUpperCase();
+      if (!rawCode || rawCode === 'UNALLOCATED') {
+        blockCode = null;
+        blockNo = null;
+      } else {
+        const blk = db.prepare('SELECT block_code, block_no FROM workshop_blocks WHERE block_code = ?').get(rawCode) as
+          | { block_code: string; block_no: number }
+          | undefined;
+        if (!blk) {
+          res.status(404).json({ error: `Invalid Block/Bay code: ${rawCode}.` });
+          return;
+        }
+        blockCode = blk.block_code;
+        blockNo = blk.block_no;
+      }
+    }
+
+    const dateIn = String(body.date_in ?? existing.date_in ?? '').trim().slice(0, 40);
+    const actualOut = String(body.actual_outdate ?? existing.actual_outdate ?? '').trim().slice(0, 40);
+    const dIn = parseWorkshopDate(dateIn);
+    const dOut = parseWorkshopDate(actualOut);
+    const mttrDays =
+      dIn && dOut && dOut.ms >= dIn.ms ? Number(((dOut.ms - dIn.ms) / 86400000).toFixed(2)) : null;
+
+    const now = new Date().toISOString();
+    const istNow = getIstClock().istString;
+    const equipment = String(body.equipment ?? existing.equipment ?? '').trim().slice(0, 120);
+
+    db.prepare(
+      `UPDATE workshop_block_jobs
+       SET block_code = ?, block_no = ?, equipment = ?, service = ?, unit = ?, agency = ?,
+           job_description = ?, date_in = ?, etc_by_engg = ?, days_in_workshop = ?, date_in_electrical = ?,
+           actual_outdate = ?, manpower_deployed = ?, manpower_na = ?, mc_shop_jobs = ?, waiting_material = ?,
+           electrical_repairs = ?, weld_repairs = ?, spares_fabrication = ?, job_status = ?, remarks = ?,
+           mttr_days = ?, plan_type = ?, job_engineer = ?, planner = ?, project_info = ?,
+           updated_by = ?, updated_at = ?
+       WHERE id = ?`,
+    ).run(
+      blockCode,
+      blockNo,
+      equipment,
+      String(body.service ?? existing.service ?? '').trim().slice(0, 200),
+      String(body.unit ?? existing.unit ?? '').trim().slice(0, 80),
+      String(body.agency ?? existing.agency ?? '').trim().slice(0, 80),
+      String(body.job_description ?? existing.job_description ?? '').trim().slice(0, 500),
+      dateIn,
+      String(body.etc_by_engg ?? existing.etc_by_engg ?? '').trim().slice(0, 40),
+      String(body.days_in_workshop ?? existing.days_in_workshop ?? '').trim().slice(0, 20),
+      String(body.date_in_electrical ?? existing.date_in_electrical ?? '').trim().slice(0, 40),
+      actualOut,
+      String(body.manpower_deployed ?? existing.manpower_deployed ?? '').trim().slice(0, 80),
+      String(body.manpower_na ?? existing.manpower_na ?? '').trim().slice(0, 80),
+      String(body.mc_shop_jobs ?? existing.mc_shop_jobs ?? '').trim().slice(0, 120),
+      String(body.waiting_material ?? existing.waiting_material ?? '').trim().slice(0, 120),
+      String(body.electrical_repairs ?? existing.electrical_repairs ?? '').trim().slice(0, 120),
+      String(body.weld_repairs ?? existing.weld_repairs ?? '').trim().slice(0, 120),
+      String(body.spares_fabrication ?? existing.spares_fabrication ?? '').trim().slice(0, 120),
+      String(body.job_status ?? existing.job_status ?? '').trim().slice(0, 120),
+      String(body.remarks ?? existing.remarks ?? '').trim().slice(0, 500),
+      mttrDays,
+      String(body.plan_type ?? existing.plan_type ?? '').trim().slice(0, 60),
+      String(body.job_engineer ?? existing.job_engineer ?? '').trim().slice(0, 80),
+      String(body.planner ?? existing.planner ?? '').trim().slice(0, 80),
+      String(body.project_info ?? existing.project_info ?? '').trim().slice(0, 200),
+      auth.employeeId,
+      now,
+      id,
+    );
+
+    if (blockCode) {
+      db.prepare(
+        `INSERT INTO workshop_block_history
+          (block_code, event_type, job_id, equipment, previous_status, new_status, notes, actor_employee_id, actor_role, timestamp_utc, timestamp_ist)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        blockCode,
+        existing.block_code !== blockCode ? 'JOB_LINKED_TO_BLOCK' : 'JOB_UPDATED',
+        id,
+        equipment,
+        String(existing.job_status || ''),
+        String(body.job_status ?? existing.job_status ?? ''),
+        existing.block_code !== blockCode
+          ? `Linked existing job #${id} (${equipment}) to ${blockCode} (no duplicate created).`
+          : `Updated job details for ${equipment}.`,
+        auth.employeeId,
+        auth.role,
+        now,
+        istNow,
+      );
+      if (existing.block_code !== blockCode) {
+        db.prepare(`UPDATE workshop_blocks SET occupancy_status = 'OCCUPIED', updated_by = ?, updated_at = ? WHERE block_code = ?`).run(
+          auth.employeeId,
+          now,
+          blockCode,
+        );
+      }
+    }
+
+    const updated = db.prepare('SELECT * FROM workshop_block_jobs WHERE id = ?').get(id);
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      userRole: auth.role,
+      module: 'WORKSHOP_BLOCKS',
+      action: 'EDIT',
+      recordType: 'WORKSHOP_BLOCK_JOB',
+      recordId: String(id),
+      previousValue: existing,
+      newValue: updated,
+      reason: `Updated workshop job #${id} (${equipment})`,
+    });
+    res.json({ job: updated });
+  });
+
+  app.post('/api/workshop/block-jobs/:id/action', requireAuth, requireWorkshopEditor, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const id = Number(req.params.id);
+    const action = String(req.body?.action || '').trim().toUpperCase();
+    const remarks = String(req.body?.remarks || '').trim().slice(0, 400);
+    const actualOut = String(req.body?.actual_outdate || '').trim().slice(0, 40);
+
+    const existing = db.prepare('SELECT * FROM workshop_block_jobs WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    if (!existing) {
+      res.status(404).json({ error: 'Workshop job record not found.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const istNow = getIstClock().istString;
+    let nextStatus = String(existing.job_status || '');
+    let nextScope = String(existing.record_scope || 'ACTIVE');
+    let nextOut = actualOut || String(existing.actual_outdate || '');
+    let isShifted = Number(existing.is_shifted || 0);
+    let shiftedAt = (existing.shifted_at as string | null) ?? null;
+    let shiftedBy = (existing.shifted_by as string | null) ?? null;
+    let histType = 'JOB_STATUS_CHANGE';
+
+    if (action === 'MARK_COMPLETED') {
+      nextStatus = 'Completed';
+      if (!nextOut) nextOut = getIstClock().istDate;
+      histType = 'JOB_COMPLETED';
+    } else if (action === 'MOVE_TO_SHIFT') {
+      nextStatus = 'Completed to be shifted';
+      nextScope = 'COMPLETED_TO_SHIFT';
+      histType = 'MOVED_TO_SHIFT';
+    } else if (action === 'CONFIRM_SHIFTED') {
+      nextStatus = 'Shifted';
+      nextScope = 'HISTORICAL';
+      isShifted = 1;
+      shiftedAt = now;
+      shiftedBy = auth.employeeId;
+      histType = 'PHYSICAL_SHIFT_CONFIRMED';
+    } else {
+      res.status(400).json({ error: 'Action must be MARK_COMPLETED, MOVE_TO_SHIFT, or CONFIRM_SHIFTED.' });
+      return;
+    }
+
+    const dIn = parseWorkshopDate(existing.date_in);
+    const dOut = parseWorkshopDate(nextOut);
+    const mttrDays =
+      dIn && dOut && dOut.ms >= dIn.ms ? Number(((dOut.ms - dIn.ms) / 86400000).toFixed(2)) : (existing.mttr_days as number | null);
+
+    db.prepare(
+      `UPDATE workshop_block_jobs
+       SET job_status = ?, record_scope = ?, actual_outdate = ?, mttr_days = ?,
+           is_shifted = ?, shifted_at = ?, shifted_by = ?,
+           remarks = CASE WHEN ? != '' THEN ? ELSE remarks END,
+           updated_by = ?, updated_at = ?
+       WHERE id = ?`,
+    ).run(nextStatus, nextScope, nextOut, mttrDays, isShifted, shiftedAt, shiftedBy, remarks, remarks, auth.employeeId, now, id);
+
+    if (existing.block_code) {
+      db.prepare(
+        `INSERT INTO workshop_block_history
+          (block_code, event_type, job_id, equipment, previous_status, new_status, notes, actor_employee_id, actor_role, timestamp_utc, timestamp_ist)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        String(existing.block_code),
+        histType,
+        id,
+        String(existing.equipment || ''),
+        String(existing.job_status || ''),
+        nextStatus,
+        remarks || `${action} performed. Block remains OCCUPIED until explicit Workshop Incharge release confirmation.`,
+        auth.employeeId,
+        auth.role,
+        now,
+        istNow,
+      );
+    }
+
+    const updated = db.prepare('SELECT * FROM workshop_block_jobs WHERE id = ?').get(id);
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      userRole: auth.role,
+      module: 'WORKSHOP_BLOCKS',
+      action: 'EDIT',
+      recordType: 'WORKSHOP_BLOCK_JOB',
+      recordId: String(id),
+      previousValue: { status: existing.job_status, scope: existing.record_scope },
+      newValue: { status: nextStatus, scope: nextScope, is_shifted: isShifted },
+      reason: `${action} on job #${id} (${String(existing.equipment || '')})`,
+    });
+    res.json({ job: updated });
+  });
+
+  // ---------------- RECONCILIATION FLAGS (ADMIN-ONLY VERIFY / RESOLVE) ----------------
+  app.get('/api/workshop/reconciliation-flags', requireAuth, requireWorkshopViewer, (_req: Request, res: Response) => {
+    const flags = db.prepare('SELECT * FROM workshop_reconciliation_flags ORDER BY severity ASC, flag_code ASC').all();
+    res.json({ flags });
+  });
+
+  app.put('/api/workshop/reconciliation-flags/:flagCode', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const flagCode = String(req.params.flagCode || '').trim().toUpperCase();
+    const status = String(req.body?.status || '').trim().toUpperCase();
+    const resolutionNotes = String(req.body?.resolution_notes || '').trim().slice(0, 600);
+    if (!['OPEN', 'VERIFIED', 'RESOLVED'].includes(status)) {
+      res.status(400).json({ error: 'Status must be OPEN, VERIFIED, or RESOLVED.' });
+      return;
+    }
+    const existing = db.prepare('SELECT * FROM workshop_reconciliation_flags WHERE flag_code = ?').get(flagCode);
+    if (!existing) {
+      res.status(404).json({ error: `Reconciliation flag ${flagCode} not found.` });
+      return;
+    }
+    const now = new Date().toISOString();
+    db.prepare(
+      `UPDATE workshop_reconciliation_flags
+       SET status = ?, resolution_notes = ?, verified_by = ?, verified_at = ?, updated_at = ?
+       WHERE flag_code = ?`,
+    ).run(status, resolutionNotes, auth.employeeId, now, now, flagCode);
+    const updated = db.prepare('SELECT * FROM workshop_reconciliation_flags WHERE flag_code = ?').get(flagCode);
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      userRole: auth.role,
+      module: 'WORKSHOP_REPORT',
+      action: 'EDIT',
+      recordType: 'WORKSHOP_RECONCILIATION_FLAG',
+      recordId: flagCode,
+      previousValue: existing,
+      newValue: updated,
+      reason: `Administrator marked reconciliation flag ${flagCode} as ${status}`,
+    });
+    res.json({ ok: true, flag: updated });
+  });
+
+  // ---------------- DEDICATED WORKSHOP MTBF DATA REGISTER ----------------
+  app.get('/api/workshop/mtbf-register', requireAuth, requireWorkshopViewer, (req: Request, res: Response) => {
+    const parsed = parseOptionalMonthYear(req);
+    if (parsed.error) {
+      res.status(400).json({ error: parsed.error });
+      return;
+    }
+    res.json(computeWorkshopMtbfRegister({ month: parsed.month, year: parsed.year }));
+  });
+
+  app.post('/api/workshop/mtbf-register', requireAuth, requireWorkshopEditor, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const body = req.body as Record<string, unknown> | undefined;
+    const equipmentTag = String(body?.equipment_tag || '').trim().slice(0, 120);
+    const failureDt = String(body?.failure_dt || '').trim().slice(0, 40);
+    const failureEventId =
+      String(body?.failure_event_id || '').trim().slice(0, 60) ||
+      `MTBF-${Date.now().toString(36).toUpperCase()}`;
+
+    if (!equipmentTag || !failureDt) {
+      res.status(400).json({ error: 'Equipment Tag and Failure Date/Time are required.' });
+      return;
+    }
+
+    const parseOptNum = (v: unknown): number | null => {
+      if (v === null || v === undefined || String(v).trim() === '') return null;
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    };
+
+    const now = new Date().toISOString();
+    try {
+      const result = db
+        .prepare(
+          `INSERT INTO workshop_mtbf_register
+            (failure_event_id, equipment_tag, unit, failure_dt, failure_description, restored_dt,
+             running_hours_at_failure, verified_operating_hours, workshop_job_ref, previous_failure_ref,
+             remarks, created_by, created_at, updated_by, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          failureEventId,
+          equipmentTag,
+          String(body?.unit || '').trim().slice(0, 80),
+          failureDt,
+          String(body?.failure_description || '').trim().slice(0, 500),
+          String(body?.restored_dt || '').trim().slice(0, 40) || null,
+          parseOptNum(body?.running_hours_at_failure),
+          parseOptNum(body?.verified_operating_hours),
+          String(body?.workshop_job_ref || '').trim().slice(0, 80),
+          String(body?.previous_failure_ref || '').trim().slice(0, 80),
+          String(body?.remarks || '').trim().slice(0, 400),
+          auth.employeeId,
+          now,
+          auth.employeeId,
+          now,
+        );
+      const created = db.prepare('SELECT * FROM workshop_mtbf_register WHERE id = ?').get(Number(result.lastInsertRowid));
+      logAudit({
+        employeeId: auth.employeeId,
+        sessionId: auth.sessionId,
+        userRole: auth.role,
+        module: 'WORKSHOP_REPORT',
+        action: 'ADD',
+        recordType: 'WORKSHOP_MTBF_EVENT',
+        recordId: failureEventId,
+        previousValue: null,
+        newValue: created,
+        reason: `Recorded verified MTBF failure event for ${equipmentTag}`,
+      });
+      res.status(201).json({ event: created });
+    } catch (err) {
+      res.status(409).json({
+        error: err instanceof Error && err.message.includes('UNIQUE')
+          ? `Failure Event ID ${failureEventId} already exists.`
+          : 'Unable to save MTBF event.',
+      });
+    }
+  });
+
+  app.delete('/api/workshop/mtbf-register/:id', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const id = Number(req.params.id);
+    const existing = db.prepare('SELECT * FROM workshop_mtbf_register WHERE id = ?').get(id);
+    if (!existing) {
+      res.status(404).json({ error: 'MTBF event not found.' });
+      return;
+    }
+    db.prepare('DELETE FROM workshop_mtbf_register WHERE id = ?').run(id);
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      userRole: auth.role,
+      module: 'WORKSHOP_REPORT',
+      action: 'DELETE',
+      recordType: 'WORKSHOP_MTBF_EVENT',
+      recordId: String(id),
+      previousValue: existing,
+      newValue: null,
+      reason: 'Administrator removed MTBF event record',
+    });
+    res.json({ ok: true });
+  });
+
+  app.put('/api/workshop/blocks/:blockCode', requireAuth, requireWorkshopEditor, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const blockCode = String(req.params.blockCode || '').trim().toUpperCase();
+    const existing = db
+      .prepare('SELECT * FROM workshop_blocks WHERE block_code = ?')
+      .get(blockCode) as Record<string, unknown> | undefined;
+    if (!existing) {
+      res.status(404).json({ error: `Workshop block ${blockCode} not found.` });
+      return;
+    }
+
+    const blockName = String(req.body?.block_name ?? existing.block_name ?? '').trim().slice(0, 80);
+    const bayArea = String(req.body?.bay_area ?? existing.bay_area ?? '').trim().slice(0, 80);
+    const equipmentTag = String(req.body?.equipment_tag ?? existing.equipment_tag ?? '').trim().slice(0, 80);
+    const unit = String(req.body?.unit ?? existing.unit ?? '').trim().slice(0, 60);
+    const service = String(req.body?.service ?? existing.service ?? '').trim().slice(0, 120);
+    const jobDescription = String(req.body?.job_description ?? existing.job_description ?? '').trim().slice(0, 400);
+    const agency = String(req.body?.agency ?? existing.agency ?? '').trim().slice(0, 80);
+    const remarks = String(req.body?.remarks ?? existing.remarks ?? '').trim().slice(0, 400);
+    const now = new Date().toISOString();
+
+    db.prepare(
+      `UPDATE workshop_blocks
+       SET block_name = ?, bay_area = ?, equipment_tag = ?, unit = ?, service = ?,
+           job_description = ?, agency = ?, remarks = ?, updated_by = ?, updated_at = ?
+       WHERE block_code = ?`,
+    ).run(blockName, bayArea, equipmentTag, unit, service, jobDescription, agency, remarks, auth.employeeId, now, blockCode);
+
+    const updated = db.prepare('SELECT * FROM workshop_blocks WHERE block_code = ?').get(blockCode);
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      userRole: auth.role,
+      module: 'WORKSHOP_BLOCKS',
+      action: 'EDIT',
+      recordType: 'WORKSHOP_BLOCK',
+      recordId: blockCode,
+      previousValue: existing,
+      newValue: updated,
+      reason: 'Updated workshop block details',
+    });
+    res.json({ block: updated });
+  });
+
+  app.post('/api/workshop/blocks/:blockCode/allocate', requireAuth, requireWorkshopEditor, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const blockCode = String(req.params.blockCode || '').trim().toUpperCase();
+    const equipmentTag = String(req.body?.equipment_tag || '').trim().slice(0, 80);
+    const unit = String(req.body?.unit || '').trim().slice(0, 60);
+    const service = String(req.body?.service || '').trim().slice(0, 120);
+    const jobDescription = String(req.body?.job_description || '').trim().slice(0, 400);
+    const agency = String(req.body?.agency || '').trim().slice(0, 80);
+    const remarks = String(req.body?.remarks || '').trim().slice(0, 400);
+    const now = new Date().toISOString();
+
+    if (!equipmentTag || !jobDescription) {
+      res.status(400).json({ error: 'Equipment Tag No. and Job Description are required to allocate a block.' });
+      return;
+    }
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const existing = db
+        .prepare('SELECT * FROM workshop_blocks WHERE block_code = ?')
+        .get(blockCode) as { occupancy_status: string } | undefined;
+      if (!existing) {
+        db.exec('ROLLBACK');
+        res.status(404).json({ error: `Workshop block ${blockCode} not found.` });
+        return;
+      }
+      if (existing.occupancy_status === 'OCCUPIED') {
+        db.exec('ROLLBACK');
+        res.status(409).json({
+          error: `Block ${blockCode} is already OCCUPIED. Choose an AVAILABLE block or release it first.`,
+        });
+        return;
+      }
+
+      db.prepare(
+        `UPDATE workshop_blocks
+         SET occupancy_status = 'OCCUPIED', equipment_tag = ?, unit = ?, service = ?,
+             job_description = ?, agency = ?, remarks = ?, allocated_by = ?, allocated_at = ?,
+             release_date = NULL, released_by = NULL, updated_by = ?, updated_at = ?
+         WHERE block_code = ?`,
+      ).run(equipmentTag, unit, service, jobDescription, agency, remarks, auth.employeeId, now, auth.employeeId, now, blockCode);
+
+      const blockNoMatch = blockCode.match(/\d+/);
+      const blockNo = blockNoMatch ? Number(blockNoMatch[0]) : null;
+      const clock = getIstClock();
+      db.prepare(
+        `INSERT INTO workshop_block_jobs
+          (block_code, block_no, occupancy_raw, equipment, service, unit, agency, job_description,
+           date_in, job_status, remarks, record_scope, source_origin, source_sheet, created_by, created_at, updated_by, updated_at)
+         VALUES (?, ?, 'Occupied', ?, ?, ?, ?, ?, ?, 'In Progress', ?, 'ACTIVE', 'PORTAL_MANUAL', 'Portal Allocation', ?, ?, ?, ?)`,
+      ).run(blockCode, blockNo, equipmentTag, service, unit, agency, jobDescription, clock.istDate, remarks, auth.employeeId, now, auth.employeeId, now);
+
+      db.prepare(
+        `INSERT INTO workshop_block_history
+          (block_code, event_type, job_id, equipment, previous_status, new_status, notes, actor_employee_id, actor_role, timestamp_utc, timestamp_ist)
+         VALUES (?, 'ALLOCATED', NULL, ?, 'AVAILABLE', 'OCCUPIED', ?, ?, ?, ?, ?)`,
+      ).run(blockCode, equipmentTag, remarks || `Allocated ${blockCode} to ${equipmentTag}`, auth.employeeId, auth.role, now, clock.istString);
+
+      const updated = db.prepare('SELECT * FROM workshop_blocks WHERE block_code = ?').get(blockCode);
+      db.exec('COMMIT');
+
+      logAudit({
+        employeeId: auth.employeeId,
+        sessionId: auth.sessionId,
+        userRole: auth.role,
+        module: 'WORKSHOP_BLOCKS',
+        action: 'BLOCK_ALLOCATION',
+        recordType: 'WORKSHOP_BLOCK',
+        recordId: blockCode,
+        previousValue: existing,
+        newValue: updated,
+        reason: `Allocated block ${blockCode} to ${equipmentTag}`,
+      });
+      res.json({ block: updated });
+    } catch (err) {
+      try { db.exec('ROLLBACK'); } catch { /* ignore */ }
+      console.error('Block allocation error:', err);
+      res.status(500).json({ error: 'Unable to allocate workshop block.' });
+    }
+  });
+
+  app.post('/api/workshop/blocks/:blockCode/release', requireAuth, requireWorkshopEditor, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const blockCode = String(req.params.blockCode || '').trim().toUpperCase();
+    const confirmed = req.body?.confirmed === true;
+    const releaseRemarks = String(req.body?.remarks || '').trim().slice(0, 400);
+    const releaseDate = String(req.body?.release_date || getIstClock().istDate).trim().slice(0, 20);
+    const now = new Date().toISOString();
+
+    if (!confirmed) {
+      res.status(400).json({
+        error: 'Physical completion and release confirmation is required before marking a block AVAILABLE.',
+      });
+      return;
+    }
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const existing = db
+        .prepare('SELECT * FROM workshop_blocks WHERE block_code = ?')
+        .get(blockCode) as { occupancy_status: string; current_request_id: string | null; equipment_tag: string } | undefined;
+      if (!existing) {
+        db.exec('ROLLBACK');
+        res.status(404).json({ error: `Workshop block ${blockCode} not found.` });
+        return;
+      }
+      if (existing.occupancy_status !== 'OCCUPIED') {
+        db.exec('ROLLBACK');
+        res.status(409).json({ error: `Block ${blockCode} is already AVAILABLE.` });
+        return;
+      }
+
+      db.prepare(
+        `UPDATE workshop_blocks
+         SET occupancy_status = 'AVAILABLE', current_request_id = NULL,
+             equipment_tag = '', unit = '', service = '', job_description = '', agency = '',
+             release_date = ?, released_by = ?, remarks = ?, updated_by = ?, updated_at = ?
+         WHERE block_code = ?`,
+      ).run(releaseDate, auth.employeeId, releaseRemarks || `Released after verification on ${releaseDate}`, auth.employeeId, now, blockCode);
+
+      db.prepare(
+        `UPDATE workshop_block_jobs
+         SET record_scope = 'HISTORICAL', is_shifted = 1, shifted_at = ?, shifted_by = ?, updated_by = ?, updated_at = ?
+         WHERE block_code = ? AND record_scope IN ('ACTIVE','COMPLETED_TO_SHIFT')`,
+      ).run(now, auth.employeeId, auth.employeeId, now, blockCode);
+
+      db.prepare(
+        `INSERT INTO workshop_block_history
+          (block_code, event_type, job_id, equipment, previous_status, new_status, notes, actor_employee_id, actor_role, timestamp_utc, timestamp_ist)
+         VALUES (?, 'RELEASED', NULL, ?, 'OCCUPIED', 'AVAILABLE', ?, ?, ?, ?, ?)`,
+      ).run(
+        blockCode,
+        existing.equipment_tag || '',
+        releaseRemarks || `Physical verification confirmed and block released on ${releaseDate}`,
+        auth.employeeId,
+        auth.role,
+        now,
+        getIstClock().istString,
+      );
+
+      if (existing.current_request_id) {
+        const reqRow = db
+          .prepare('SELECT status FROM workshop_block_requests WHERE request_id = ?')
+          .get(existing.current_request_id) as { status: string } | undefined;
+        if (reqRow) {
+          const clock = getIstClock();
+          db.prepare(
+            `UPDATE workshop_block_requests
+             SET released_at = ?, updated_by = ?, updated_at = ?
+             WHERE request_id = ?`,
+          ).run(now, auth.employeeId, now, existing.current_request_id);
+          db.prepare(
+            `INSERT INTO workshop_block_request_history
+              (request_id, action, actor_employee_id, actor_role, previous_status, new_status, notes, snapshot_json, timestamp_utc, timestamp_ist)
+             VALUES (?, 'BLOCK_RELEASE', ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).run(
+            existing.current_request_id,
+            auth.employeeId,
+            auth.role,
+            reqRow.status,
+            reqRow.status,
+            `Block ${blockCode} released after physical verification. ${releaseRemarks}`.trim(),
+            JSON.stringify({ blockCode, releaseDate }),
+            clock.isoUtc,
+            clock.istString,
+          );
+        }
+      }
+
+      const updated = db.prepare('SELECT * FROM workshop_blocks WHERE block_code = ?').get(blockCode);
+      db.exec('COMMIT');
+
+      logAudit({
+        employeeId: auth.employeeId,
+        sessionId: auth.sessionId,
+        userRole: auth.role,
+        module: 'WORKSHOP_BLOCKS',
+        action: 'BLOCK_RELEASE',
+        recordType: 'WORKSHOP_BLOCK',
+        recordId: blockCode,
+        previousValue: existing,
+        newValue: updated,
+        reason: releaseRemarks || `Released block ${blockCode} (was ${existing.equipment_tag})`,
+      });
+      res.json({ block: updated });
+    } catch (err) {
+      try { db.exec('ROLLBACK'); } catch { /* ignore */ }
+      console.error('Block release error:', err);
+      res.status(500).json({ error: 'Unable to release workshop block.' });
+    }
+  });
+
+  // ---------------- WORKSHOP BLOCK ALLOCATION REQUESTS (ENGINEER-FIRST WORKFLOW) ----------------
+  const VALID_REQUEST_STATUSES = new Set([
+    'DRAFT',
+    'SUBMITTED',
+    'UNDER_REVIEW',
+    'APPROVED',
+    'BLOCK_ALLOCATED',
+    'REJECTED',
+    'CANCELLED',
+  ]);
+
+  function generateBlockRequestId(): string {
+    const day = getIstClock().istDate.replace(/-/g, '');
+    const rand = crypto.randomBytes(2).toString('hex').toUpperCase();
+    return `WBR-${day}-${rand}`;
+  }
+
+  function appendBlockRequestHistory(params: {
+    requestId: string;
+    action: string;
+    actorEmployeeId: string;
+    actorRole: string;
+    previousStatus: string | null;
+    newStatus: string | null;
+    notes: string;
+    snapshot?: unknown;
+  }): void {
+    const clock = getIstClock();
+    db.prepare(
+      `INSERT INTO workshop_block_request_history
+        (request_id, action, actor_employee_id, actor_role, previous_status, new_status, notes, snapshot_json, timestamp_utc, timestamp_ist)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      params.requestId,
+      params.action,
+      params.actorEmployeeId,
+      params.actorRole,
+      params.previousStatus,
+      params.newStatus,
+      params.notes,
+      params.snapshot ? JSON.stringify(params.snapshot) : null,
+      clock.isoUtc,
+      clock.istString,
+    );
+  }
+
+  app.get('/api/workshop/block-requests', requireAuth, requireWorkshopViewer, (req: Request, res: Response) => {
+    const statusFilter =
+      typeof req.query.status === 'string' && VALID_REQUEST_STATUSES.has(req.query.status.toUpperCase())
+        ? req.query.status.toUpperCase()
+        : null;
+    const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
+
+    const allRows = db
+      .prepare('SELECT * FROM workshop_block_requests ORDER BY created_at DESC')
+      .all() as Array<Record<string, unknown>>;
+
+    const filtered = allRows.filter((r) => {
+      if (statusFilter && r.status !== statusFilter) return false;
+      if (search) {
+        const hay = `${r.request_id} ${r.engineer_name} ${r.equipment_tag} ${r.unit} ${r.job_description} ${r.service} ${r.allocated_block_code || ''}`.toLowerCase();
+        if (!hay.includes(search)) return false;
+      }
+      return true;
+    });
+
+    const counts: Record<string, number> = {
+      ALL: allRows.length,
+      DRAFT: 0,
+      SUBMITTED: 0,
+      UNDER_REVIEW: 0,
+      APPROVED: 0,
+      BLOCK_ALLOCATED: 0,
+      REJECTED: 0,
+      CANCELLED: 0,
+    };
+    for (const r of allRows) {
+      const s = String(r.status || '');
+      if (s in counts) counts[s] += 1;
+    }
+
+    res.json({ requests: filtered, counts });
+  });
+
+  app.get('/api/workshop/block-requests/:requestId', requireAuth, requireWorkshopViewer, (req: Request, res: Response) => {
+    const requestId = String(req.params.requestId || '').trim().toUpperCase();
+    const request = db
+      .prepare('SELECT * FROM workshop_block_requests WHERE request_id = ?')
+      .get(requestId);
+    if (!request) {
+      res.status(404).json({ error: `Block allocation request ${requestId} not found.` });
+      return;
+    }
+    const history = db
+      .prepare('SELECT * FROM workshop_block_request_history WHERE request_id = ? ORDER BY id DESC')
+      .all(requestId);
+    res.json({ request, history });
+  });
+
+  app.post('/api/workshop/block-requests', requireAuth, requireWorkshopViewer, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const engineerName = String(req.body?.engineer_name || '').trim().slice(0, 120);
+    const equipmentTag = String(req.body?.equipment_tag || '').trim().slice(0, 80);
+    const unit = String(req.body?.unit || '').trim().slice(0, 60);
+    const jobDescription = String(req.body?.job_description || '').trim().slice(0, 500);
+    const planTypeRaw = String(req.body?.plan_type || '').trim().toUpperCase();
+    const agency = String(req.body?.agency || '').trim().slice(0, 100);
+    const sparesReadiness = String(req.body?.spares_readiness || '').trim().slice(0, 160);
+    const etcCompletion = String(req.body?.etc_completion || '').trim().slice(0, 40);
+    const service = String(req.body?.service || '').trim().slice(0, 160);
+    const asDraft = req.body?.save_as_draft === true;
+
+    if (!engineerName) {
+      res.status(400).json({ error: 'Engineer Name is mandatory before submitting a block allocation request.' });
+      return;
+    }
+    if (!equipmentTag || !unit || !jobDescription || !agency || !sparesReadiness || !etcCompletion || !service) {
+      res.status(400).json({ error: 'All block allocation request fields are required.' });
+      return;
+    }
+    if (planTypeRaw !== 'PLANNED' && planTypeRaw !== 'UNPLANNED') {
+      res.status(400).json({ error: 'Planned / Unplanned selection must be PLANNED or UNPLANNED.' });
+      return;
+    }
+
+    let requestId = generateBlockRequestId();
+    while (db.prepare('SELECT 1 FROM workshop_block_requests WHERE request_id = ?').get(requestId)) {
+      requestId = generateBlockRequestId();
+    }
+
+    const status = asDraft ? 'DRAFT' : 'SUBMITTED';
+    const now = new Date().toISOString();
+
+    db.prepare(
+      `INSERT INTO workshop_block_requests
+        (request_id, engineer_name, equipment_tag, unit, job_description, plan_type, agency, spares_readiness, etc_completion, service, status, created_by, created_at, updated_by, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      requestId,
+      engineerName,
+      equipmentTag,
+      unit,
+      jobDescription,
+      planTypeRaw,
+      agency,
+      sparesReadiness,
+      etcCompletion,
+      service,
+      status,
+      auth.employeeId,
+      now,
+      auth.employeeId,
+      now,
+    );
+
+    const created = db
+      .prepare('SELECT * FROM workshop_block_requests WHERE request_id = ?')
+      .get(requestId);
+
+    appendBlockRequestHistory({
+      requestId,
+      action: status,
+      actorEmployeeId: auth.employeeId,
+      actorRole: auth.role,
+      previousStatus: null,
+      newStatus: status,
+      notes: `Request created by Engineer ${engineerName} for ${equipmentTag} (${unit}). No block occupied upon submission.`,
+      snapshot: created,
+    });
+
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      userRole: auth.role,
+      module: 'BLOCK_REQUESTS',
+      action: 'ADD',
+      recordType: 'WORKSHOP_BLOCK_REQUEST',
+      recordId: requestId,
+      newValue: created,
+      reason: `Block allocation request submitted by ${engineerName}`,
+    });
+
+    res.status(201).json({ request: created });
+  });
+
+  // Update ONLY permitted review/allocation fields — preserves original engineer-submitted fields immutably
+  app.put('/api/workshop/block-requests/:requestId', requireAuth, requireWorkshopEditor, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const requestId = String(req.params.requestId || '').trim().toUpperCase();
+    const existing = db
+      .prepare('SELECT * FROM workshop_block_requests WHERE request_id = ?')
+      .get(requestId) as Record<string, unknown> | undefined;
+    if (!existing) {
+      res.status(404).json({ error: `Request ${requestId} not found.` });
+      return;
+    }
+
+    const prevStatus = String(existing.status);
+    const nextRemarks =
+      req.body?.incharge_remarks !== undefined
+        ? String(req.body.incharge_remarks).trim().slice(0, 500)
+        : String(existing.incharge_remarks || '');
+    const requestedStatus =
+      typeof req.body?.status === 'string' ? req.body.status.trim().toUpperCase() : prevStatus;
+
+    if (!VALID_REQUEST_STATUSES.has(requestedStatus)) {
+      res.status(400).json({ error: `Invalid status "${requestedStatus}".` });
+      return;
+    }
+    if (requestedStatus === 'BLOCK_ALLOCATED' && prevStatus !== 'BLOCK_ALLOCATED') {
+      res.status(400).json({
+        error: 'Use the Allocate Block confirmation endpoint to mark a request BLOCK_ALLOCATED.',
+      });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    db.prepare(
+      `UPDATE workshop_block_requests
+       SET status = ?, incharge_remarks = ?, reviewed_by = ?, reviewed_at = ?, updated_by = ?, updated_at = ?
+       WHERE request_id = ?`,
+    ).run(requestedStatus, nextRemarks, auth.employeeId, now, auth.employeeId, now, requestId);
+
+    const updated = db
+      .prepare('SELECT * FROM workshop_block_requests WHERE request_id = ?')
+      .get(requestId);
+
+    appendBlockRequestHistory({
+      requestId,
+      action: prevStatus !== requestedStatus ? 'STATUS_CHANGE' : 'EDIT',
+      actorEmployeeId: auth.employeeId,
+      actorRole: auth.role,
+      previousStatus: prevStatus,
+      newStatus: requestedStatus,
+      notes: nextRemarks || `Updated review details (status: ${prevStatus} → ${requestedStatus})`,
+      snapshot: { status: requestedStatus, incharge_remarks: nextRemarks },
+    });
+
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      userRole: auth.role,
+      module: 'BLOCK_REQUESTS',
+      action: prevStatus !== requestedStatus ? 'STATUS_CHANGE' : 'EDIT',
+      recordType: 'WORKSHOP_BLOCK_REQUEST',
+      recordId: requestId,
+      previousValue: { status: prevStatus, incharge_remarks: existing.incharge_remarks },
+      newValue: { status: requestedStatus, incharge_remarks: nextRemarks },
+      reason: nextRemarks || 'Workshop Incharge review update',
+    });
+
+    res.json({ request: updated });
+  });
+
+  app.post('/api/workshop/block-requests/:requestId/approve', requireAuth, requireWorkshopEditor, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const requestId = String(req.params.requestId || '').trim().toUpperCase();
+    const remarks = String(req.body?.remarks || 'Approved for block allocation').trim().slice(0, 500);
+    const existing = db
+      .prepare('SELECT * FROM workshop_block_requests WHERE request_id = ?')
+      .get(requestId) as Record<string, unknown> | undefined;
+    if (!existing) {
+      res.status(404).json({ error: `Request ${requestId} not found.` });
+      return;
+    }
+    const prevStatus = String(existing.status);
+    if (prevStatus === 'BLOCK_ALLOCATED') {
+      res.status(409).json({ error: 'Request already has a block allocated.' });
+      return;
+    }
+    const now = new Date().toISOString();
+    db.prepare(
+      `UPDATE workshop_block_requests
+       SET status = 'APPROVED', incharge_remarks = ?, reviewed_by = ?, reviewed_at = ?, updated_by = ?, updated_at = ?
+       WHERE request_id = ?`,
+    ).run(remarks, auth.employeeId, now, auth.employeeId, now, requestId);
+    const updated = db
+      .prepare('SELECT * FROM workshop_block_requests WHERE request_id = ?')
+      .get(requestId);
+
+    appendBlockRequestHistory({
+      requestId,
+      action: 'APPROVE',
+      actorEmployeeId: auth.employeeId,
+      actorRole: auth.role,
+      previousStatus: prevStatus,
+      newStatus: 'APPROVED',
+      notes: remarks,
+      snapshot: { status: 'APPROVED', remarks },
+    });
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      userRole: auth.role,
+      module: 'BLOCK_REQUESTS',
+      action: 'APPROVE',
+      recordType: 'WORKSHOP_BLOCK_REQUEST',
+      recordId: requestId,
+      previousValue: { status: prevStatus },
+      newValue: { status: 'APPROVED', incharge_remarks: remarks },
+      reason: remarks,
+    });
+    res.json({ request: updated });
+  });
+
+  app.post('/api/workshop/block-requests/:requestId/reject', requireAuth, requireWorkshopEditor, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const requestId = String(req.params.requestId || '').trim().toUpperCase();
+    const remarks = String(req.body?.remarks || '').trim().slice(0, 500);
+    if (!remarks) {
+      res.status(400).json({ error: 'Rejection remarks are mandatory.' });
+      return;
+    }
+    const existing = db
+      .prepare('SELECT * FROM workshop_block_requests WHERE request_id = ?')
+      .get(requestId) as Record<string, unknown> | undefined;
+    if (!existing) {
+      res.status(404).json({ error: `Request ${requestId} not found.` });
+      return;
+    }
+    const prevStatus = String(existing.status);
+    if (prevStatus === 'BLOCK_ALLOCATED') {
+      res.status(409).json({ error: 'Cannot reject a request with an actively occupied block. Release the block first.' });
+      return;
+    }
+    const now = new Date().toISOString();
+    db.prepare(
+      `UPDATE workshop_block_requests
+       SET status = 'REJECTED', incharge_remarks = ?, reviewed_by = ?, reviewed_at = ?, updated_by = ?, updated_at = ?
+       WHERE request_id = ?`,
+    ).run(remarks, auth.employeeId, now, auth.employeeId, now, requestId);
+    const updated = db
+      .prepare('SELECT * FROM workshop_block_requests WHERE request_id = ?')
+      .get(requestId);
+
+    appendBlockRequestHistory({
+      requestId,
+      action: 'REJECT',
+      actorEmployeeId: auth.employeeId,
+      actorRole: auth.role,
+      previousStatus: prevStatus,
+      newStatus: 'REJECTED',
+      notes: remarks,
+      snapshot: { status: 'REJECTED', remarks },
+    });
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      userRole: auth.role,
+      module: 'BLOCK_REQUESTS',
+      action: 'REJECT',
+      recordType: 'WORKSHOP_BLOCK_REQUEST',
+      recordId: requestId,
+      previousValue: { status: prevStatus },
+      newValue: { status: 'REJECTED', incharge_remarks: remarks },
+      reason: remarks,
+    });
+    res.json({ request: updated });
+  });
+
+  app.post('/api/workshop/block-requests/:requestId/allocate-block', requireAuth, requireWorkshopEditor, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const requestId = String(req.params.requestId || '').trim().toUpperCase();
+    const blockCode = String(req.body?.block_code || '').trim().toUpperCase();
+    const remarks = String(req.body?.remarks || '').trim().slice(0, 500);
+    const now = new Date().toISOString();
+
+    if (!blockCode) {
+      res.status(400).json({ error: 'Please select an AVAILABLE workshop block code.' });
+      return;
+    }
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const reqRow = db
+        .prepare('SELECT * FROM workshop_block_requests WHERE request_id = ?')
+        .get(requestId) as Record<string, unknown> | undefined;
+      if (!reqRow) {
+        db.exec('ROLLBACK');
+        res.status(404).json({ error: `Request ${requestId} not found.` });
+        return;
+      }
+      const prevStatus = String(reqRow.status);
+      if (prevStatus === 'REJECTED' || prevStatus === 'CANCELLED') {
+        db.exec('ROLLBACK');
+        res.status(409).json({ error: `Cannot allocate a block to a ${prevStatus} request.` });
+        return;
+      }
+
+      const blockRow = db
+        .prepare('SELECT * FROM workshop_blocks WHERE block_code = ?')
+        .get(blockCode) as { occupancy_status: string } | undefined;
+      if (!blockRow) {
+        db.exec('ROLLBACK');
+        res.status(404).json({ error: `Workshop block ${blockCode} not found.` });
+        return;
+      }
+      if (blockRow.occupancy_status === 'OCCUPIED') {
+        db.exec('ROLLBACK');
+        res.status(409).json({
+          error: `Block ${blockCode} is already OCCUPIED. Select an AVAILABLE block.`,
+        });
+        return;
+      }
+
+      // Mark block OCCUPIED strictly upon authorized allocation confirmation
+      db.prepare(
+        `UPDATE workshop_blocks
+         SET occupancy_status = 'OCCUPIED', current_request_id = ?, equipment_tag = ?,
+             unit = ?, service = ?, job_description = ?, agency = ?, remarks = ?,
+             allocated_by = ?, allocated_at = ?, release_date = NULL, released_by = NULL,
+             updated_by = ?, updated_at = ?
+         WHERE block_code = ?`,
+      ).run(
+        requestId,
+        String(reqRow.equipment_tag),
+        String(reqRow.unit),
+        String(reqRow.service),
+        String(reqRow.job_description),
+        String(reqRow.agency),
+        remarks || `Allocated to ${requestId} (${String(reqRow.engineer_name)})`,
+        auth.employeeId,
+        now,
+        auth.employeeId,
+        now,
+        blockCode,
+      );
+
+      db.prepare(
+        `UPDATE workshop_block_requests
+         SET status = 'BLOCK_ALLOCATED', allocated_block_code = ?, incharge_remarks = ?,
+             allocated_by = ?, allocated_at = ?, reviewed_by = COALESCE(reviewed_by, ?),
+             reviewed_at = COALESCE(reviewed_at, ?), updated_by = ?, updated_at = ?
+         WHERE request_id = ?`,
+      ).run(
+        blockCode,
+        remarks || String(reqRow.incharge_remarks || `Allocated block ${blockCode}`),
+        auth.employeeId,
+        now,
+        auth.employeeId,
+        now,
+        auth.employeeId,
+        now,
+        requestId,
+      );
+
+      const updatedReq = db
+        .prepare('SELECT * FROM workshop_block_requests WHERE request_id = ?')
+        .get(requestId);
+      const updatedBlock = db
+        .prepare('SELECT * FROM workshop_blocks WHERE block_code = ?')
+        .get(blockCode);
+
+      appendBlockRequestHistory({
+        requestId,
+        action: 'BLOCK_ALLOCATION',
+        actorEmployeeId: auth.employeeId,
+        actorRole: auth.role,
+        previousStatus: prevStatus,
+        newStatus: 'BLOCK_ALLOCATED',
+        notes: remarks || `Allocated block ${blockCode}`,
+        snapshot: { block_code: blockCode, allocated_by: auth.employeeId, allocated_at: now },
+      });
+
+      db.exec('COMMIT');
+
+      logAudit({
+        employeeId: auth.employeeId,
+        sessionId: auth.sessionId,
+        userRole: auth.role,
+        module: 'WORKSHOP_BLOCKS',
+        action: 'BLOCK_ALLOCATION',
+        recordType: 'WORKSHOP_BLOCK',
+        recordId: blockCode,
+        previousValue: blockRow,
+        newValue: updatedBlock,
+        reason: `Allocated block ${blockCode} for request ${requestId}`,
+      });
+      logAudit({
+        employeeId: auth.employeeId,
+        sessionId: auth.sessionId,
+        userRole: auth.role,
+        module: 'BLOCK_REQUESTS',
+        action: 'BLOCK_ALLOCATION',
+        recordType: 'WORKSHOP_BLOCK_REQUEST',
+        recordId: requestId,
+        previousValue: { status: prevStatus, allocated_block_code: reqRow.allocated_block_code },
+        newValue: { status: 'BLOCK_ALLOCATED', allocated_block_code: blockCode },
+        reason: remarks || `Allocated block ${blockCode}`,
+      });
+
+      res.json({ request: updatedReq, block: updatedBlock });
+    } catch (err) {
+      try { db.exec('ROLLBACK'); } catch { /* ignore */ }
+      console.error('Request block allocation error:', err);
+      res.status(500).json({ error: 'Unable to allocate workshop block for request.' });
+    }
+  });
+
+  // ---------------- ADMINISTRATOR ONLY: WORKSHOP REPORT ADMINISTRATION ----------------
+  app.get('/api/admin/workshop/incharge', requireAuth, requireAdmin, (_req: Request, res: Response) => {
+    const user = db
+      .prepare(
+        `SELECT employee_id, display_name, role, is_active, created_at, updated_at, updated_by
+         FROM portal_users WHERE employee_id = ?`,
+      )
+      .get(WORKSHOP_INCHARGE_EMPLOYEE_ID) as Record<string, unknown> | undefined;
+
+    const activeSessionsRow = db
+      .prepare(
+        `SELECT COUNT(*) as c FROM sessions
+         WHERE employee_id = ? AND role = 'WORKSHOP_INCHARGE' AND revoked_at IS NULL AND expires_at > ?`,
+      )
+      .get(WORKSHOP_INCHARGE_EMPLOYEE_ID, Date.now()) as { c: number };
+
+    res.json({
+      account: user
+        ? {
+            ...user,
+            is_active: Number(user.is_active) === 1,
+            activeSessions: Number(activeSessionsRow.c || 0),
+          }
+        : null,
+    });
+  });
+
+  app.put('/api/admin/workshop/incharge', requireAuth, requireAdmin, (req: AuthedRequest, res: Response) => {
+    const auth = req.auth!;
+    const existing = db
+      .prepare(
+        `SELECT employee_id, display_name, role, is_active, updated_at, updated_by
+         FROM portal_users WHERE employee_id = ?`,
+      )
+      .get(WORKSHOP_INCHARGE_EMPLOYEE_ID) as Record<string, unknown> | undefined;
+
+    if (!existing) {
+      res.status(404).json({ error: 'Workshop Incharge account not found.' });
+      return;
+    }
+
+    const displayName =
+      typeof req.body?.displayName === 'string' && req.body.displayName.trim()
+        ? req.body.displayName.trim().slice(0, 80)
+        : String(existing.display_name);
+    const isActive =
+      typeof req.body?.isActive === 'boolean' ? (req.body.isActive ? 1 : 0) : Number(existing.is_active);
+    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword.trim() : '';
+    const now = new Date().toISOString();
+
+    if (newPassword && (newPassword.length < 5 || newPassword.length > 64)) {
+      res.status(400).json({ error: 'New password must be between 5 and 64 characters.' });
+      return;
+    }
+
+    let passwordReset = false;
+    if (newPassword) {
+      const hashed = hashPasswordScrypt(newPassword);
+      db.prepare(
+        `UPDATE portal_users
+         SET display_name = ?, is_active = ?, password_salt = ?, password_hash = ?, updated_at = ?, updated_by = ?
+         WHERE employee_id = ?`,
+      ).run(displayName, isActive, hashed.saltHex, hashed.hashHex, now, auth.employeeId, WORKSHOP_INCHARGE_EMPLOYEE_ID);
+      passwordReset = true;
+    } else {
+      db.prepare(
+        `UPDATE portal_users
+         SET display_name = ?, is_active = ?, updated_at = ?, updated_by = ?
+         WHERE employee_id = ?`,
+      ).run(displayName, isActive, now, auth.employeeId, WORKSHOP_INCHARGE_EMPLOYEE_ID);
+    }
+
+    // Revoke active Workshop Incharge sessions if disabled or password reset
+    if (isActive === 0 || passwordReset) {
+      db.prepare(
+        `UPDATE sessions SET revoked_at = ?
+         WHERE employee_id = ? AND role = 'WORKSHOP_INCHARGE' AND revoked_at IS NULL`,
+      ).run(now, WORKSHOP_INCHARGE_EMPLOYEE_ID);
+    }
+
+    const updated = db
+      .prepare(
+        `SELECT employee_id, display_name, role, is_active, created_at, updated_at, updated_by
+         FROM portal_users WHERE employee_id = ?`,
+      )
+      .get(WORKSHOP_INCHARGE_EMPLOYEE_ID) as Record<string, unknown>;
+
+    logAudit({
+      employeeId: auth.employeeId,
+      sessionId: auth.sessionId,
+      userRole: auth.role,
+      module: 'WORKSHOP_ADMIN',
+      action: 'ACCOUNT_UPDATE',
+      recordType: 'PORTAL_USER',
+      recordId: WORKSHOP_INCHARGE_EMPLOYEE_ID,
+      previousValue: {
+        display_name: existing.display_name,
+        is_active: Number(existing.is_active) === 1,
+      },
+      newValue: {
+        display_name: displayName,
+        is_active: isActive === 1,
+        password_reset: passwordReset,
+      },
+      reason: passwordReset
+        ? 'Administrator reset Workshop Incharge password and revoked active sessions'
+        : 'Administrator updated Workshop Incharge account status/details',
+    });
+
+    res.json({
+      account: {
+        ...updated,
+        is_active: Number(updated.is_active) === 1,
+      },
+      passwordReset,
+    });
+  });
+
+  app.get('/api/admin/workshop/audit', requireAuth, requireAdmin, (req: Request, res: Response) => {
+    const limit = Math.min(Number(req.query.limit || 250), 1000);
+    const moduleFilter =
+      typeof req.query.module === 'string' && req.query.module !== 'ALL' ? req.query.module : null;
+    const rows = db
+      .prepare(
+        `SELECT id, employee_id, session_id, user_role, module, action, record_type, record_id,
+                timestamp_utc, timestamp_ist,
+                previous_value AS previous_value_json,
+                new_value AS new_value_json,
+                reason
+         FROM audit_log
+         WHERE module IN ('WORKSHOP_REPORT','WORKSHOP_BLOCKS','BLOCK_REQUESTS','WORKSHOP_ADMIN','WORKSHOP_AUTH','WORKSHOP_TRACKERS')
+           AND (? IS NULL OR module = ?)
+         ORDER BY id DESC LIMIT ?`,
+      )
+      .all(moduleFilter, moduleFilter, limit);
+    res.json({ entries: rows });
   });
 
   // ---------------- OVERHAULING LIBRARY: RESOURCES, DOCS, DATA SHEETS, PROGRESS & ASSIGNMENTS ----------------
@@ -3401,7 +5858,12 @@ async function startServer() {
 
     const rows = db
       .prepare(
-        `SELECT * FROM audit_log
+        `SELECT id, employee_id, session_id, user_role, module, action, record_type, record_id,
+                timestamp_utc, timestamp_ist,
+                previous_value AS previous_value_json,
+                new_value AS new_value_json,
+                reason
+         FROM audit_log
          WHERE (? IS NULL OR module = ?)
            AND (? IS NULL OR employee_id = ?)
          ORDER BY id DESC LIMIT ?`,
@@ -3410,7 +5872,7 @@ async function startServer() {
 
     res.json({
       entries: rows,
-      securityNotice: `Single Administrator session active: all portal access and audit events are strictly restricted to authenticated Administrator Login ID ${ADMIN_EMPLOYEE_ID}.`,
+      securityNotice: `Audit records are strictly immutable and accessible to Administrator ID ${ADMIN_EMPLOYEE_ID} only. Workshop Incharge (${WORKSHOP_INCHARGE_EMPLOYEE_ID}) actions are attributed with role WORKSHOP_INCHARGE.`,
     });
   });
 
@@ -3496,6 +5958,15 @@ async function startServer() {
         completedModulesByUser: Number(completedModulesCount || 0),
       },
     });
+  });
+
+  // ---------------- ROTARY PLANNING MODULE ----------------
+  registerRotaryPlanningRoutes(app, {
+    db,
+    requireAuth,
+    requireAdmin,
+    getIstClock,
+    logAudit,
   });
 
   // ---------------- VITE / STATIC SERVING ----------------
