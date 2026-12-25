@@ -1261,7 +1261,7 @@ export function WorkshopSchedulePage({
     if (!canEditWorkshop || !workshopEditToken) {
       setNotice({
         type: 'err',
-        text: 'Daily Workshop Report is in DISPLAY (read-only) mode. Authenticate via CHANGE to edit.',
+        text: 'Daily Workshop Report is in DISPLAY (read-only) mode. Authenticate via WORKSHOP INCHARGE LOGIN to edit.',
       });
       return;
     }
@@ -2545,7 +2545,7 @@ export function WorkshopSchedulePage({
                     }`}
                   >
                     <Lock className="h-3.5 w-3.5" />
-                    CHANGE
+                    WORKSHOP INCHARGE LOGIN
                   </button>
                 </div>
 
@@ -2566,7 +2566,7 @@ export function WorkshopSchedulePage({
                   <span>
                     {workshopEditSession?.role === 'ADMINISTRATOR'
                       ? 'ADMINISTRATOR – EDIT MODE'
-                      : 'WORKSHOP INCHARGE – EDIT MODE'}
+                      : 'WORKSHOP INCHARGE – AUTHORISED ACCESS'}
                   </span>
                   <span className="font-mono text-[11px] font-bold text-slate-700">
                     (ID: {workshopEditSession?.employeeId})
@@ -2584,7 +2584,7 @@ export function WorkshopSchedulePage({
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-xs text-emerald-900">
                 <span className="font-semibold">
-                  READ-ONLY DISPLAY MODE — All workshop registers, 43 blocks, allocation requests, and KPIs are visible. Click <strong>CHANGE</strong> to authenticate as Workshop Incharge.
+                  READ-ONLY DISPLAY MODE — All workshop registers, 43 blocks, allocation requests, and KPIs are visible. Click <strong>WORKSHOP INCHARGE LOGIN</strong> to authenticate as Workshop Incharge.
                 </span>
               </div>
             )}
@@ -3189,7 +3189,7 @@ export function WorkshopSchedulePage({
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#CBD5E1] bg-[#F8FAFC] p-3">
                     <div className="text-xs text-[#334155]">
-                      Export Daily Workshop Report records (JSON). Restore &amp; Reset controls require <strong>CHANGE</strong> mode.
+                      Export Daily Workshop Report records (JSON). Restore &amp; Reset controls require <strong>WORKSHOP INCHARGE LOGIN</strong>.
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <button
@@ -3820,7 +3820,7 @@ export function WorkshopSchedulePage({
           setWorkshopMode('change');
           setNotice({
             type: 'ok',
-            text: `${session.role === 'ADMINISTRATOR' ? 'ADMINISTRATOR' : 'WORKSHOP INCHARGE'} authenticated (${session.employeeId}). CHANGE mode unlocked for Daily Workshop Report.`,
+            text: `${session.role === 'ADMINISTRATOR' ? 'ADMINISTRATOR' : 'WORKSHOP INCHARGE'} authenticated (${session.employeeId}). ${session.role === 'ADMINISTRATOR' ? 'Administrator edit access' : 'WORKSHOP INCHARGE – AUTHORISED ACCESS'} unlocked for Daily Workshop Report.`,
           });
         }}
       />

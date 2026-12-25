@@ -26,6 +26,7 @@ import WorkshopReliabilityPage from './components/pages/WorkshopReliabilityPage'
 import { OverhaulingLibraryPage } from './components/pages/OverhaulingLibraryPage';
 import AuditTrailPage from './components/pages/AuditTrailPage';
 import { RotaryPlanningPage } from './components/pages/RotaryPlanningPage';
+import { GarageManagementPage } from './components/pages/GarageManagementPage';
 import type {
   MwpVideoItem,
   RotaryEquipmentSpec,
@@ -65,6 +66,7 @@ const VALID_ROUTES: AppRoute[] = [
   '/studio3d',
   '/workshop',
   '/planning',
+  '/garage',
   '/reliability',
   '/overhauling-library',
   '/audit',
@@ -82,6 +84,7 @@ const LEGACY_HASH_MAP: Record<string, AppRoute> = {
   'add-videos': '/add-videos',
   workshop: '/workshop',
   planning: '/planning',
+  garage: '/garage',
   reliability: '/reliability',
   'overhauling-library': '/overhauling-library',
   audit: '/audit',
@@ -640,6 +643,13 @@ export default function App() {
               onNavigate={navigateRoute}
             />
           </div>
+        )}
+
+        {locationState.route === '/garage' && (
+          <GarageManagementPage
+            authSession={authSession}
+            onNavigate={navigateRoute}
+          />
         )}
 
         {locationState.route === '/audit' && (

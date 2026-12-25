@@ -22,6 +22,7 @@ import {
   WORKSHOP_INCHARGE_EMPLOYEE_ID,
 } from './server/db.ts';
 import { registerRotaryPlanningRoutes } from './server/rotaryPlanning.ts';
+import { registerGarageRoutes } from './server/garage.ts';
 import {
   buildMonthlyReliabilityReportPayload,
   computeBreakdownDurations,
@@ -5965,6 +5966,18 @@ async function startServer() {
     db,
     requireAuth,
     requireAdmin,
+    getIstClock,
+    logAudit,
+  });
+
+  // ---------------- GARAGE MANAGEMENT MODULE (GERS) ----------------
+  registerGarageRoutes(app, {
+    db,
+    requireAuth,
+    requireAdmin,
+    sessionSecret: SESSION_SECRET,
+    uploadsDir: UPLOADS_DIR,
+    saveBase64Upload,
     getIstClock,
     logAudit,
   });

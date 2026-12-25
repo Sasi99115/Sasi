@@ -19,6 +19,7 @@ const BASE_NAV_ITEMS: { label: string; route: AppRoute }[] = [
   { label: '3D Studio', route: '/studio3d' },
   { label: 'Daily Schedule', route: '/workshop' },
   { label: 'Rotary Planning', route: '/planning' },
+  { label: 'Garage Management (GERS)', route: '/garage' },
   { label: 'Reliability & MIS', route: '/reliability' },
   { label: 'Overhauling Library', route: '/overhauling-library' },
   { label: 'MWP & RCFA', route: '/mwp-videos' },

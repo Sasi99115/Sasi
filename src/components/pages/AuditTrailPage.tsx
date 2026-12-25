@@ -14,6 +14,7 @@ import { apiRequest } from '../../utils/apiClient';
 import { escapeCsvCell, triggerTextDownload } from '../../utils/workshopStorage';
 import { WorkshopAdminPanel } from '../workshop/WorkshopAdminPanel';
 import { PlanningAdminPanel } from '../planning/PlanningAdminPanel';
+import { GarageAdminPanel } from '../garage/GarageAdminPanel';
 
 interface AuditTrailPageProps {
   authSession: AuthSession | null;
@@ -40,6 +41,9 @@ const AUDIT_MODULES = [
   'WORKSHOP_ADMIN',
   'WORKSHOP_TRACKERS',
   'ROTARY_PLANNING',
+  'GARAGE_GERS',
+  'GARAGE_AUTH',
+  'GARAGE_ADMIN',
 ];
 
 function prettyJson(raw: string | null): string {
@@ -60,7 +64,7 @@ export default function AuditTrailPage({ authSession, onNavigate }: AuditTrailPa
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [inspectRow, setInspectRow] = useState<AuditLogRow | null>(null);
-  const [adminTab, setAdminTab] = useState<'audit' | 'workshop_admin' | 'planning_admin'>('audit');
+  const [adminTab, setAdminTab] = useState<'audit' | 'workshop_admin' | 'planning_admin' | 'garage_admin'>('audit');
 
   const isAdmin = authSession?.role === 'ADMINISTRATOR';
 
@@ -239,12 +243,25 @@ export default function AuditTrailPage({ authSession, onNavigate }: AuditTrailPa
               >
                 ROTARY PLANNING ADMINISTRATION
               </button>
+              <button
+                type="button"
+                onClick={() => setAdminTab('garage_admin')}
+                className={`rounded px-4 py-2 text-xs font-extrabold uppercase tracking-wider cursor-pointer ${
+                  adminTab === 'garage_admin'
+                    ? 'bg-[#9A4E0A] text-white'
+                    : 'border border-[#CBD5E1] bg-white text-[#334155] hover:bg-slate-50'
+                }`}
+              >
+                GARAGE ADMINISTRATION
+              </button>
             </div>
 
             {adminTab === 'workshop_admin' && authSession ? (
               <WorkshopAdminPanel authSession={authSession} onNavigate={onNavigate} />
             ) : adminTab === 'planning_admin' && authSession ? (
               <PlanningAdminPanel authSession={authSession} />
+            ) : adminTab === 'garage_admin' && authSession ? (
+              <GarageAdminPanel authSession={authSession} />
             ) : (
               <>
             {securityNotice && (

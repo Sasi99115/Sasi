@@ -110,6 +110,7 @@ export type AppRoute =
   | '/studio3d'
   | '/workshop'
   | '/planning'
+  | '/garage'
   | '/reliability'
   | '/overhauling-library'
   | '/audit'
@@ -1401,6 +1402,226 @@ export interface PlanningImportPreview {
   }>;
   reviewItems: Array<{ sheet: string; refNo: string; issue: string }>;
   rows: PlanningImportRowCandidate[];
+}
+
+// ---------------- GARAGE MANAGEMENT (GERS) TYPES ----------------
+
+export type GarageRequestType = 'GER' | 'IMA' | 'VRR' | 'FLR' | 'ATR';
+
+export interface GarageEquipmentRow {
+  id: number;
+  category: string;
+  equipment_name: string;
+  equipment_code: string;
+  capacity_label: string;
+  status: 'AVAILABLE' | 'UNDER_BREAKDOWN' | 'OUT_OF_SERVICE';
+  breakdown_reason: string;
+  chargeable_rate_per_hour: number | null;
+  min_hours: number;
+  is_crane_30t_plus: number;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface GarageVendorRow {
+  id: number;
+  vendor_name: string;
+  contact_email: string;
+  email_enabled: number;
+  service_scope: string;
+  is_active: number;
+}
+
+export interface GarageTechnicianRow {
+  id: number;
+  full_name: string;
+  specialization: string;
+  is_active: number;
+}
+
+export interface GaragePendingIntegrationRow {
+  id: number;
+  feature_key: string;
+  feature_name: string;
+  reason_pending: string;
+  current_status: string;
+  admin_remarks: string;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface GarageChangeSession {
+  changeToken: string;
+  loginId: string;
+  displayName: string;
+  roleLabel: string;
+  expiresAt: number;
+}
+
+export interface GarageRequestRow {
+  id: number;
+  request_no: string;
+  request_type: GarageRequestType;
+  financial_year: string;
+  request_date: string;
+  request_time: string;
+  requested_by_name: string;
+  department: string;
+  section: string;
+  report_location: string;
+  unit: string;
+  job_description: string;
+  contact_walkie_talkie: string;
+  contact_extension: string;
+  from_date: string;
+  to_date: string;
+  job_start_time: string;
+  job_end_time: string;
+  no_of_days: number;
+  no_of_working_hours: number;
+  ro_name: string;
+  rvo_name: string;
+  designatory_name: string;
+  approved_by_name: string;
+  approved_designation: string;
+  approved_at: string | null;
+  approval_authority_required: string;
+  authority_config_status: string;
+  status: string;
+  remarks: string;
+  ger_charge_type: string;
+  agency_name: string;
+  po_no: string;
+  equipment_category: string;
+  equipment_name: string;
+  equipment_id: number | null;
+  is_crane_30t_plus: number;
+  applicable_rate_per_hour: number | null;
+  billed_hours: number | null;
+  total_charges: number | null;
+  job_assessment_file: string | null;
+  job_assessment_name: string | null;
+  supporting_doc_file: string | null;
+  supporting_doc_name: string | null;
+  reviewed_assessment_file: string | null;
+  reviewed_assessment_name: string | null;
+  ima_activity_type: string;
+  vehicle_rin_no: string;
+  vehicle_type: string;
+  vehicle_type_other: string;
+  vrr_nature_of_issue: string;
+  vrr_nature_of_issue_other: string;
+  vrr_repair_details: string;
+  vrr_service: string;
+  vrr_joint_inspection_findings: string;
+  vrr_joint_engineer_name: string;
+  vrr_joint_vendor_rep_name: string;
+  vrr_joint_mechanic_name: string;
+  vrr_estimated_timeline: string;
+  vrr_incharge_decision: string;
+  vrr_incharge_remarks: string;
+  vrr_vendor_name: string;
+  vrr_vendor_rep_name: string;
+  vrr_verification_remarks: string;
+  vrr_final_inspection_decision: string;
+  vrr_final_inspection_remarks: string;
+  fuel_lubricant_type: string;
+  fuel_litres_requested: number | null;
+  fuel_litres_issued: number | null;
+  fuel_issue_date: string;
+  fuel_issue_time: string;
+  fuel_deviation_remarks: string;
+  garage_engineer_name: string;
+  garage_incharge_name: string;
+  garage_technician_name: string;
+  schedule_remarks: string;
+  technician_remarks: string;
+  completion_date: string;
+  rejection_reason: string;
+  rejection_date: string;
+  created_by_account: string;
+  created_by_role: string;
+  updated_by_account: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GarageVrrJobRow {
+  id: number;
+  request_id: number;
+  job_scope_type: 'ORIGINAL' | 'ADDITIONAL';
+  description: string;
+  approval_status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'DEFERRED';
+  remarks: string;
+  added_by_name: string;
+  reviewed_by_name: string;
+  reviewed_at: string | null;
+  created_at: string;
+}
+
+export interface GarageFuelIssueRow {
+  id: number;
+  request_id: number;
+  requested_litres: number;
+  actual_litres_issued: number;
+  issue_date: string;
+  issue_time: string;
+  deviation_remarks: string;
+  engineer_comments: string;
+  engineer_name: string;
+  incharge_decision: string;
+  incharge_name: string;
+  incharge_remarks: string;
+  incharge_decided_at: string | null;
+  created_at: string;
+}
+
+export interface GarageApprovalRow {
+  id: number;
+  request_id: number;
+  request_no: string;
+  stage: string;
+  decision: string;
+  approved_by_name: string;
+  designation: string;
+  approval_date: string;
+  approval_time: string;
+  remarks: string;
+  auth_account: string;
+  garage_auth_login: string;
+  timestamp_utc: string;
+  timestamp_ist: string;
+}
+
+export interface GarageStatusHistoryRow {
+  id: number;
+  request_id: number;
+  request_no: string;
+  previous_status: string;
+  new_status: string;
+  action_type: string;
+  actor_name: string;
+  actor_role_label: string;
+  remarks: string;
+  auth_account: string;
+  garage_auth_login: string;
+  timestamp_utc: string;
+  timestamp_ist: string;
+}
+
+export interface GarageDashboardKpis {
+  totalRequests: number;
+  gerCount: number;
+  imaCount: number;
+  vrrCount: number;
+  flrCount: number;
+  atrCount: number;
+  pendingApprovals: number;
+  approvedRequests: number;
+  underExecution: number;
+  completedRequests: number;
+  rejectedRequests: number;
+  awaitingGarageEngineer: number;
 }
 
 

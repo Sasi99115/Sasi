@@ -29,6 +29,16 @@ import {
   type MwpVideoItem,
 } from '../../data/mwpContent';
 import { Rotary3DCanvas } from '../Rotary3DCanvas';
+import { HpclLogo } from '../HpclLogo';
+import {
+  DailySchedule3DIcon,
+  GersModule3DIcon,
+  MwpVideos3DIcon,
+  PlanningModule3DIcon,
+  RcfaVault3DIcon,
+  SealPlans3DIcon,
+  UnitAssets3DIcon,
+} from '../QuickModule3DIcons';
 import type {
   AppRoute,
   AuthSession,
@@ -171,6 +181,7 @@ export function DashboardHomePage({
 }: DashboardHomePageProps) {
   const [query, setQuery] = useState('');
   const [slideIdx, setSlideIdx] = useState(0);
+  const [heroPaused, setHeroPaused] = useState(false);
   const [studioTab, setStudioTab] = useState<
     '3d-preview' | 'workspaces' | 'seals' | 'prompts'
   >('3d-preview');
@@ -256,36 +267,140 @@ export function DashboardHomePage({
 
   const heroSlides: HeroSlide[] = [
     {
-      badge: 'CENTRALIZED RELIABILITY HUB',
-      headline:
-        'All Unit Rotary Assets, Spares, MWP Videos & 3D Cutaways in One Portal',
-      desc: 'Built for Visakh Refinery Mechanical Rotary engineers to cut MTTR, locate SAP/Maximo spares quickly, and review critical MWP & RCFA procedures before field execution.',
+      badge: 'MODULE 1 · UNIT ASSETS',
+      headline: 'Unit-Wise Rotating Equipment Asset Directory',
+      desc: 'Browse all Visakh Refinery and VRMP modernized units with complete rotating equipment inventories, service descriptions, makes, models, and bearing specs.',
+      ctaText: 'Open Unit Assets',
+      secondaryText: 'Equipment Explorer',
+      onPrimary: () => onNavigate('/units'),
+      onSecondary: () => onNavigate('/equipment'),
+    },
+    {
+      badge: 'MODULE 2 · EQUIPMENT EXPLORER',
+      headline: 'Fast Tag Search, Specifications & Technical Datasheets',
+      desc: 'Filter rotary assets instantly by tag number, service, unit code, OEM make, model, or bearing arrangement for accurate pre-job verification.',
+      ctaText: 'Explore Equipment',
+      secondaryText: 'Unit Assets',
+      onPrimary: () => onNavigate('/equipment'),
+      onSecondary: () => onNavigate('/units'),
+    },
+    {
+      badge: 'MODULE 3 · SPARES HUB',
+      headline: 'SAP & Maximo Spare Parts Traceability',
+      desc: 'Locate verified bearing numbers, mechanical seal parts, and uploaded workbook spares by SAP stock code, Maximo number, part code, or tag.',
+      ctaText: 'Open Spares Hub',
+      secondaryText: 'Equipment Explorer',
+      onPrimary: () => onNavigate('/spares'),
+      onSecondary: () => onNavigate('/equipment'),
+    },
+    {
+      badge: 'MODULE 4 · 3D STUDIO',
+      headline: 'Interactive WebGL 3D Equipment Cutaways',
+      desc: 'Inspect centrifugal pumps, API 682 seal chambers, reciprocating compressors, soot blowers, HT/LT motors, and AFC fin fans with real-time 3D views.',
       ctaText: 'Launch 3D Studio',
       secondaryText: 'Watch MWP-ROT-06',
       onPrimary: () => onNavigate('/studio3d'),
       onSecondary: () => onPlayMwp('MWP-ROT-06'),
     },
     {
-      badge: 'API 682 SEAL PLANS IN 3D',
-      headline:
-        'Interactive API Plan 11, 21, 52 & 53B Seal Chamber Flow Cutaways',
-      desc: 'Inspect dual seal pressurization, orifice cooling loops, bladder accumulators, and cutaway flushing paths inside live WebGL and guided MWP narrations.',
-      ctaText: 'Open Seal Plans',
+      badge: 'MODULE 5 · DAILY SCHEDULE & WORKSHOP',
+      headline: 'Six-Zone Daily Schedule & 43-Block/Bay Workshop Report',
+      desc: 'Track Zone 1–4, VRMP & RUF jobs with Planned/Unplanned, New/Continued, Forklift & Welder YES/NO controls alongside all 43 workshop blocks/bays.',
+      ctaText: 'Open Daily Schedule',
+      secondaryText: 'Reliability & MIS',
+      onPrimary: () => onNavigate('/workshop'),
+      onSecondary: () => onNavigate('/reliability'),
+    },
+    {
+      badge: 'MODULE 6 · ROTARY PLANNING',
+      headline: 'Materials, Forklift, Services & PO Request Tracking',
+      desc: 'Centralised planning workspace managing Materials, Additional Forklift Utilization, Services, and PO-related queries with planner tracking and status updates.',
+      ctaText: 'Open Planning',
+      secondaryText: 'Daily Schedule',
+      onPrimary: () => onNavigate('/planning'),
+      onSecondary: () => onNavigate('/workshop'),
+    },
+    {
+      badge: 'MODULE 7 · GARAGE MANAGEMENT (GERS)',
+      headline: 'GER, IMA, VRR, FLR & ATR Service Requests & Tracking',
+      desc: 'Submit and track Garage requests with sequential FY numbering (GAR/YY-YY/CAT/001), live Track Request search, and authorised Incharge & ADMIN approvals.',
+      ctaText: 'Open GARAGE',
+      secondaryText: 'View Audit Log',
+      onPrimary: () => onNavigate('/garage'),
+      onSecondary: () => onNavigate('/audit'),
+    },
+    {
+      badge: 'MODULE 8 · RELIABILITY & MIS',
+      headline: 'Monthly Workshop Dashboard, MTTR & MTBF Analytics',
+      desc: 'Monitor genuine MTTR (Actual Outdate minus Date IN), verified MTBF metrics, historical monthly archives, Excel exports, and printable PDF reports.',
+      ctaText: 'Open Reliability & MIS',
+      secondaryText: 'Daily Schedule',
+      onPrimary: () => onNavigate('/reliability'),
+      onSecondary: () => onNavigate('/workshop'),
+    },
+    {
+      badge: 'MODULE 9 · OVERHAULING LIBRARY',
+      headline: 'Standardised Rotary Overhauling Reference Guides',
+      desc: 'Access structured overhauling documentation, teardown sequences, clearance checklists, and critical inspection hold points before equipment box-up.',
+      ctaText: 'Open Overhauling Library',
+      secondaryText: 'MWP & RCFA Videos',
+      onPrimary: () => onNavigate('/overhauling-library'),
+      onSecondary: () => onNavigate('/mwp-videos'),
+    },
+    {
+      badge: 'MODULE 10 · MWP & RCFA VIDEOS',
+      headline: '33+ Guided MWP Procedures & RCFA Case Study Scripts',
+      desc: 'Review narrated step-by-step maintenance procedures and root-cause failure analyses covering pumps, turbines, alignment, piping strain, and compressors.',
+      ctaText: 'Watch MWP & RCFA',
+      secondaryText: 'Watch MWP-ROT-06',
+      onPrimary: () => onNavigate('/mwp-videos'),
+      onSecondary: () => onPlayMwp('MWP-ROT-06'),
+    },
+    {
+      badge: 'MODULE 11 · API 682 SEALS',
+      headline: 'Interactive API Plan 11, 21, 52 & 53B Seal Plans',
+      desc: 'Visualise dual seal pressurisation, orifice cooling loops, bladder accumulators, and cutaway flushing paths inside guided API 682 seal references.',
+      ctaText: 'Open API 682 Seals',
       secondaryText: 'Watch MWP-ROT-22',
       onPrimary: () => onNavigate('/api-seal-plans'),
       onSecondary: () => onPlayMwp('MWP-ROT-22'),
     },
     {
-      badge: 'AI 3D VIDEO GENERATION READY',
-      headline:
-        'Copy-Paste 3D Animation Super-Prompts & Custom Video Publisher',
-      desc: 'Generate photorealistic refinery engineering animations for centrifugals, steam turbines, alignment, and DHDS compressors, then upload directly to Rotary Dhanvantari.',
-      ctaText: 'Open AI Prompts Vault',
-      secondaryText: 'Upload MWP / RCFA Video',
+      badge: 'MODULE 12 · EQUIPMENT DEMOS',
+      headline: 'Visual Maintenance Pillars & Interactive Equipment Demos',
+      desc: 'Explore key rotating equipment types, preventive maintenance cadences, and critical field check parameters across pumps, fans, motors, and turbines.',
+      ctaText: 'Open Equipment Demos',
+      secondaryText: 'Launch 3D Studio',
+      onPrimary: () => onNavigate('/equipment-demos'),
+      onSecondary: () => onNavigate('/studio3d'),
+    },
+    {
+      badge: 'MODULE 13 · ADD VIDEO & AI PROMPTS',
+      headline: 'Custom MWP/RCFA Publisher & 3D Video Super-Prompts',
+      desc: 'Generate refinery engineering 3D animation prompts for turbines, alignment, and compressors, then upload custom MWP or RCFA videos to the portal.',
+      ctaText: 'Open Add Video',
+      secondaryText: 'MWP & RCFA Videos',
       onPrimary: () => onNavigate('/add-videos'),
-      onSecondary: () => onNavigate('/add-videos'),
+      onSecondary: () => onNavigate('/mwp-videos'),
+    },
+    {
+      badge: 'MODULE 14 · AUDIT LOG',
+      headline: 'Immutable Role-Based Governance & Change History',
+      desc: 'Review complete, auditable records across Workshop, Garage Administration, and portal actions supporting Workshop Incharge, Garage Incharge & ADMIN oversight.',
+      ctaText: 'Open Audit Log',
+      secondaryText: 'Open GARAGE',
+      onPrimary: () => onNavigate('/audit'),
+      onSecondary: () => onNavigate('/garage'),
     },
   ];
+
+  useEffect(() => {
+    if (heroPaused) return;
+    const timer = window.setInterval(() => {
+      setSlideIdx((prev) => (prev + 1) % heroSlides.length);
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [heroPaused, heroSlides.length]);
 
   const activeSlide = heroSlides[slideIdx];
 
@@ -318,10 +433,14 @@ export function DashboardHomePage({
       {/* ==================== ROW 1: 3-COLUMN MYHPCL INTRANET GRID ==================== */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
         {/* TOP-LEFT (5 cols): HERO CAROUSEL BANNER */}
-        <section className="lg:col-span-5 portal-card hero-banner-bg justify-between min-h-[285px]">
+        <section
+          className="lg:col-span-5 portal-card hero-banner-bg justify-between min-h-[285px]"
+          onMouseEnter={() => setHeroPaused(true)}
+          onMouseLeave={() => setHeroPaused(false)}
+        >
           <div className="flex items-center justify-between px-4 pt-3">
             <div className="flex items-center gap-2 bg-white px-2.5 py-1 rounded border border-slate-200 shadow-xs">
-              <span className="text-[11px] font-extrabold text-[#D9232E]">HP</span>
+              <HpclLogo size="xs" />
               <span className="text-xs font-bold text-[#003B73]">
                 Rotary Dhanvantari 3.0
               </span>
@@ -331,7 +450,7 @@ export function DashboardHomePage({
             </span>
           </div>
 
-          <div className="relative px-9 py-3 flex-1 flex items-center">
+          <div className="relative px-9 py-3 flex-1 flex flex-col justify-center">
             <button
               type="button"
               onClick={() =>
@@ -371,6 +490,24 @@ export function DashboardHomePage({
                   {activeSlide.secondaryText}
                 </button>
               </div>
+            </div>
+
+            <div className="flex items-center justify-center gap-1 pt-2.5" role="tablist" aria-label="Module slideshow navigation">
+              {heroSlides.map((slide, idx) => (
+                <button
+                  key={slide.badge}
+                  type="button"
+                  role="tab"
+                  aria-selected={idx === slideIdx}
+                  aria-label={`Slide ${idx + 1}: ${slide.badge}`}
+                  onClick={() => setSlideIdx(idx)}
+                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                    idx === slideIdx
+                      ? 'w-5 bg-[#003B73]'
+                      : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+                  }`}
+                />
+              ))}
             </div>
 
             <button
@@ -439,58 +576,87 @@ export function DashboardHomePage({
           </div>
 
           <div className="p-3.5 flex-1 flex flex-col justify-between gap-3">
-            <div className="grid grid-cols-4 gap-2 text-center">
-              <button
-                type="button"
-                onClick={() => onNavigate('/units')}
-                className="group flex flex-col items-center cursor-pointer"
-              >
-                <div className="w-12 h-12 rounded-md bg-[#2B6CB0] group-hover:bg-[#1E4E8C] text-white flex items-center justify-center shadow-xs transition-colors">
-                  <Factory className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <span className="text-[11px] font-semibold text-slate-700 mt-1.5 leading-tight">
-                  Unit Assets
-                </span>
-              </button>
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-4 gap-x-1.5 gap-y-2 text-center">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/units')}
+                  className="group flex flex-col items-center cursor-pointer"
+                >
+                  <UnitAssets3DIcon />
+                  <span className="text-[11px] font-semibold text-slate-700 mt-2 leading-tight group-hover:text-[#003B73] transition-colors">
+                    Unit Assets
+                  </span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => onNavigate('/api-seal-plans')}
-                className="group flex flex-col items-center cursor-pointer"
-              >
-                <div className="w-12 h-12 rounded-md bg-[#DD6B20] group-hover:bg-[#C05621] text-white flex items-center justify-center shadow-xs transition-colors">
-                  <ShieldCheck className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <span className="text-[11px] font-semibold text-slate-700 mt-1.5 leading-tight">
-                  3D Seal Plans
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/api-seal-plans')}
+                  className="group flex flex-col items-center cursor-pointer"
+                >
+                  <SealPlans3DIcon />
+                  <span className="text-[11px] font-semibold text-slate-700 mt-2 leading-tight group-hover:text-[#C05621] transition-colors">
+                    3D Seal Plans
+                  </span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => onPlayMwp('MWP-ROT-06')}
-                className="group flex flex-col items-center cursor-pointer"
-              >
-                <div className="w-12 h-12 rounded-md bg-[#2F855A] group-hover:bg-[#22543D] text-white flex items-center justify-center shadow-xs transition-colors">
-                  <Play className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <span className="text-[11px] font-semibold text-slate-700 mt-1.5 leading-tight">
-                  MWP Videos
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => onPlayMwp('MWP-ROT-06')}
+                  className="group flex flex-col items-center cursor-pointer"
+                >
+                  <MwpVideos3DIcon />
+                  <span className="text-[11px] font-semibold text-slate-700 mt-2 leading-tight group-hover:text-[#047857] transition-colors">
+                    MWP Videos
+                  </span>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => onPlayMwp('RCFA-171-P-101A')}
-                className="group flex flex-col items-center cursor-pointer"
-              >
-                <div className="w-12 h-12 rounded-md bg-[#3182CE] group-hover:bg-[#2B6CB0] text-white flex items-center justify-center shadow-xs transition-colors">
-                  <Layers className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <span className="text-[11px] font-semibold text-slate-700 mt-1.5 leading-tight">
-                  RCFA Vault
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => onPlayMwp('RCFA-171-P-101A')}
+                  className="group flex flex-col items-center cursor-pointer"
+                >
+                  <RcfaVault3DIcon />
+                  <span className="text-[11px] font-semibold text-slate-700 mt-2 leading-tight group-hover:text-[#0369A1] transition-colors">
+                    RCFA Vault
+                  </span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-x-2 gap-y-2 text-center pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/workshop')}
+                  className="group flex flex-col items-center cursor-pointer"
+                >
+                  <DailySchedule3DIcon />
+                  <span className="text-[11px] font-semibold text-slate-700 mt-2 leading-tight group-hover:text-[#0F766E] transition-colors">
+                    Daily Schedule
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/garage')}
+                  className="group flex flex-col items-center cursor-pointer"
+                >
+                  <GersModule3DIcon />
+                  <span className="text-[11px] font-semibold text-slate-700 mt-2 leading-tight group-hover:text-[#B91C1C] transition-colors">
+                    GARAGE
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/planning')}
+                  className="group flex flex-col items-center cursor-pointer"
+                >
+                  <PlanningModule3DIcon />
+                  <span className="text-[11px] font-semibold text-slate-700 mt-2 leading-tight group-hover:text-[#6D28D9] transition-colors">
+                    Planning
+                  </span>
+                </button>
+              </div>
             </div>
 
             <div className="pt-2.5 border-t border-slate-200 bg-slate-50 rounded p-2.5">
@@ -1524,37 +1690,72 @@ export function DashboardHomePage({
                   Refinery — Mechanical Maintenance (Rotary)
                 </strong>
                 Developed <strong className="text-[#003B73]">Rotary Dhanvantari</strong>,
-                an in-house MyHPCL-integrated digital reliability hub consolidating
-                unit-wise rotary assets, SAP/Maximo spare traceability, 33+ MWP
-                &amp; RCFA interactive video scripts, and live WebGL 3D cutaways.
+                an integrated in-house MyHPCL-aligned digital reliability and
+                maintenance operations platform uniting{' '}
+                <strong>Unit Assets</strong>, <strong>Equipment Explorer</strong>,{' '}
+                <strong>Spares Hub</strong>, <strong>3D Studio</strong>,{' '}
+                <strong>Daily Schedule &amp; 43-Block Workshop Report</strong>,{' '}
+                <strong>Rotary Planning</strong>,{' '}
+                <strong>Garage Management (GERS)</strong>,{' '}
+                <strong>Reliability &amp; MIS</strong>,{' '}
+                <strong>Overhauling Library</strong>,{' '}
+                <strong>MWP &amp; RCFA Videos</strong>,{' '}
+                <strong>API 682 Seals</strong>, and immutable{' '}
+                <strong>Audit Logging</strong> on one secure portal.
               </div>
 
               <div className="bg-emerald-50 border border-emerald-200 p-3 rounded">
                 <strong className="text-emerald-800 block mb-1">
-                  1. Operational Impact &amp; MTTR Reduction
+                  1. Workshop Execution, Daily Scheduling &amp; MTTR/MTBF Tracking
                 </strong>
-                Field engineers and contract crews instantly verify exact bearing
-                specs, reverse-dial alignment tolerances, API 682 seal flush
-                paths, and critical hold points at point-of-use before pump or
-                compressor box-up.
+                Digitises the six-zone <strong>Daily Schedule</strong> (Zone 1,
+                Zone 2, Zone 3, Zone 4, VRMP &amp; RUF) with Planned/Unplanned,
+                New/Continued, Forklift &amp; Welder YES/NO tracking, seamlessly
+                paired with the unified <strong>43-Block/Bay Workshop Report</strong>,
+                automatic Monthly Workshop Dashboard, Excel/PDF reporting, and
+                verified <strong>MTTR</strong> (Actual Outdate minus Date IN) &amp;{' '}
+                <strong>MTBF</strong> reliability analytics.
+              </div>
+
+              <div className="bg-violet-50 border border-violet-200 p-3 rounded">
+                <strong className="text-violet-800 block mb-1">
+                  2. Rotary Planning &amp; Garage Management (GERS) Digital Workflows
+                </strong>
+                Centralises <strong>Rotary Planning</strong> across Materials,
+                Additional Forklift Utilization, Services, and PO-related
+                queries alongside end-to-end <strong>GERS</strong> workflows for{' '}
+                <strong>GER, IMA, VRR, FLR &amp; ATR</strong> requests—featuring
+                automated FY service numbering (e.g.{' '}
+                <span className="font-mono font-semibold">GAR/26-27/GER/001</span>),
+                live <strong>Track Request</strong> search, status visibility, and
+                authorised approval handling by Garage Incharge &amp; ADMIN.
               </div>
 
               <div className="bg-amber-50 border border-amber-200 p-3 rounded">
                 <strong className="text-amber-800 block mb-1">
-                  2. Zero-Rework Culture &amp; Safety Excellence
+                  3. Zero-Rework Quality, Safety &amp; 3D Knowledge Hub
                 </strong>
-                Visualizing piping strain ≤ 0.05 mm checks (MWP-ROT-36), gland
-                packing stagger protocols (MWP/ROT/02), and DHDS reciprocating
-                compressor interlocks protects MTBF and mechanical seal life.
+                Empowers field engineers and contract crews at point-of-use with
+                exact bearing/spare traceability,{' '}
+                <strong>Overhauling Library</strong> references,{' '}
+                <strong>API 682</strong> seal plans, 33+ narrated{' '}
+                <strong>MWP &amp; RCFA</strong> video scripts, equipment demos,
+                and interactive WebGL <strong>3D Studio</strong> cutaways—reinforcing
+                piping strain (≤ 0.05 mm), gland packing stagger, alignment
+                tolerances, and compressor interlock hold points to protect MTBF.
               </div>
 
               <div className="bg-rose-50 border border-rose-200 p-3 rounded">
                 <strong className="text-rose-800 block mb-1">
-                  3. Self-Reliant Digital Engineering (Zero License Cost)
+                  4. Role-Based Governance &amp; Self-Reliant Digital Engineering (Zero License Cost)
                 </strong>
-                Engineered internally using modern web &amp; interactive 3D
-                technology tailored exclusively to Visakh Refinery’s 43-page
-                rotary inventory, VRMP units, and approved MWPs.
+                Engineered internally with zero recurring software license fees,
+                tailored exclusively to Visakh Refinery’s rotary inventory,
+                VRMP units, and approved operating procedures—protected by
+                role-based access control separating read/request workflows from
+                authorised <strong>Workshop Incharge</strong>,{' '}
+                <strong>Garage Incharge</strong>, and <strong>ADMIN</strong>{' '}
+                controls with complete, auditable change history.
               </div>
             </div>
 

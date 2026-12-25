@@ -869,7 +869,7 @@ export function WorkshopSummaryDashboardPanel({
                       {missing ? '—' : d.forkliftCount}
                     </td>
                     <td className="px-3 py-1.5 text-[11px] text-[#475569]">
-                      {missing ? 'Upload Job Schedule Dec.xlsx sheet in CHANGE mode' : [d.leaveInfo, d.actingInfo, d.subStore].filter(Boolean).join(' · ') || '—'}
+                      {missing ? 'Upload Job Schedule Dec.xlsx sheet after Workshop Incharge Login' : [d.leaveInfo, d.actingInfo, d.subStore].filter(Boolean).join(' · ') || '—'}
                     </td>
                   </tr>
                 );

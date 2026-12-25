@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { applyExcelBlockBayMigration } from './workshopExcelBaseline.ts';
 import { applyRotaryPlanningMigration } from './rotaryPlanning.ts';
+import { applyGarageMigration } from './garage.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DATA_DIR = path.resolve(__dirname, '../data');
@@ -1388,4 +1389,5 @@ function migrateWorkshopAccessControl(): void {
 seedDefaults();
 migrateWorkshopAccessControl();
 applyRotaryPlanningMigration(db);
+applyGarageMigration(db);
 

@@ -32,7 +32,7 @@ export function WorkshopInchargeLoginModal({
     const trimmedId = employeeId.trim().toUpperCase();
     const trimmedPwd = password.trim();
     if (!trimmedId || !trimmedPwd) {
-      setError('Enter both Employee ID and password to unlock CHANGE mode.');
+      setError('Enter both Employee ID and password to sign in.');
       return;
     }
 
@@ -82,9 +82,9 @@ export function WorkshopInchargeLoginModal({
           <div className="flex items-center gap-2">
             <Lock className="h-4 w-4 text-amber-300" />
             <div>
-              <h2 className="text-sm font-bold leading-tight">Workshop Incharge Authentication</h2>
+              <h2 className="text-sm font-bold leading-tight">WORKSHOP INCHARGE LOGIN</h2>
               <p className="text-[11px] text-blue-200">
-                Required to unlock CHANGE mode on Daily Workshop Report
+                Required to unlock authorised editing on Daily Workshop Report
               </p>
             </div>
           </div>
@@ -160,7 +160,7 @@ export function WorkshopInchargeLoginModal({
               className="inline-flex items-center gap-1.5 rounded bg-[#D9232E] px-4 py-2 text-xs font-bold text-white hover:bg-[#b81b25] disabled:opacity-50 cursor-pointer"
             >
               <ShieldCheck className="h-3.5 w-3.5" />
-              {submitting ? 'Verifying...' : 'Unlock CHANGE Mode'}
+              {submitting ? 'Verifying...' : 'Login as Workshop Incharge'}
             </button>
           </div>
         </form>
